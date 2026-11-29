@@ -204,7 +204,7 @@ public sealed partial class ScpsController
         form.SioPanelId!.Value,
         form.Number!.Value,
         form.Name,
-        form.Model,
+        form.Model ?? Domain.Entities.Reader.DefaultModel,
         form.Interface!.Value,
         form.OsdpAddress ?? 0,
         form.OsdpBaudRate ?? OsdpBaudRate.Baud9600,
@@ -355,7 +355,7 @@ public sealed partial class ScpsController
             id,
             DisplayName(scp.Value),
             $"Remove reader {reader.Name}?",
-            $"SIO {reader.SioNumber}, reader {reader.Number} · {reader.Model} · {ScpLabels.ToLabel(reader.Interface)}",
+            $"SIO {reader.SioNumber}, reader {reader.Number} · {ScpLabels.ToLabel(reader.Model)} · {ScpLabels.ToLabel(reader.Interface)}",
             door is null ? null : $"Door {door.Number} — {door.Name} uses this reader. Remove the door or choose another reader first.",
             Convert.ToBase64String(scp.Value.RowVersion));
     }

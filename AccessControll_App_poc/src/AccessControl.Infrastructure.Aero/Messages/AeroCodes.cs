@@ -3,6 +3,14 @@ namespace AccessControl.Infrastructure.Aero.Messages;
 /// <summary>Human-readable text for SDK codes, for logs (SDK Specification §11; AeroChat Description.cs).</summary>
 public static class AeroCodes
 {
+    /// <summary>ID report <c>device_id</c>. SDK: 3 = HID Aero; the Getting Started ch. 03 logs show 3 = X1100A, 4 = X1100C.</summary>
+    public static string DeviceName(int deviceId) => deviceId switch
+    {
+        3 => "HID Aero X1100A",
+        4 => "HID Aero X1100C",
+        _ => $"Device {deviceId}",
+    };
+
     public static string CommStatus(int status) => status switch
     {
         0 => "Unknown",

@@ -5,7 +5,7 @@
 | **Date** | 2026-11-25 |
 | **Spec** | `docs/PROJECT_SPEC.md` §3.1, §3.7, §5, §6 |
 | **Detailed plan** | [`step-4-publish-and-provisioning.md`](step-4-publish-and-provisioning.md) · command reference: [`step-4-sdk-commands.md`](step-4-sdk-commands.md) |
-| **Built so far** | Stages 1–2 (milestone 4b-1). Stage 3 is milestone 4b-2; stages 4–6 are milestones 4a / 4c (need the X1100) |
+| **Built so far** | Stages 1–3 (milestones 4b-1, 4b-2). Stages 4–6 are milestones 4a / 4c (need the X1100) |
 
 This page explains **how a controller's configuration travels** from what a user types in the MVC to an X1100 that
 either holds it (*In sync*) or rejected part of it (*Failed*). It is the "why" behind the step 4 plan.
@@ -76,7 +76,7 @@ so nothing unpublished can ever reach the hardware.
 **"Unpublished changes"** on the page = hash of the current draft ≠ hash of the latest version. Publishing an
 unchanged configuration is allowed — that is the "try again" path.
 
-## Stage 3 — Compile into SDK commands ⏳ (milestone 4b-2)
+## Stage 3 — Compile into SDK commands ✅ (milestone 4b-2)
 
 The Gateway's `ConfigurationCompileService` checks every ~5 s for versions with no `CompiledAtUtc`. For each, the
 `ScpConfigurationCompiler` (Infrastructure.Aero — the only place that knows HID structures) turns the snapshot into an
@@ -95,15 +95,24 @@ Result, stored on the version:
 |---|---|---|
 | Success | `ScpConfigCommands` rows (order, command number, target, HID text), `CompiledAtUtc`, `CommandHash` | the list, one line per command |
 | Error | `CompileError` | the error message |
-| Not yet | nothing | *"The Gateway has not compiled this version yet…"* ← what you see today, because this stage is not built |
+| Not yet | nothing | *"The Gateway has not compiled this version yet…"* — the Gateway is not running |
+
+The HID string on the page is read from the very structure the Gateway will post (`AeroCommandText`), so the preview
+cannot differ from what is sent. A version that fails to compile is retried after a Gateway restart.
 
 The compiler lives in the Gateway because the Web may not reference HID code. The trade-off: the preview exists only
 after publish and while the Gateway runs.
 
 ## Stage 4 — The controller connects and is identified ⏳ (milestone 4a)
 
+Our software starts **after** the X1100 Configuration Manager step (Host Comm set, Apply Settings, Reboot — manual).
+The Gateway must already have a **channel** open: the shared IP Client listener (channel 44, port 3001), or for an
+IP Server controller its own channel + 1013 + 207 (spec §5.0). Both can run in the same Gateway.
+
 The X1100 runs in **IP Client** mode: it connects to the Gateway and sends an ID report (serial, model, firmware, MAC,
-the SCP ID it currently has).
+the SCP ID it currently has). This is how controllers are **discovered**: an unknown one is listed under
+*Available controllers*, and the user creates a controller from it or links it to an existing one. An **IP Server**
+controller cannot be discovered — the user enters its IP, the Gateway connects, and the ID report confirms the serial.
 
 | Serial in the database? | What happens |
 |---|---|

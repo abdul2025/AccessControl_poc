@@ -34,10 +34,17 @@ public sealed partial class ScpsController(IScpService scpService) : ModalFormCo
     }
 
     [HttpGet]
-    public async Task<IActionResult> Create(Guid? siteId = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Create(Guid? siteId = null, int? serial = null, CancellationToken cancellationToken = default)
     {
+        // From Available controllers: the serial the controller reported; it called in, so it is an IP Client controller.
         var nextNumber = await scpService.GetNextFreeScpNumberAsync(cancellationToken);
-        var form = new ScpFormViewModel { SiteId = siteId, ScpNumber = nextNumber.Value };
+        var form = new ScpFormViewModel
+        {
+            SiteId = siteId,
+            ScpNumber = nextNumber.Value,
+            SerialNumber = serial is > 0 ? serial : null,
+            ConnectionMode = Domain.Enums.Scps.ConnectionMode.IpClient,
+        };
         await LoadOptionsAsync(form, cancellationToken);
 
         return FormView(nameof(Create), form);
@@ -234,7 +241,7 @@ public sealed partial class ScpsController(IScpService scpService) : ModalFormCo
     private static int StatusFor(string errorCode) => errorCode switch
     {
         ScpErrors.ConcurrencyConflict or ScpErrors.DuplicateNumber or ScpErrors.DuplicateSerial
-            or ScpErrors.DuplicateName or ScpErrors.NumberLocked
+            or ScpErrors.DuplicateName or ScpErrors.NumberLocked or ScpErrors.SerialLocked
             or ScpErrors.DuplicateSioNumber or ScpErrors.DuplicateSioAddress or ScpErrors.DuplicateSioName
             or ScpErrors.SioLimit or ScpErrors.InternalSio or ScpErrors.SioInUse
             or ScpErrors.DuplicateReaderNumber or ScpErrors.DuplicateReaderName
@@ -249,7 +256,7 @@ public sealed partial class ScpsController(IScpService scpService) : ModalFormCo
         var key = errorCode switch
         {
             ScpErrors.DuplicateNumber or ScpErrors.NumberLocked => nameof(ScpFormViewModel.ScpNumber),
-            ScpErrors.DuplicateSerial => nameof(ScpFormViewModel.SerialNumber),
+            ScpErrors.DuplicateSerial or ScpErrors.SerialLocked => nameof(ScpFormViewModel.SerialNumber),
             ScpErrors.DuplicateName => nameof(ScpFormViewModel.Name),
             ScpErrors.SiteNotFound => nameof(ScpFormViewModel.SiteId),
             ScpErrors.DuplicateSioNumber => nameof(AddSioFormViewModel.Number),

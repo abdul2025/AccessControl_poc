@@ -38,23 +38,22 @@ public sealed class AeroOptions
     [Range(1000, 300000)]
     public int RetryIntervalMilliseconds { get; set; } = 10000;
 
-    /// <summary>
-    /// Command 1107 <c>gmt_offset</c> in seconds, sign as the SDK expects: -(UTC offset).
-    /// Saudi Arabia (UTC+03:00, no DST) = -10800 (spec §6.2).
-    /// </summary>
-    [Range(-50400, 43200)]
-    public int GmtOffsetSeconds { get; set; } = -10800;
-
     /// <summary>Optional driver debug log file; empty disables it.</summary>
     public string? DebugFilePath { get; set; }
 
     /// <summary>
-    /// Temporary until controllers are registered in the database (spec §3.6 step 4): when true, every
-    /// IP Client controller that connects is accepted (1107 …). When false, connections are only logged as
-    /// pending and the driver detaches them after its provisioning time (spec §3.7 rule 4).
-    /// Enable only on a bench / development machine.
+    /// Command 19: the SCP IDs the driver gives an IP Client controller whose stored ID is already taken. Kept above
+    /// every controller record's number (≤ <c>Scp.MaxScpNumber</c> = 9999) so an unknown controller never takes a
+    /// record's number (spec §5.0 rule 4, open item 16). The range must hold more IDs than <see cref="MaxControllers"/>.
     /// </summary>
-    public bool AutoAcceptControllers { get; set; }
+    [Range(10000, 16383)]
+    public int IpClientIdRangeLow { get; set; } = 10000;
+
+    /// <inheritdoc cref="IpClientIdRangeLow"/>
+    [Range(10000, 16383)]
+    public int IpClientIdRangeHigh { get; set; } = 10999;
+
+    public bool IsIpClientIdRangeValid => IpClientIdRangeHigh - IpClientIdRangeLow + 1 > MaxControllers;
 
     /// <summary>Seconds to wait for a command status reply before a posted command is reported as unanswered.</summary>
     [Range(5, 300)]

@@ -34,6 +34,9 @@ public interface IScpRepository
 
     Task<bool> SerialNumberExistsAsync(int serialNumber, Guid? excludeId, CancellationToken cancellationToken);
 
+    /// <summary>True once the Gateway has matched this controller by its serial (its serial is then locked).</summary>
+    Task<bool> HasBeenMatchedAsync(Guid scpId, CancellationToken cancellationToken);
+
     Task<bool> NameExistsInSiteAsync(Guid siteId, string name, Guid? excludeId, CancellationToken cancellationToken);
 
     /// <returns>The lowest free SCP number, or <c>null</c> when every number in the range is used.</returns>

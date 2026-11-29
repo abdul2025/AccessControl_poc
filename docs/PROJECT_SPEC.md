@@ -49,7 +49,7 @@ Visitor management, attendance rules, ERP/Fusion/TeamSmart/Yaqeen/Elm integratio
 | Item | Value | Notes |
 |---|---|---|
 | Controller (SCP) | HID Aero **X1100** (X1100A / X1100C) | Internal SIO: 2 reader ports, 7 inputs, 4 outputs (SIO model **196**). Max per SCP: 64 readers/doors, 615 inputs, 388 outputs. |
-| Reader | **VL70LF** | ⚠ Not described in the HID document set. Interface (OSDP vs Wiegand), OSDP address/baud, keypad, and card technology are **open items** (§12). Spec assumes **OSDP over RS-485** as the target, Wiegand as fallback. |
+| Reader | **VL70LF** (model list in the MVC: **VL70LF**, **HID Signo** — `ReaderModel`, 2026-11-26; Signo is the only reader the HID Aero installation guides show, for both OSDP and Wiegand wiring) | ⚠ Not described in the HID document set. Interface (OSDP vs Wiegand), OSDP address/baud, keypad, and card technology are **open items** (§12). Spec assumes **OSDP over RS-485** as the target, Wiegand as fallback. |
 | Driver (native) | `HIDAeroNet64.dll` | **In use: 4.7.1.41** (`lib/HIDAero/4.7.1.41/`). Target: 4.8.1.3 from `HID Doc/Extracted/Driver/Driver/HID_aero_4_8_1_3.zip` — every file in it is password-protected (§12). |
 | .NET wrapper | `HIDAeroWrap64.dll` | **In use: 4.7.1.32**, targets **netstandard 2.0**. Namespace `HID.Aero.ScpdNet.Wrapper`. |
 | Host OS / arch | **Windows x64 only** | Driver is a native Windows DLL. Every project that loads it must target `x64`, and the DLLs must sit next to the executable (Copy to Output Directory). |
@@ -230,10 +230,10 @@ Each step is finished across all layers and builds cleanly before the next (code
 | # | Step | Delivers | Spec |
 |---|---|---|---|
 | 0 | Scaffold solution + shared kernel ✅ (2026-11-22). First migration deferred to step 2 — with no entities it would be empty | empty Web + Gateway running | code-style |
-| 1 | **Gateway skeleton** ✅ code (2026-11-22), bench pending: driver lifetime (11/12/203), message pump, command writer (tag → CmndStatus/NAK), reply mappers, IP Client listener, acceptance 1107 → 1105 → 1116 → 302 → 303; replies **logged** (tables arrive in step 2). Acceptance is governed by the temporary `Aero:AutoAcceptControllers` flag (true only in Development) until step 4 matches controllers by serial. 203 is the only string command (no wrapper enum entry). | X1100 connects; ID report + comm status in the log | §5 |
+| 1 | **Gateway skeleton** ✅ code (2026-11-22), bench pending: driver lifetime (11/12/203), message pump, command writer (tag → CmndStatus/NAK), reply mappers, IP Client listener, acceptance 1107 → 1105 → 1116 → 302 → 303; replies **logged** (tables arrive in step 2). The temporary `Aero:AutoAcceptControllers` flag was **removed in step 4a** (2026-11-25): controllers are now accepted only when their serial is on a controller record. 203 is the only string command (no wrapper enum entry). | X1100 connects; ID report + comm status in the log | §5 |
 | 2 | **Sites & Controllers** ✅ (2026-11-23) in MVC (`Sites`, `Scps` → UI "Controllers"): CRUD, model catalog (`Domain/Catalog/HardwareCatalog`), internal SIO 0 auto-created, connection mode (IP Client: serial required, no IP; IP Server: IP + port 3001), allocation stored per controller (`ScpAllocation`: GMT offset editable at creation only; events / cards / levels display-only at §6.3 defaults until card-size limits are validated), soft delete, a site with controllers cannot be deleted; migration `AddSitesAndScps` applied | controller registry (desired state, not yet applied) | §3.7, §4 |
 | 3 | **SIO panels, inputs/outputs, readers, doors** ✅ (2026-11-23) in MVC — saved only. 3a: external X100/X200/X300 on RS-485, all points from the catalog, input contact / supervision / monitoring, relay pulse (migrations `AddSioPoints`, `DedicatedInputsNotMonitored`). 3b: readers (OSDP address 0-3 / baud / secure channel, or Wiegand + keypad) and doors (entry + optional exit reader, lock relay, door contact, exit button, lock times, held-open, access mode; one door per reader / relay / input) (migration `AddReadersAndDoors`). Plan: `docs/plans/step-3-sio-points-readers-doors.md` | full hardware configuration per controller in the DB | §3.7, §6.4, §7.1–7.3 |
-| 4 | **Publish + provisioning engine**: publish versions, match/adopt controllers, build & apply the command list, record OK/NAK, `AppliedVersion`, re-apply on reconnect; live status page. Plan: `docs/plans/step-4-publish-and-provisioning.md`. **4b-1 ✅ (2026-11-24)**: Publish → immutable `ScpConfigVersions` snapshot, unpublished-changes detection, derived sync status, Commands page (filled by the Gateway from 4b-2), paired exit ACRs (`Doors.ExitAcrNumber`); migration `AddPublishAndProvisioning` applied | the X1100 is configured from the DB | §3.7, §5, §6 |
+| 4 | **Publish + provisioning engine**: publish versions, match/adopt controllers, build & apply the command list, record OK/NAK, `AppliedVersion`, re-apply on reconnect; live status page. Plan: `docs/plans/step-4-publish-and-provisioning.md`. **4b-1 ✅ (2026-11-24)**: Publish → immutable `ScpConfigVersions` snapshot, unpublished-changes detection, derived sync status, Commands page (filled by the Gateway from 4b-2), paired exit ACRs (`Doors.ExitAcrNumber`); migration `AddPublishAndProvisioning` applied. **4b-2 ✅ (2026-11-25)**: `ScpConfigurationCompiler` (Infrastructure.Aero) turns each published snapshot into 108 → 109 off → 110 … 115 → 109 on; the Gateway's `ConfigurationCompileService` stores the list + command hash within ~5 s; HID string form is read from the posted structure. **4a ✅ code (2026-11-25), bench pending**: **Available controllers** page (`PendingScps`: unknown IP Client controllers that called in; Create controller from one / Link to existing / Reject / Restore; "linked" derived from a record carrying the serial); Gateway `ControllerProvisioningService` replaces auto-accept (unknown → listed, not accepted; known → 1107 / 1105 / 1116 / 302 with the record's allocation → 318 when the stored ID differs → 303); command **19** at driver start (range 10000–10999), `Scp.MaxScpNumber` 9999; serial locked once matched; `ScpConnectionStates` online / offline; migration `AddPendingScps` applied | the X1100 is configured from the DB | §3.7, §5, §6 |
 | 5 | **Card formats** (+ raw 3:1 capture view to discover VL70LF format) | 1102 | §7.4 |
 | 6 | **Schedules & Holidays** | 1104 / 3103 | §7.5 |
 | 7 | **Access levels** | 2116 | §7.5 |
@@ -283,7 +283,7 @@ MVC (user)                                  DB                                  
 | 4 | **Controller matching by serial number; the serial comes from the controller's ID report** (IP Client; decided 2026-11-24). The serial is **optional** on a controller record: empty = pre-registered, awaiting adoption; a user may type it to pre-register a known controller, which is then matched automatically on first connection. Controllers can be created **before** the hardware connects (doors/readers configured in advance) or **from a pending controller** (adopt → new record under a chosen site). Adoption writes the serial from the ID report into the record; once a controller has been matched, its serial changes only through an explicit "Replace controller" / re-adopt action (step 4). An unregistered controller that connects appears as **Pending controller** (serial, model, firmware, MAC from the ID report). It is **not** accepted (no 1107), so the driver detaches it after `provisioning_time`; it retries and stays listed until a user adopts it (links to a record) or rejects it. On adoption the Gateway programs the controller's ID with **318** = the record's SCP number, so the driver assigns that ID on later connections (SDK §14.11 default behaviour). New controllers ship with ID **1**, so the first unconfigured controller may arrive as SCP 1. |
 | 4a | **Allocation changes need a reset.** Changing 1107 (capacities, GMT offset, number of SIOs/points/readers…) or 1105 (card record layout) requires **301 Reset SCP** first (SDK §5.15), which **erases the controller's database and its unreported transactions**. These fields are therefore set once at creation; changing them is a separate, explicitly confirmed "Re-initialize controller" action that first collects pending transactions, then 301, then a full download. |
 | 4b | **Firmware tracking.** The ID report firmware version is stored; a mismatch with the supported version is flagged in the UI (SDK §5.13). |
-| 5 | **Connection mode per controller** (IP Client default / IP Server). IP Server needs the controller IP; on publish the Gateway sends 1013 + 207 itself. Network / host-comm settings themselves are commissioned manually on the controller and are read-only in our software (§5.2.1). |
+| 5 | **Connection mode per controller** (IP Client default / IP Server); both modes can run in the same Gateway (§5.0). Only IP Client controllers can be **discovered** (they call in); an IP Server controller must be entered with its IP. IP Server needs the controller IP; the Gateway sends 12 (own channel) + 1013 + 207 itself. Network / host-comm settings themselves are commissioned manually on the controller and are read-only in our software (§5.2.1). |
 | 6 | **Model catalog** (Domain): per model the SIO model code and I/O/reader counts — X1100 internal 196: 7 in / 4 out / 2 reader ports (4 reader slots); X100 193: 7/4/2; X200 194: 19/2/0; X300 195: 5/12/0. Creating an X1100 auto-creates SIO 0 with its points. |
 | 7 | **Domain validation:** unique SCP number; max 16 SIOs per RS-485 port, unique address per port; point/reader numbers within the model's counts; a door references a reader, lock output, contact and exit inputs on the same controller. |
 | 8 | **User-facing vs derived:** users enter names, types (door contact, exit button, lock, aux…), NO/NC, ports, addresses, reader interface (OSDP/Wiegand, address, secure channel), door timings. SDK fields (`osdp_flags`, `icvt_num`, 115 field list, capacities) are **derived** in Infrastructure.Aero; capacities default to §6.3 and sit in an Advanced section. |
@@ -297,9 +297,9 @@ MVC (user)                                  DB                                  
 
 | Object | Value for POC | Rule |
 |---|---|---|
-| SCP ID (`nSCPId`) | **1** (or ID reported by controller in IP Client mode) | Host-allocated, unique across the whole estate. Stored on `Controller`. |
+| SCP ID (`nSCPId`) | **1** (or ID reported by controller in IP Client mode) | Host-allocated, unique across the whole estate and across both modes. Stored on `Controller`. Record numbers stay **below 10000**; 10000–10999 is the driver's IP Client fallback range (cmd 19, §5.0). A connected controller is addressed by its session's driver ID. |
 | Host channel (IP Client) | **44**, port **3001** | One listening channel for all controllers. |
-| Host channel (IP Server) | **257** | One channel per controller; `nPorts` must equal `nScps` in cmd 11. |
+| Host channel (IP Server) | **257** | One channel per controller, never 44; runs alongside the IP Client listener (§5.0); `nPorts` must equal `nScps` in cmd 11. |
 | MSP1 driver 0 | port **3** (internal) | X1100 internal SIO. |
 | MSP1 driver 1 / 2 | port **1** / **2** (RS-485) | Reserved for X100/X200/X300 later (16 SIOs each). |
 | SIO 0 | X1100 internal, model **196** | 7 inputs, 4 outputs, 2 reader ports (configure 4 reader slots as in guide). |
@@ -312,6 +312,63 @@ MVC (user)                                  DB                                  
 ---
 
 ## 5. Establishing communication
+
+### 5.0 Where our software starts (decided 2026-11-25)
+
+Source: Getting Started ch. 03 *Establishing Connection*, SDK §3.2, §3.3.1, §5.3, §14.11, AeroChat sample.
+
+**Boundary.** Everything up to and including the **X1100 Configuration Manager** (Host Comm: connection type, data
+security, host IP for IP Client, port 3001 → Accept → Apply Settings, Reboot) is **manual commissioning** (§5.2.1).
+**Our software starts after that reboot**, for either mode:
+
+| | **IP Client** (target) | **IP Server** (lab) |
+|---|---|---|
+| Who opens the TCP connection | The controller calls the Gateway | The Gateway calls the controller |
+| What our software does first | Gateway start: **11** → **19** (ID range, §5.3) → **12** listener (channel 44, cType 7, port 3001) — one channel for all controllers | Gateway start: **11**; then per controller record: **12** (own channel, cType 4) → **1013** (SCP ID + IP) → 1116 / 1107 / 1105 → **207** attach |
+| Channel required? | **Yes — before any controller can be detected** | **Yes — before the Gateway can connect**, one per controller |
+| Then | Comm Status + ID Report → match by serial → 1107 … (§5.3) | Comm Status + ID Report → serial must equal the record's → 1107 … (§5.4) |
+
+**Discovering available controllers** (the user links a physical SCP to a logical one, then configures it):
+
+| | IP Client | IP Server |
+|---|---|---|
+| Discovery | **Yes, automatic.** Every commissioned controller calls in and sends its ID report (serial, model, firmware, MAC, programmed SCP ID). An unknown serial is listed under **Available controllers** and **not** accepted; the driver drops it after ~15 s and it keeps calling back, so the list shows *last seen* (§3.7 rule 4). | **No.** The controller only waits; neither the SDK nor HID's tools offer a network scan. The user enters the IP on the controller record; the ID report then **confirms** the serial. |
+| Linking | *Create controller from this* (serial pre-filled) or *Link to an existing controller* (serial written into the record) → **318** = record's SCP number → accepted on the next call-in → configured from the published version | The record (with IP) is the link; a serial mismatch is reported, not accepted |
+| Before linking | Only identity is known. SIOs / readers cannot be read (404 / 407 need an accepted controller, and 404 reports configured SIOs). After linking, 404 / 407 (milestone 4d) show what actually answered — SIOs online, the VL70LF's OSDP identity — to check the configuration against the hardware. Whether 404 also reveals **unconfigured** external SIOs: bench check, not relied on. | same |
+
+**Both modes in one Gateway — supported.** Evidence:
+
+- SDK §5.3.2: HID's example for command 12 creates an **IP Server** channel (cType 260) and an **IP Client** listener
+  (cType 7, port 3001) in the **same driver**.
+- SDK §3.2: command 11's `nPorts` / `nScps` are *limits* for channels and SCPs created dynamically (1–1024), not a mode
+  choice. With 512 there is room for the listener plus one channel per IP Server controller.
+- SDK §3.3.1: sending **1013** for an SCP ID tells the driver to **stop using that ID for incoming IP Client
+  connections** — the driver has one SCP ID space shared by both modes. (Hence also: never send 1013 for an IP Client
+  controller.)
+- AeroChat: sends 11 once, then offers `start ipclient` (channel 44) and `start ipserver` (channel 257 + 1013 + 207) as
+  independent commands in the same session.
+
+**Rules that follow:**
+
+1. One command 11; **one** IP Client listener (channel 44); **one channel per IP Server controller**, IDs never 44
+   (numbering fixed when IP Server is implemented).
+2. SCP numbers are unique across both modes (one `ScpNumber` space in the database).
+3. The driver assigns IP Client IDs itself (programmed ID if free, else first free — SDK §14.11), so the Gateway
+   always addresses a connected controller by the **session's driver ID** (`ScpConnectionStates.SessionScpNumber`) and
+   identifies it by **serial**, never by assuming the ID.
+4. To keep fallback IDs away from record numbers, the Gateway sends **19** at start with a high range (see §5.3 and
+   open item 16).
+5. IP Server SCPs (1013 / 207) are created at Gateway start **before** the IP Client listener (12) opens, so their
+   IDs are reserved before any controller calls in.
+
+**Guide vs our choices** (recorded so nobody "fixes" them back):
+
+| Item | Getting Started / AeroChat | Ours | Why |
+|---|---|---|---|
+| 1013 `nCommAccess` | 4 (report events at once) | **260** | +256 = events off until 303 (SDK §3.3.1), so the Gateway verifies first |
+| `timer1` | 4000 ms | **3000 ms** | SDK §5.3 recommendation for TCP/IP |
+| IP Client cType with certificate check + TLS required | guide lists **772** | **775** | SDK §5.3 table: 772 is the IP **Server** value; the guide's IP Client list is wrong there |
+| 1013 non-default port | — | `"<ip>.<port>"` | SDK §3.3: a port other than 3001 is appended to the IPv4 address with a period |
 
 ### 5.1 Connection mode decision
 
@@ -342,18 +399,17 @@ Network and host-communication settings are **commissioned manually on the contr
 
 ### 5.3 Startup sequence — IP Client
 
-| # | Command | Purpose | POC values |
-|---|---|---|---|
 **Driver start (once per Gateway start):**
 
 | # | Command | Purpose | POC values |
 |---|---|---|---|
 | 1 | **11** System Level Specification | Allocate driver structures | `11 512 512 0 0 1 0 0 0 0 0` |
 | 2 | **018** Set IP Client Defaults *(optional)* | `e_max`, `poll_delay`, `offline_time`, **`provisioning_time`** = how long the driver waits for 1107 before detaching (default 15 s). Send right after 11. | defaults: `3 5000 15000 15000` |
-| 3 | **019** Set IP Client ID Assignment *(optional, once per driver start)* | How SCP IDs are assigned to incoming controllers. Default: use the ID programmed in the controller (cmd 318); if taken, first free ID from 1. Range must exceed `nScps` of cmd 11. | not sent for POC (default behaviour) |
+| 3 | **019** Set IP Client ID Assignment *(once per driver start; cannot be changed without a driver restart)* | How SCP IDs are assigned to incoming controllers. Default: use the ID programmed in the controller (cmd 318); if taken, first free ID from the range start. Flags: decrement, no re-use, **No Hw ID** (ignore the programmed ID). Range 1–16383 and must hold **more IDs than `nScps`** of cmd 11. | **Sent since 4a (open item 16, option A):** `assignmentFlags` 0 (honour the programmed ID), range **10000–10999** (1000 > 512; `Aero:IpClientIdRangeLow` / `High`, validated at startup), so fallback IDs never equal a record's SCP number (records ≤ 9999). Accepted by driver 4.7.1.41 |
 | 4 | **12** Create Channel | Listen for controllers | `012 44 7 3001 0 3000 10000 "" 0` |
+| — | IP Server controllers | If any exist: their **12 / 1013 / 1116 / 1107 / 1105 / 207** go here, **before** the listener's 12 in practice (§5.0 rule 5) | §5.4 |
 
-IP Client `cType` (SDK §5.3): **7** TLS if the controller accepts it (POC) · **263** TLS required · **519** + certificate verification · **775** TLS required + certificate verification · **1287** mutual TLS. (4/260/516/772/1284 are the **IP Server** equivalents.) `timer1` = 3000 ms is HID's recommendation for TCP/IP.
+IP Client `cType` (SDK §5.3): **7** TLS if the controller accepts it (POC) · **263** TLS required · **519** + certificate verification · **775** TLS required + certificate verification · **1287** mutual TLS. (4/260/516/772/1284 are the **IP Server** equivalents — the Getting Started guide wrongly lists 772 under IP Client.) `timer1` = 3000 ms is HID's recommendation for TCP/IP.
 
 **Per controller connection:**
 
@@ -372,12 +428,15 @@ IP Client `cType` (SDK §5.3): **7** TLS if the controller accepts it (POC) · *
 
 | # | Command | POC values |
 |---|---|---|
-| 1 | **11** | `11 512 512 0 0 1 0 0 0 0 0` (`nPorts` = `nScps`) |
-| 2 | **12** Create Channel | `012 257 4 0 0 3000 15000 "" 0` |
-| 3 | **1013** Create SCP | `1013 <scp> 0 260 3 5000 "<controller-ip>" "" 15000` — **260** = connect with transactions disabled until verified (SDK §5.11 recommendation; 4 = report immediately) |
+| 1 | **11** | `11 512 512 0 0 1 0 0 0 0 0` (`nPorts` = `nScps`) — the same command 11 as IP Client; both modes share one driver (§5.0) |
+| 2 | **12** Create Channel | `012 257 4 0 0 3000 15000 "" 0` — **one channel per IP Server controller**; 257 is the lab value, never 44 (the IP Client listener) |
+| 3 | **1013** Create SCP | `1013 <scp> 0 260 3 5000 "<controller-ip>" "" 15000` — **260** = connect with transactions disabled until verified (SDK §5.11 recommendation; 4 = report immediately). Port other than 3001: `"<ip>.<port>"` (SDK §3.3). Reserves the SCP ID against IP Client use (SDK §3.3.1) |
 | 4 | **1116**, **1107**, **1105** | **Before** 207 (SDK §5.11). Failures while offline are expected; they allocate the host-side structures needed to interpret transactions. 1107/1105 are sent again after connection. |
 | 5 | **207** Attach SCP | `0207 <scp> 257 0` |
-| 6 | — wait — | Comm Status + ID Report → then the same steps 2–8 as IP Client (1107, 1105, 302, verify, configure if needed, 303) |
+| 6 | — wait — | Comm Status + ID Report → serial must equal the record's (else: report, do not configure) → then the same steps 2–8 as IP Client (1107, 1105, 302, verify, configure if needed, 303) |
+
+IP Server is **not implemented** in the Gateway yet (it sends only 11 and the IP Client listener). It is needed for the
+lab only; it can run alongside IP Client (§5.0).
 
 ### 5.5 Connection validation
 
@@ -475,7 +534,7 @@ catalog). Defaults: general inputs normally open, Tamper / AC fail / Battery fai
 
 | Field | Value | Meaning |
 |---|---|---|
-| dt_fmt | 0 | Not used for OSDP (Wiegand uses 1 = D1/D0) |
+| dt_fmt | 1 | Not used for OSDP; HID's OSDP sample (`aero_config_files/04_four_osdp_readers.ini`) sets 1 = D1/D0, so we do too |
 | keypad_mode | 0 | Set per VL70LF keypad support |
 | led_drive_mode | **7** (`IDRDR_L_OSDP`) | Enable OSDP device interface |
 | osdp_flags | bits 0–2 baud, bit 3 no-discover, bit 4 tracing, bits 5–6 address, bit 7 Secure Channel | `0` = defaults (9600 baud, address 0) |
@@ -651,10 +710,12 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | 6 | Offline mode policy (`offline_mode`) and local activation during outages | SANS Security |
 | 7 | Exact `dc_held` value (5 or 10 min); unit resolved: 2-second units (SDK §8.2) | SANS Security |
 | 8 | IP Client TLS certificate strategy for production (263 / 775 / 1287 mutual TLS, peer certificate) | NERA / SANS IT |
-| 14 | Reader number ↔ board terminal: the application assumes reader 0 = READER 1, reader 1 = READER 2; slots 2-3 (`nReaders = 4`) allowed but their physical meaning (second OSDP device on a terminal?) is unconfirmed | NERA on receipt |
+| 14 | Reader number ↔ board terminal: the application assumes reader 0 = READER 1, reader 1 = READER 2; slots 2-3 (`nReaders = 4`) allowed but their physical meaning (second OSDP device on a terminal?) is unconfirmed. Evidence (2026-11-25): HID's `04_four_osdp_readers.ini` wires reader 0 / 2 to port 1 and 1 / 3 to port 2, at OSDP address 0 / 1 — i.e. slots 2-3 are the second OSDP device on each terminal. Confirm on the bench | NERA on receipt |
 | 15 | ✅ **Resolved 2026-11-24** — door with an exit reader = two **paired ACRs** (SDK §8.1.3; `altrdr_*` is for two read heads on one side, not in/out). See §4 and `docs/plans/step-4-publish-and-provisioning.md` §4.1 | — |
 | 13 | Bench-verify **1116 with no DST**: the Gateway sends one past entry (2000-01-01 → 2000-01-02) because HID requires 1116 before the first 302 on every IP Client connection; confirm the controller returns OK (a NAK is logged and the sequence continues) | NERA on receipt |
 | 12 | Bench-verify the SCP ID flow: after **318** on an adopted controller, does the driver use the new ID only after reconnect (detach 208 → reconnect)? | NERA on receipt |
+| 16 | ✅ **Decided 2026-11-25: option A, implemented in 4a** — 19 sent at driver start (range 10000–10999), `Scp.MaxScpNumber` = 9999, sessions addressed by driver ID and identified by serial; bench: a pending controller should receive an ID from the range (item 17). Background: the driver gives an IP Client controller its programmed ID if free, else the first free ID (SDK §14.11), so a factory-new controller (ID 1) can take an ID equal to a record's SCP number while that controller is offline, and a later **1013** for an IP Server record with that number would conflict. Proposal: send **19** at driver start with default flags and range **10000–10999**; lower `Scp.MaxScpNumber` from 16383 to **9999** (today's domain limit overlaps the range — dev data: SCP 1234, fine); create IP Server SCPs before the listener opens; always address a session by its driver ID and identify by serial (§5.0 rules 3–5). Alternative: flag **No Hw ID** (always assign from the range) — no collisions at all, but driver IDs then never equal record numbers and **318** loses its purpose. | Decision: us (4a); bench: NERA |
+| 17 | Bench-confirm **mixed mode** (low risk — SDK §5.3.2 shows both channel types in one driver): one IP Client and one IP Server X1100 on the same Gateway at the same time, both accepted and reporting events; a pending controller receives an ID from the cmd 19 range | NERA on receipt |
 
 ---
 

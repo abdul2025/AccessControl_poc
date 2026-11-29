@@ -20,6 +20,8 @@ public static class DependencyInjection
         services.AddOptions<AeroOptions>()
             .Bind(configuration.GetSection(AeroOptions.SectionName))
             .ValidateDataAnnotations()
+            .Validate(options => options.IsIpClientIdRangeValid,
+                $"{AeroOptions.SectionName}:{nameof(AeroOptions.IpClientIdRangeHigh)} - {nameof(AeroOptions.IpClientIdRangeLow)} + 1 must exceed {nameof(AeroOptions.MaxControllers)} (SDK command 19).")
             .ValidateOnStart();
 
         services.TryAddSingleton(TimeProvider.System);

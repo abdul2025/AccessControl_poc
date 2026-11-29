@@ -5,12 +5,31 @@ public enum AeroCommand : short
 {
     SystemLevelSpecification = 11,
     CreateChannel = 12,
+    IpClientIdAssignment = 19,
+
+    // Hardware configuration, sent in this order (SDK §5.15, Getting Started ch. 04).
+    SioDriver = 108,
+    Sio = 109,
+    Input = 110,
+    Output = 111,
+    Reader = 112,
+    MonitorPoint = 113,
+    ControlPoint = 114,
+    AccessControlReader = 115,
+
     Shutdown = 203,
+    DualPortControl = 211,
     TimeSet = 302,
     SetTransactionLogIndex = 303,
+    SetScpId = 318,
     AccessDatabaseSpecification = 1105,
     ScpDeviceSpecification = 1107,
     DaylightSavingTimeConfiguration = 1116,
+
+    // Config marker in Remote Memory Storage and allocation check (spec §3.7 rule 3; milestone 4c).
+    MemoryRead = 1851,
+    RemoteMemoryWrite = 1852,
+    StructureStatusRequest = 1853,
 }
 
 public static class AeroCommandExtensions

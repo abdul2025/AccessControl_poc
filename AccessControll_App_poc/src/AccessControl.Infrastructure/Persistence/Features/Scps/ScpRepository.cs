@@ -310,7 +310,7 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
             .AsNoTracking()
             .Where(command => command.VersionId == selected.Id)
             .OrderBy(command => command.Order)
-            .Select(command => new ScpCompiledCommandDto(command.Order, command.CommandNumber, command.Target, command.Text))
+            .Select(command => new ScpCompiledCommandDto(command.Order, command.Phase, command.CommandNumber, command.Target, command.Text))
             .ToListAsync(cancellationToken);
 
         return new ScpCommandListDto(
@@ -338,7 +338,9 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 version.SnapshotHash,
                 version.CompiledAtUtc,
                 version.CompileError,
-                dbContext.Set<ScpConfigCommandRecord>().Count(command => command.VersionId == version.Id)))
+                // The version's own commands; connection / check / finish rows are context, not configuration.
+                dbContext.Set<ScpConfigCommandRecord>().Count(command =>
+                    command.VersionId == version.Id && command.Phase == ScpCommandPhase.Configuration)))
             .FirstOrDefaultAsync(cancellationToken);
 
     private async Task<ScpApplyRunDto?> GetLatestApplyRunAsync(Guid scpId, CancellationToken cancellationToken)
@@ -384,6 +386,11 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
         dbContext.Scps
             .AsNoTracking()
             .AnyAsync(scp => scp.SerialNumber == serialNumber && (excludeId == null || scp.Id != excludeId), cancellationToken);
+
+    public Task<bool> HasBeenMatchedAsync(Guid scpId, CancellationToken cancellationToken) =>
+        dbContext.Set<ScpConnectionStateRecord>()
+            .AsNoTracking()
+            .AnyAsync(state => state.ScpId == scpId && state.MatchedAtUtc != null, cancellationToken);
 
     public Task<bool> NameExistsInSiteAsync(Guid siteId, string name, Guid? excludeId, CancellationToken cancellationToken) =>
         dbContext.Scps

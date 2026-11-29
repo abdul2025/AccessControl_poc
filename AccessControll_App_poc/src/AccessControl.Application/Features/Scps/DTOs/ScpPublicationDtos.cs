@@ -53,5 +53,5 @@ public sealed record ScpCommandListDto(
     IReadOnlyList<int> Versions,
     IReadOnlyList<ScpCompiledCommandDto> Commands);
 
-/// <summary>One compiled command in HID string form, with what it configures.</summary>
-public sealed record ScpCompiledCommandDto(int Order, short CommandNumber, string Target, string Text);
+/// <summary>One command of the full sequence in HID string form, with what it does.</summary>
+public sealed record ScpCompiledCommandDto(int Order, ScpCommandPhase Phase, short CommandNumber, string Target, string Text);

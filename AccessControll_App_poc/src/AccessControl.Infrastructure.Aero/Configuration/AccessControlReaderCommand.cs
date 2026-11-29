@@ -1,0 +1,97 @@
+using AccessControl.Application.Features.Scps.DTOs;
+using HID.Aero.ScpdNet.Wrapper;
+using static AccessControl.Infrastructure.Aero.Configuration.HardwareConfigurationCommands;
+
+namespace AccessControl.Infrastructure.Aero.Configuration;
+
+/// <summary>
+/// Command 115 for a door. A door with an exit reader becomes two paired ACRs (SDK §8.1.3; plan §4.1): the entry ACR
+/// controls the door, the exit ACR only reads and hands its requests to the entry ACR, so IN and OUT events carry
+/// different ACR numbers. Same pattern as HID's 04_four_osdp_readers sample (master / slave).
+/// </summary>
+internal static class AccessControlReaderCommand
+{
+    private const short SingleReader = 0;     // ACR_A_SINGLE
+    private const short PairedPrimary = 1;    // controls the door
+    private const short PairedSecondary = 2;  // does not control the door
+    private const short StrikeOffWhenDoorOpens = 1;  // ACR_S_OPEN
+    private const short NoCardFormats = 0;    // until step 5 (card formats): raw 3:1 events (spec §7.4)
+    private const short FilterFlag = 32;      // ACR_F_FILTER, as in the guide
+    private const short OfflineMode = 1;      // guide value — policy still open (spec open item 6)
+    private const short DefaultLedMode = 1;
+    private const short AntiPassbackDelay = 20;
+
+    public static CC_ACR Entry(short scpNumber, SnapshotDoor door) =>
+        door.ExitAcrNumber is { } exitAcr
+            ? Build(scpNumber, door, door.Number, PairedPrimary, exitAcr, door.EntryReader, controlsDoor: true)
+            : Build(scpNumber, door, door.Number, SingleReader, pairAcrNumber: -1, door.EntryReader, controlsDoor: true);
+
+    public static CC_ACR Exit(short scpNumber, SnapshotDoor door, short exitAcrNumber, SnapshotPointRef exitReader) =>
+        Build(scpNumber, door, exitAcrNumber, PairedSecondary, door.Number, exitReader, controlsDoor: false);
+
+    /// <summary>SDK §8.2: <c>dc_held</c> is in 2-second units (1–32767); the door stores seconds.</summary>
+    public static short HeldOpenUnits(short heldOpenSeconds) => (short)Math.Max(1, (heldOpenSeconds + 1) / 2);
+
+    private static CC_ACR Build(
+        short scpNumber,
+        SnapshotDoor door,
+        short acrNumber,
+        short accessConfiguration,
+        short pairAcrNumber,
+        SnapshotPointRef reader,
+        bool controlsDoor)
+    {
+        var strike = controlsDoor ? door.Lock : null;
+        var contact = controlsDoor ? door.DoorContact : null;
+        var exitButton = controlsDoor ? door.ExitButton : null;
+
+        var acr = new CC_ACR
+        {
+            lastModified = 0,
+            scp_number = scpNumber,
+            acr_number = acrNumber,
+            access_cfg = accessConfiguration,
+            pair_acr_number = pairAcrNumber,
+            rdr_sio = reader.Sio,
+            rdr_number = reader.Number,
+            strk_sio = Sio(strike),
+            strk_number = Number(strike),
+            strike_t_min = door.StrikeMinSeconds,
+            strike_t_max = door.StrikeMaxSeconds,
+            strike_mode = StrikeOffWhenDoorOpens,
+            door_sio = Sio(contact),
+            door_number = Number(contact),
+            dc_held = HeldOpenUnits(door.HeldOpenSeconds),
+            rex0_sio = Sio(exitButton),
+            rex0_number = Number(exitButton),
+            rex1_sio = NotUsed,  // the SDK advises triggers instead of a second REX
+            rex1_number = 0,
+            altrdr_sio = NotUsed,
+            altrdr_number = 0,
+            altrdr_spec = 0,     // ACR_AR_NONE
+            cd_format = NoCardFormats,
+            apb_mode = 0,
+            apb_in = 0,
+            apb_to = 0,
+            spare = 0,
+            actl_flags = FilterFlag,
+            offline_mode = OfflineMode,
+            default_mode = (short)door.AccessMode,
+            default_led_mode = DefaultLedMode,
+            pre_alarm = 0,
+            apb_delay = AntiPassbackDelay,
+            strk_t2 = 0,
+            dc_held2 = 0,
+            strk_follow_pulse = 0,
+            strk_follow_delay = 0,
+            nAuthModFlags = 0,
+        };
+        acr.rex_tzmask[0] = 0;
+        acr.rex_tzmask[1] = 0;
+        return acr;
+    }
+
+    private static short Sio(SnapshotPointRef? point) => point?.Sio ?? NotUsed;
+
+    private static short Number(SnapshotPointRef? point) => point?.Number ?? 0;
+}

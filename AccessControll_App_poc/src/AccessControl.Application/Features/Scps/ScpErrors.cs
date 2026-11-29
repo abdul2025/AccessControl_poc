@@ -9,6 +9,9 @@ public static class ScpErrors
     public const string NumberLocked = ScpEntity.NumberLockedErrorCode;
     public const string DuplicateNumber = "Scp.DuplicateNumber";
     public const string DuplicateSerial = "Scp.DuplicateSerial";
+    public const string SerialLocked = "Scp.SerialLocked";
+    public const string SerialLockedMessage =
+        "The serial number cannot change: the Gateway has already matched this controller by it (spec §3.7 rule 4).";
     public const string DuplicateName = "Scp.DuplicateName";
     public const string SiteNotFound = "Scp.SiteNotFound";
     public const string ConcurrencyConflict = "Scp.ConcurrencyConflict";

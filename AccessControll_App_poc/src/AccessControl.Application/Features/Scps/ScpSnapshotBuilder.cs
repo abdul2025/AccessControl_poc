@@ -55,7 +55,8 @@ public static class ScpSnapshotBuilder
                 panelsById[reader.SioPanelId].Number,
                 reader.Number,
                 reader.Name,
-                reader.Model,
+                // As text (the enum name) so snapshots published before the model became a list still read back.
+                reader.Model.ToString(),
                 reader.Interface,
                 reader.OsdpAddress,
                 reader.OsdpBaudRate,

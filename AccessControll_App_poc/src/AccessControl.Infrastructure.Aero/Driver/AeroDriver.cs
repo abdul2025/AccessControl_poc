@@ -44,6 +44,15 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, ILogger<Ae
                 debug_rq = 0,
             });
 
+            // Once per driver start, before any controller can call in (SDK §14.11; spec §5.0 rule 4): the controller's
+            // stored ID is used when free, otherwise one from this range — never a record's number.
+            Post(AeroCommand.IpClientIdAssignment, new CC_IP_CLIENT_ID_ASSIGN
+            {
+                assignmentFlags = 0,  // defaults: honour the stored ID, increment, re-use
+                lowScpID = (short)settings.IpClientIdRangeLow,
+                highScpID = (short)settings.IpClientIdRangeHigh,
+            });
+
             Post(AeroCommand.CreateChannel, new CC_CHANNEL
             {
                 nChannelId = (short)settings.ChannelId,
@@ -57,7 +66,7 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, ILogger<Ae
             });
 
             _started = true;
-            LogListening(logger, settings.Port, settings.ChannelId, settings.ChannelType);
+            LogListening(logger, settings.Port, settings.ChannelId, settings.ChannelType, settings.IpClientIdRangeLow, settings.IpClientIdRangeHigh);
         }
     }
 
@@ -97,8 +106,8 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, ILogger<Ae
     private static partial void LogDebugFileEnabled(ILogger logger, string path);
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "Commands 11 and 12 accepted. Listening for IP Client controllers on TCP {Port}, channel {ChannelId}, cType {ChannelType}.")]
-    private static partial void LogListening(ILogger logger, int port, int channelId, int channelType);
+        Message = "Commands 11, 19 and 12 accepted. Listening for IP Client controllers on TCP {Port}, channel {ChannelId}, cType {ChannelType}; fallback SCP IDs {RangeLow}-{RangeHigh}.")]
+    private static partial void LogListening(ILogger logger, int port, int channelId, int channelType, int rangeLow, int rangeHigh);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Command 203 Shutdown sent (accepted: {Accepted}). Driver channels closed.")]
     private static partial void LogShutdown(ILogger logger, bool accepted);

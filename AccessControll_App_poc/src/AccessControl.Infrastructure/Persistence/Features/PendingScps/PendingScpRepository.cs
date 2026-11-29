@@ -1,0 +1,89 @@
+using AccessControl.Application.Features.PendingScps;
+using AccessControl.Application.Features.PendingScps.DTOs;
+using AccessControl.Application.Features.PendingScps.Ports;
+using AccessControl.Domain.Common.Results;
+using AccessControl.Domain.Entities;
+using AccessControl.Domain.Enums.Scps;
+using AccessControl.Infrastructure.Persistence.Features.Scps;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace AccessControl.Infrastructure.Persistence.Features.PendingScps;
+
+internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : IPendingScpRepository
+{
+    private const int UniqueIndexViolation = 2601;
+    private const int UniqueConstraintViolation = 2627;
+
+    public async Task<IReadOnlyList<PendingScpDto>> ListAsync(PendingScpView view, CancellationToken cancellationToken)
+    {
+        // "Linked" is derived: a (not deleted) controller record carries the serial.
+        var pendings = dbContext.Set<PendingScp>().AsNoTracking();
+        pendings = view switch
+        {
+            PendingScpView.Linked => pendings.Where(pending => dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber)),
+            PendingScpView.Rejected => pendings.Where(pending => pending.Status == PendingScpStatus.Rejected
+                && !dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber)),
+            _ => pendings.Where(pending => pending.Status == PendingScpStatus.Pending
+                && !dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber)),
+        };
+
+        return await Project(pendings.OrderByDescending(pending => pending.LastSeenAtUtc)).ToListAsync(cancellationToken);
+    }
+
+    public Task<PendingScpDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Project(dbContext.Set<PendingScp>().AsNoTracking().Where(pending => pending.Id == id)).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<PendingScp?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
+        dbContext.Set<PendingScp>().SingleOrDefaultAsync(pending => pending.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<LinkCandidateDto>> ListLinkCandidatesAsync(CancellationToken cancellationToken) =>
+        await dbContext.Scps
+            .AsNoTracking()
+            .Where(scp => scp.ConnectionMode == ConnectionMode.IpClient && scp.SerialNumber == null)
+            .Join(dbContext.Sites, scp => scp.SiteId, site => site.Id, (scp, site) => new { scp, SiteName = site.Name })
+            .OrderBy(item => item.scp.ScpNumber)
+            .Select(item => new LinkCandidateDto(item.scp.Id, item.scp.ScpNumber, item.scp.Name, item.SiteName))
+            .ToListAsync(cancellationToken);
+
+    public Task<Scp?> GetScpForLinkAsync(Guid scpId, CancellationToken cancellationToken) =>
+        dbContext.Scps.SingleOrDefaultAsync(scp => scp.Id == scpId, cancellationToken);
+
+    public async Task<Result> SaveAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(PendingScpErrors.ScpNotFound, "The controller record was changed or deleted meanwhile. Reload and try again.");
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation } sql
+            && sql.Message.Contains(ScpConfiguration.SerialNumberIndexName, StringComparison.Ordinal))
+        {
+            return Result.Failure(PendingScpErrors.SerialTaken, PendingScpErrors.SerialTakenMessage);
+        }
+    }
+
+    private IQueryable<PendingScpDto> Project(IQueryable<PendingScp> pendings) =>
+        pendings
+            .Select(pending => new PendingScpDto(
+                pending.Id,
+                pending.SerialNumber,
+                pending.DeviceId,
+                pending.DeviceName,
+                pending.FirmwareVersion,
+                pending.MacAddress,
+                pending.ReportedScpId,
+                pending.DriverScpId,
+                pending.FirstSeenAtUtc,
+                pending.LastSeenAtUtc,
+                pending.Status,
+                dbContext.Scps
+                    .Where(scp => scp.SerialNumber == pending.SerialNumber)
+                    .Select(scp => new LinkedScpDto(scp.Id, scp.ScpNumber, scp.Name))
+                    .FirstOrDefault()));
+}

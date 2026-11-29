@@ -1,0 +1,62 @@
+@model LinkFormViewModel
+@{
+    var pending = Model.Pending;
+    var isModal = ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true;
+}
+
+<form asp-action="Link" asp-route-id="@pending.Id" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Available controllers</p>
+            <h2 class="modal-title" id="link-form-title">Link serial @pending.SerialNumber to a controller</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+
+        <dl class="detail-list">
+            <dt>Model</dt>
+            <dd>@pending.DeviceName</dd>
+            <dt>Firmware</dt>
+            <dd>@pending.FirmwareVersion</dd>
+            <dt>MAC</dt>
+            <dd><code>@pending.MacAddress</code></dd>
+            <dt>Stored SCP ID</dt>
+            <dd>@pending.ReportedScpId</dd>
+        </dl>
+
+        @if (Model.Candidates.Count == 0)
+        {
+            <p class="notice notice--info" role="status">
+                There is no IP Client controller without a serial number to link to. Use <strong>Create controller</strong>
+                instead, or clear the serial of the controller you want to replace.
+            </p>
+        }
+        else
+        {
+            <div class="form-field">
+                <label asp-for="ScpId"></label>
+                <select asp-for="ScpId" aria-describedby="link-hint">
+                    <option value="">Choose…</option>
+                    @foreach (var candidate in Model.Candidates)
+                    {
+                        <option value="@candidate.Id">SCP @candidate.ScpNumber — @candidate.Name (@candidate.SiteName)</option>
+                    }
+                </select>
+                <span asp-validation-for="ScpId" class="field-error"></span>
+                <p id="link-hint" class="field-hint">
+                    Only IP Client controllers without a serial number are listed. The serial is written onto the record;
+                    on its next call-in the Gateway accepts the controller and programs the record's SCP number into it.
+                </p>
+            </div>
+        }
+    </div>
+    <div class="modal-footer">
+        <a class="button button--secondary" asp-action="Index" data-bs-dismiss="@(isModal ? "modal" : null)">Cancel</a>
+        @if (Model.Candidates.Count > 0)
+        {
+            <button type="submit" class="button button--primary">Link</button>
+        }
+    </div>
+</form>

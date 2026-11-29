@@ -112,7 +112,7 @@ The Gateway notices the new version within a few seconds and runs steps 4–8 st
 
 | # | Cmd | Purpose | Sent once per | Values come from |
 |---|---|---|---|---|
-| 1 | **108** | SIO communication driver | Port in use | Internal → port 3 · RS-485 → port 1 / 2 · 115200 baud · 90 ms |
+| 1 | **108** | SIO communication driver | Port in use | Internal → port 3 (baud 0) · RS-485 → port 1 / 2 (baud −1 = driver default, as in the guide and AeroChat) · 90 ms |
 | 2 | **109** | SIO board — **disabled** | SIO | Model code · inputs / relays / readers count · port · address |
 | 3 | **110** | Input | Input | Contact + supervised → `icvt_num` (§6.1) |
 | 4 | **111** | Relay | Relay | Normal mode |
@@ -173,7 +173,7 @@ Other fields: debounce **4** (exit buttons **2**, as HID recommends) · hold tim
 
 | Interface | `dt_fmt` | `keypad_mode` | `led_drive_mode` | `osdp_flags` |
 |---|---|---|---|---|
-| **OSDP** | 0 | 0 | **7** | formula below |
+| **OSDP** | 1 (as HID's OSDP sample) | 0 | **7** | formula below |
 | **Wiegand** | **1** | 2 if keypad, else 0 | **1** | 0 |
 
 **OSDP flags formula**

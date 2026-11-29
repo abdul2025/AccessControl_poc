@@ -11,8 +11,7 @@ namespace AccessControl.Domain.Entities;
 public sealed class Reader : BaseEntity
 {
     public const int NameMaxLength = 100;
-    public const int ModelMaxLength = 50;
-    public const string DefaultModel = "VL70LF";
+    public const ReaderModel DefaultModel = ReaderModel.VL70LF;
     public const short MaxOsdpAddress = 3;   // osdp_flags bits 5-6 (SDK §6.7)
 
     private Reader()
@@ -25,7 +24,7 @@ public sealed class Reader : BaseEntity
     public short Number { get; private set; }
 
     public string Name { get; private set; } = null!;
-    public string Model { get; private set; } = null!;
+    public ReaderModel Model { get; private set; }
     public ReaderInterface Interface { get; private set; }
     public short OsdpAddress { get; private set; }
     public OsdpBaudRate OsdpBaudRate { get; private set; }
@@ -40,7 +39,7 @@ public sealed class Reader : BaseEntity
         Guid sioPanelId,
         short number,
         string name,
-        string? model,
+        ReaderModel model,
         ReaderInterface readerInterface,
         short osdpAddress,
         OsdpBaudRate osdpBaudRate,
@@ -58,7 +57,7 @@ public sealed class Reader : BaseEntity
         Guid sioPanelId,
         short number,
         string name,
-        string? model,
+        ReaderModel model,
         ReaderInterface readerInterface,
         short osdpAddress,
         OsdpBaudRate osdpBaudRate,
@@ -66,16 +65,15 @@ public sealed class Reader : BaseEntity
         bool hasKeypad)
     {
         var trimmedName = NormalizeName(name);
-        var trimmedModel = string.IsNullOrWhiteSpace(model) ? DefaultModel : model.Trim();
 
         if (trimmedName.Length is 0 or > NameMaxLength)
         {
             return Invalid($"Reader name is required and must be at most {NameMaxLength} characters.");
         }
 
-        if (trimmedModel.Length > ModelMaxLength)
+        if (!Enum.IsDefined(model))
         {
-            return Invalid($"Reader model must be at most {ModelMaxLength} characters.");
+            return Invalid("Reader model is not valid.");
         }
 
         if (!Enum.IsDefined(readerInterface))
@@ -109,7 +107,7 @@ public sealed class Reader : BaseEntity
         SioPanelId = sioPanelId;
         Number = number;
         Name = trimmedName;
-        Model = trimmedModel;
+        Model = model;
         Interface = readerInterface;
         OsdpAddress = osdpAddress;
         OsdpBaudRate = osdpBaudRate;

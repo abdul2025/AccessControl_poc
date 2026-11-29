@@ -1,5 +1,9 @@
 using AccessControl.Application.Common.Interfaces;
+using AccessControl.Application.Features.PendingScps.Ports;
+using AccessControl.Application.Features.ScpProvisioning.Ports;
+using AccessControl.Infrastructure.Persistence.Features.PendingScps;
 using AccessControl.Application.Features.Scps.Ports;
+using AccessControl.Infrastructure.Persistence.Features.ScpProvisioning;
 using AccessControl.Application.Features.Sites.Ports;
 using AccessControl.Infrastructure.Persistence.Features.Scps;
 using AccessControl.Infrastructure.Persistence.Features.Sites;
@@ -37,6 +41,8 @@ public static class DependencyInjection
 
         services.AddScoped<ISiteRepository, SiteRepository>();
         services.AddScoped<IScpRepository, ScpRepository>();
+        services.AddScoped<IScpProvisioningRepository, ScpProvisioningRepository>();
+        services.AddScoped<IPendingScpRepository, PendingScpRepository>();
 
         return services;
     }

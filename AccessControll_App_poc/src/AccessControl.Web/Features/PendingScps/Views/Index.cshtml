@@ -1,0 +1,130 @@
+@model PendingScpListViewModel
+@{
+    ViewData["Title"] = "Available controllers";
+    var views = new[]
+    {
+        (View: PendingScpView.Available, Label: "Available"),
+        (View: PendingScpView.Linked, Label: "Linked"),
+        (View: PendingScpView.Rejected, Label: "Rejected"),
+    };
+}
+
+<section aria-labelledby="pending-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Configuration</p>
+            <h1 id="pending-title">Available controllers</h1>
+        </div>
+    </div>
+
+    <p class="field-hint">
+        X1100 controllers set to <strong>IP Client</strong> in their Configuration Manager call the Gateway by themselves.
+        One whose serial number is on no controller record is listed here and <strong>not accepted</strong> — it keeps
+        calling back every few seconds. Create a controller from it, or link it to a controller you already configured;
+        the Gateway accepts it on its next call-in. <strong> IP Server controllers cannot be discovered: </strong> create them with their IP
+        address on the Controllers page.
+    </p>
+
+    <form class="filter-bar" asp-action="Index" method="get" aria-label="Show controllers">
+        <div class="filter-bar__field">
+            <label for="pending-view">Show</label>
+            <select id="pending-view" name="view" data-auto-submit>
+                @foreach (var option in views)
+                {
+                    <option value="@option.View" selected="@(option.View == Model.View)">@option.Label</option>
+                }
+            </select>
+        </div>
+        <div class="filter-bar__actions"><button type="submit" class="button button--secondary">Show</button></div>
+    </form>
+
+    @if (Model.Items.Count == 0)
+    {
+        <p class="empty-state">
+            @(Model.View switch
+            {
+                PendingScpView.Linked => "No controller has been linked yet.",
+                PendingScpView.Rejected => "No rejected controllers.",
+                _ => "No unlinked controller has called in. Controllers appear here once the Gateway is running and an X1100 with this server as its Host IP is on the network.",
+            })
+        </p>
+    }
+    else
+    {
+        <div class="table-card">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Serial</th>
+                        <th scope="col">Model</th>
+                        <th scope="col">Firmware</th>
+                        <th scope="col">MAC</th>
+                        <th scope="col" title="SCP ID stored in the controller (factory default 1)">Stored ID</th>
+                        <th scope="col">First seen</th>
+                        <th scope="col">Last seen</th>
+                        <th scope="col">@(Model.View == PendingScpView.Linked ? "Linked to" : "Status")</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        var calling = item.IsCallingAt(Model.NowUtc);
+                        <tr>
+                            <th scope="row">@item.SerialNumber</th>
+                            <td>@item.DeviceName</td>
+                            <td>@item.FirmwareVersion</td>
+                            <td><code>@item.MacAddress</code></td>
+                            <td>@item.ReportedScpId</td>
+                            <td>@AuditDisplay.Format(item.FirstSeenAtUtc)</td>
+                            <td>@AuditDisplay.Format(item.LastSeenAtUtc)</td>
+                            <td>
+                                @if (item.LinkedScp is { } linked)
+                                {
+                                    <a asp-controller="Scps" asp-action="Details" asp-route-id="@linked.Id">SCP @linked.ScpNumber — @linked.Name</a>
+                                }
+                                else if (item.Status == PendingScpStatus.Rejected)
+                                {
+                                    <span class="status-badge status-badge--neutral">Rejected</span>
+                                }
+                                else
+                                {
+                                    <span class="status-badge @(calling ? "status-badge--active" : "status-badge--neutral")"
+                                          title="Calling = seen within the last minute">@(calling ? "Calling now" : "Not seen recently")</span>
+                                }
+                            </td>
+                            <td class="actions-cell">
+                                @if (item.LinkedScp is null && item.Status == PendingScpStatus.Pending)
+                                {
+                                    <a asp-controller="Scps" asp-action="Create" asp-route-serial="@item.SerialNumber" data-modal
+                                       aria-label="Create a controller for serial @item.SerialNumber">Create controller</a>
+                                    <a asp-action="Link" asp-route-id="@item.Id" data-modal
+                                       aria-label="Link serial @item.SerialNumber to an existing controller">Link to existing</a>
+                                    <form asp-action="Reject" asp-route-id="@item.Id" method="post" class="inline-form">
+                                        <button type="submit" class="link-button" aria-label="Reject serial @item.SerialNumber">Reject</button>
+                                    </form>
+                                }
+                                else if (item.LinkedScp is null)
+                                {
+                                    <form asp-action="Restore" asp-route-id="@item.Id" method="post" class="inline-form">
+                                        <button type="submit" class="link-button" aria-label="Restore serial @item.SerialNumber">Restore</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script>
+        document.addEventListener("change", (event) => {
+            if (event.target.matches("[data-auto-submit]")) {
+                event.target.form.requestSubmit();
+            }
+        });
+    </script>
+}

@@ -116,6 +116,13 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             return Result.Failure(ScpErrors.NotFound, ScpErrors.NotFoundMessage);
         }
 
+        // Once matched, the serial is how the Gateway knows this physical controller; replacing the hardware is a
+        // separate, explicit action (later), not a field edit.
+        if (dto.SerialNumber != scp.SerialNumber && await repository.HasBeenMatchedAsync(id, cancellationToken))
+        {
+            return Result.Failure(ScpErrors.SerialLocked, ScpErrors.SerialLockedMessage);
+        }
+
         var updated = scp.Update(
             dto.SiteId,
             dto.Name,

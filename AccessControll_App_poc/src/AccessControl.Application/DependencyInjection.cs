@@ -1,3 +1,7 @@
+using AccessControl.Application.Features.PendingScps;
+using AccessControl.Application.Features.PendingScps.Interfaces;
+using AccessControl.Application.Features.ScpProvisioning;
+using AccessControl.Application.Features.ScpProvisioning.Interfaces;
 using AccessControl.Application.Features.Scps;
 using AccessControl.Application.Features.Scps.Interfaces;
 using AccessControl.Application.Features.Sites;
@@ -15,6 +19,8 @@ public static class DependencyInjection
 
         services.AddScoped<ISiteService, SiteService>();
         services.AddScoped<IScpService, ScpService>();
+        services.AddScoped<IScpProvisioningService, ScpProvisioningService>();
+        services.AddScoped<IPendingScpService, PendingScpService>();
 
         return services;
     }

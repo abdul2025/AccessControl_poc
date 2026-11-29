@@ -42,7 +42,7 @@
                         <tr>
                             <th scope="row">@reader.Name</th>
                             <td>SIO @reader.SioNumber · reader @reader.Number</td>
-                            <td>@reader.Model</td>
+                            <td>@ScpLabels.ToLabel(reader.Model)</td>
                             <td>@ScpLabels.ToLabel(reader.Interface)</td>
                             <td>
                                 @if (reader.Interface == ReaderInterface.Osdp)

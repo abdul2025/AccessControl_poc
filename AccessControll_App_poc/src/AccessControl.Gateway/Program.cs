@@ -18,9 +18,15 @@ builder.Services.AddAeroDriver(builder.Configuration);
 // No HTTP request here: audit columns written by the Gateway are attributed to the service itself.
 builder.Services.Replace(ServiceDescriptor.Scoped<ICurrentUser, GatewayCurrentUser>());
 
+// Decides accept / list as available for every controller that calls in (spec §5.0; milestone 4a).
+builder.Services.AddSingleton<ControllerProvisioningService>();
+
 // Order matters: the driver starts before replies are processed and stops after (hosted services stop in reverse).
 builder.Services.AddHostedService<DriverLifetimeService>();
 builder.Services.AddHostedService<ReplyProcessingService>();
+
+// Needs only the database: published versions get their command list even while no controller is connected.
+builder.Services.AddHostedService<ConfigurationCompileService>();
 
 var host = builder.Build();
 host.Run();

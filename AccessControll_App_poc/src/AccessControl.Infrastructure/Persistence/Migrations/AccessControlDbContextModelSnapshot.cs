@@ -178,6 +178,58 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.ToTable("OutputPoints", (string)null);
                 });
 
+            modelBuilder.Entity("AccessControl.Domain.Entities.PendingScp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("DeviceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DeviceName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("DriverScpId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FirmwareVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("FirstSeenAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("LastSeenAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("MacAddress")
+                        .IsRequired()
+                        .HasMaxLength(17)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(17)");
+
+                    b.Property<int>("ReportedScpId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SerialNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SerialNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PendingScps_SerialNumber");
+
+                    b.ToTable("PendingScps", (string)null);
+                });
+
             modelBuilder.Entity("AccessControl.Domain.Entities.Reader", b =>
                 {
                     b.Property<Guid>("Id")
@@ -190,10 +242,8 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<int>("Interface")
                         .HasColumnType("int");
 
-                    b.Property<string>("Model")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                    b.Property<int>("Model")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -574,6 +624,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
 
                     b.Property<short>("CommandNumber")
                         .HasColumnType("smallint");
+
+                    b.Property<int>("Phase")
+                        .HasColumnType("int");
 
                     b.Property<string>("Target")
                         .IsRequired()

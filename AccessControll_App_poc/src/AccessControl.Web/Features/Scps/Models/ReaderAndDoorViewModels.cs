@@ -24,8 +24,9 @@ public sealed class ReaderFormViewModel
     [StringLength(Reader.NameMaxLength)]
     public string Name { get; set; } = string.Empty;
 
-    [StringLength(Reader.ModelMaxLength)]
-    public string? Model { get; set; } = Reader.DefaultModel;
+    [Required(ErrorMessage = "Choose the reader model.")]
+    [Display(Name = "Model")]
+    public ReaderModel? Model { get; set; } = Reader.DefaultModel;
 
     [Required]
     [Display(Name = "Interface")]

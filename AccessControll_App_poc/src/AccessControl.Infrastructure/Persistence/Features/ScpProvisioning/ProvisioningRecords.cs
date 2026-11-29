@@ -5,7 +5,10 @@ namespace AccessControl.Infrastructure.Persistence.Features.ScpProvisioning;
 // Persistence-only records written by the Gateway (FEATURE-PATTERN: not every table is a domain entity). The Web only
 // reads them. None of them carries a row version: the Gateway is their only writer.
 
-/// <summary>One SDK command compiled for a published version, in send order (milestone 4b-2 fills these).</summary>
+/// <summary>
+/// One SDK command of a published version's full sequence, in send order (milestone 4b-2 fills these). Only rows in
+/// <see cref="ScpCommandPhase.Configuration"/> are the version's download; the others are shown for the full picture.
+/// </summary>
 internal sealed class ScpConfigCommandRecord
 {
     public const int TargetMaxLength = 300;
@@ -13,6 +16,7 @@ internal sealed class ScpConfigCommandRecord
 
     public Guid VersionId { get; set; }
     public int Order { get; set; }
+    public ScpCommandPhase Phase { get; set; }
     public short CommandNumber { get; set; }
     public string Target { get; set; } = null!;
     public string Text { get; set; } = null!;

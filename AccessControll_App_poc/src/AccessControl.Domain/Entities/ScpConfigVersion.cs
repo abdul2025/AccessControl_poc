@@ -50,4 +50,21 @@ public sealed class ScpConfigVersion : BaseEntity
         PublishedAtUtc = publishedAtUtc,
         PublishedBy = publishedBy,
     };
+
+    public bool IsCompiled => CompiledAtUtc is not null;
+
+    /// <summary>The Gateway stored this version's command list; clears an error from an earlier attempt.</summary>
+    public void RecordCompiled(string commandHash, DateTimeOffset compiledAtUtc)
+    {
+        CommandHash = commandHash;
+        CompiledAtUtc = compiledAtUtc;
+        CompileError = null;
+    }
+
+    /// <summary>
+    /// The Gateway could not compile this version. It stays uncompiled so a Gateway restart (e.g. with a fixed
+    /// compiler) tries again.
+    /// </summary>
+    public void RecordCompileError(string error) =>
+        CompileError = error.Length <= CompileErrorMaxLength ? error : error[..CompileErrorMaxLength];
 }

@@ -14,7 +14,7 @@ namespace AccessControl.Gateway.Services;
 internal sealed partial class ReplyProcessingService(
     AeroMessagePump pump,
     ControllerSessionTracker sessions,
-    ControllerAcceptance acceptance,
+    ControllerProvisioningService provisioning,
     PendingCommandRegistry pendingCommands,
     IOptions<AeroOptions> options,
     TimeProvider timeProvider,
@@ -49,6 +49,11 @@ internal sealed partial class ReplyProcessingService(
                 var newSession = sessions.OnCommStatus(status);
                 LogCommStatus(logger, status.ScpNumber, status.ChannelId, AeroCodes.CommStatus(status.Status),
                     AeroCodes.CommError(status.ErrorCode), status.PreviousPrimaryComm, status.CurrentPrimaryComm, newSession);
+                if (!status.IsOnline)
+                {
+                    provisioning.OnConnectionLost(status.ScpNumber);
+                }
+
                 break;
 
             case IdReportReply report:
@@ -56,7 +61,12 @@ internal sealed partial class ReplyProcessingService(
                 LogIdReport(logger, report.ScpNumber, report.SerialNumber, report.DeviceId, report.DeviceVersion,
                     report.FirmwareVersion, report.MacAddress, report.ProgrammedScpId, report.CardsStored, report.CardCapacity,
                     report.DipSwitchesCurrent, report.TlsStatus, report.FirmwareAdvisory, clockOffset.TotalSeconds);
-                acceptance.OnIdReport(report);
+                // Once per connection: the driver may repeat the ID report while the controller connects.
+                if (sessions.TryBeginAcceptance(report.ScpNumber))
+                {
+                    provisioning.OnIdReport(report);
+                }
+
                 break;
 
             case CommandStatusReply commandStatus:

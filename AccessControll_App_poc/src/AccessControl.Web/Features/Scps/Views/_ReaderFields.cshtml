@@ -22,12 +22,12 @@
     </div>
     <div class="form-field">
         <label asp-for="Name"></label>
-        <input asp-for="Name" autocomplete="off" placeholder="e.g. Building Name or standalone Gates IN" />
+        <input asp-for="Name" autocomplete="off" placeholder="Reader Name " />
         <span asp-validation-for="Name" class="field-error"></span>
     </div>
     <div class="form-field">
         <label asp-for="Model"></label>
-        <input asp-for="Model" autocomplete="off" />
+        <select asp-for="Model" asp-items="ScpLabels.ReaderModelOptions()"></select>
         <span asp-validation-for="Model" class="field-error"></span>
     </div>
     <div class="form-field form-field--full">
@@ -44,7 +44,8 @@
     </div>
     <div class="form-field" data-mode-group="Osdp">
         <label asp-for="OsdpBaudRate"></label>
-        <select asp-for="OsdpBaudRate" asp-items="ScpLabels.BaudRateOptions()"></select>
+        <select asp-for="OsdpBaudRate" asp-items="ScpLabels.BaudRateOptions()" aria-describedby="baud-rate-hint"></select>
+        <span id="baud-rate-hint" class="field-hint">9600 is the default speed. To change it, first verify the X1100 configuration; the speed must also match the one configured in the physical reader (reader hardware).</span>
         <span asp-validation-for="OsdpBaudRate" class="field-error"></span>
     </div>
     <div class="form-field form-field--full" data-mode-group="Osdp">

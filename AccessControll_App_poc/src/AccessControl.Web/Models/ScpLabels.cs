@@ -161,6 +161,16 @@ public static class ScpLabels
         _ => mode.ToString(),
     };
 
+    public static string ToLabel(ReaderModel model) => model switch
+    {
+        ReaderModel.VL70LF => "HID VL70LF",
+        ReaderModel.Signo => "HID Signo",
+        _ => model.ToString(),
+    };
+
+    public static IEnumerable<SelectListItem> ReaderModelOptions() =>
+        Enum.GetValues<ReaderModel>().Select(value => new SelectListItem(ToLabel(value), value.ToString()));
+
     public static IEnumerable<SelectListItem> ReaderInterfaceOptions() =>
         Enum.GetValues<ReaderInterface>().Select(value => new SelectListItem(ToLabel(value), value.ToString()));
 

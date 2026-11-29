@@ -9,12 +9,13 @@ namespace AccessControl.Infrastructure.Aero.Commands;
 /// </summary>
 internal static class ControllerSessionCommands
 {
-    public static CC_SCP_SCP DeviceSpecification(short scpNumber, int gmtOffsetSeconds) => new()
+    /// <param name="transactions">The controller's stored allocation (events buffer).</param>
+    public static CC_SCP_SCP DeviceSpecification(short scpNumber, int transactions, int gmtOffsetSeconds) => new()
     {
         lastModified = 0,
         number = scpNumber,
         nMsp1Port = Msp1Ports,
-        nTransactions = Transactions,
+        nTransactions = transactions,
         nSio = Sios,
         nMp = MonitorPoints,
         nCp = ControlPoints,
@@ -35,12 +36,14 @@ internal static class ControllerSessionCommands
         nSrvcType = 0,
     };
 
-    public static CC_SCP_ADBS AccessDatabaseSpecification(short scpNumber) => new()
+    /// <param name="cards">The controller's stored allocation (card capacity).</param>
+    /// <param name="accessLevelsPerCard">The controller's stored allocation.</param>
+    public static CC_SCP_ADBS AccessDatabaseSpecification(short scpNumber, int cards, short accessLevelsPerCard) => new()
     {
         lastModified = 0,
         nScpID = scpNumber,
-        nCards = Cards,
-        nAlvl = AccessLevelsPerCard,
+        nCards = cards,
+        nAlvl = accessLevelsPerCard,
         nPinDigits = PinDigitsField,
         bIssueCode = IssueCode,
         bApbLocation = AntiPassbackLocation,
@@ -79,6 +82,13 @@ internal static class ControllerSessionCommands
 
     /// <summary>custom_time 0 = set the controller to the host's current UTC time.</summary>
     public static CC_TIME TimeSet(short scpNumber) => new() { scp_number = scpNumber, custom_time = 0 };
+
+    /// <summary>
+    /// Command 318: store <paramref name="newScpId"/> in the controller, so the driver gives it that ID on later
+    /// connections (SDK §14.11). Sent to the session's current driver ID. Whether it applies only after a reconnect is
+    /// open item 12.
+    /// </summary>
+    public static CC_SCPID SetScpId(short sessionScpNumber, short newScpId) => new() { scp_number = sessionScpNumber, scp_id = newScpId };
 
     /// <summary>-2 = enable transaction reporting from the last reported transaction.</summary>
     public static CC_TRANINDEX EnableTransactionReporting(short scpNumber) => new() { scp_number = scpNumber, tran_index = -2 };

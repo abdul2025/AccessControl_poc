@@ -25,7 +25,13 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
     public const int DescriptionMaxLength = 2000;
     public const int HostMaxLength = 253;
     public const short MinScpNumber = 1;
-    public const short MaxScpNumber = 16383;   // SDK IP Client SCP ID range (command 019)
+    public const string SerialLinkErrorCode = "Scp.SerialLink";
+
+    /// <summary>
+    /// Record numbers stay below the driver's IP Client fallback range (command 19, 10000–10999), so an unknown
+    /// controller can never be given a number that belongs to a record (spec §5.0 rule 4, open item 16).
+    /// </summary>
+    public const short MaxScpNumber = 9999;
     public const int DefaultPort = 3001;
 
     private readonly List<SioPanel> _sioPanels = [];
@@ -136,6 +142,32 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
         }
 
         return Apply(siteId, name, scpNumber, connectionMode, serialNumber, ipAddress, port, description);
+    }
+
+    /// <summary>
+    /// Links this record to a physical controller that called in (an available controller): its serial from the ID
+    /// report goes onto the record, and the Gateway recognises the controller from its next call-in (spec §5.0).
+    /// Only an IP Client record without a serial can be linked.
+    /// </summary>
+    public Result LinkSerial(int serialNumber)
+    {
+        if (ConnectionMode != ConnectionMode.IpClient)
+        {
+            return Result.Failure(SerialLinkErrorCode, "Only an IP Client controller can be linked to a controller that called in.");
+        }
+
+        if (SerialNumber is not null)
+        {
+            return Result.Failure(SerialLinkErrorCode, $"This controller is already linked to serial {SerialNumber}.");
+        }
+
+        if (serialNumber <= 0)
+        {
+            return Invalid("Serial number must be a positive number.");
+        }
+
+        SerialNumber = serialNumber;
+        return Result.Success();
     }
 
     public static string NormalizeName(string? name) => (name ?? string.Empty).Trim();

@@ -32,6 +32,7 @@ internal sealed class ScpConfigCommandConfiguration : IEntityTypeConfiguration<S
     {
         builder.ToTable("ScpConfigCommands");
         builder.HasKey(command => new { command.VersionId, command.Order });
+        builder.Property(command => command.Phase).HasConversion<int>();
 
         builder.Property(command => command.Target).HasMaxLength(ScpConfigCommandRecord.TargetMaxLength).IsRequired();
         builder.Property(command => command.Text).HasMaxLength(ScpConfigCommandRecord.TextMaxLength).IsUnicode(false).IsRequired();

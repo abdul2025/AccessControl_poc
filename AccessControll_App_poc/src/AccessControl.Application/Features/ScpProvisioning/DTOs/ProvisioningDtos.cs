@@ -1,0 +1,31 @@
+using AccessControl.Application.Features.Scps.DTOs;
+using AccessControl.Domain.Enums.Scps;
+
+namespace AccessControl.Application.Features.ScpProvisioning.DTOs;
+
+/// <summary>What the Gateway does with a controller that called in (spec §5.0, §3.7 rule 4).</summary>
+public enum IdentifyOutcome
+{
+    /// <summary>No record has this serial: listed as an available controller, not accepted.</summary>
+    Unknown = 1,
+
+    /// <summary>A user rejected it: ignored, not accepted.</summary>
+    Rejected = 2,
+
+    /// <summary>A record has this serial: accept with that record's allocation.</summary>
+    Matched = 3,
+
+    /// <summary>The record has this serial but is an IP Server controller: not accepted, reported.</summary>
+    WrongConnectionMode = 4,
+}
+
+/// <summary>The controller record a serial belongs to, with what acceptance (1107 / 1105) needs.</summary>
+public sealed record ScpMatchDto(Guid ScpId, short ScpNumber, string Name, ConnectionMode ConnectionMode, SnapshotAllocation Allocation);
+
+public sealed record IdentifyResultDto(IdentifyOutcome Outcome, ScpMatchDto? Match);
+
+/// <summary>A published version the Gateway has not compiled yet.</summary>
+public sealed record UncompiledVersionDto(Guid VersionId, short ScpNumber, int Version, string SnapshotJson);
+
+/// <summary>One compiled SDK command, in send order; the order is assigned when the list is stored.</summary>
+public sealed record CompiledCommandDto(ScpCommandPhase Phase, short CommandNumber, string Target, string Text);
