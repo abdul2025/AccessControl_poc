@@ -26,8 +26,11 @@ public sealed class AeroOptions
     [AllowedValues(7, 263, 519, 775, 1287)]
     public int ChannelType { get; set; } = 7;
 
-    /// <summary>TCP port the driver listens on for controllers.</summary>
-    [Range(1, 65535)]
+    /// <summary>
+    /// TCP port the driver listens on for controllers. Command 12 <c>cPort</c> is a <c>short</c>, so values above
+    /// 32767 would be sent as negative numbers; they are not allowed.
+    /// </summary>
+    [Range(1, short.MaxValue)]
     public int Port { get; set; } = 3001;
 
     /// <summary>Command 12 <c>timer1</c>: milliseconds to wait for a controller reply.</summary>

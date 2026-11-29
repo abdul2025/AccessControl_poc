@@ -63,6 +63,13 @@ public sealed class PendingScpService(IPendingScpRepository repository) : IPendi
             return Result.Failure(PendingScpErrors.NotFound, PendingScpErrors.NotFoundMessage);
         }
 
+        // The list hides Reject / Restore for linked controllers; a stale page must not change one either, or it would
+        // reappear as Rejected if its controller record is deleted later.
+        if (await repository.IsLinkedAsync(pending.SerialNumber, cancellationToken))
+        {
+            return Result.Failure(PendingScpErrors.AlreadyLinked, PendingScpErrors.AlreadyLinkedMessage);
+        }
+
         var changed = change(pending);
         return changed.IsFailure ? changed : await repository.SaveAsync(cancellationToken);
     }

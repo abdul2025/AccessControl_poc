@@ -25,6 +25,9 @@ builder.Services.AddSingleton<ControllerProvisioningService>();
 builder.Services.AddHostedService<DriverLifetimeService>();
 builder.Services.AddHostedService<ReplyProcessingService>();
 
+// Shows the driver's start values (appsettings.json "Aero") on the Web's Gateway driver page, plus a heartbeat.
+builder.Services.AddHostedService<DriverStateReportingService>();
+
 // Needs only the database: published versions get their command list even while no controller is connected.
 builder.Services.AddHostedService<ConfigurationCompileService>();
 

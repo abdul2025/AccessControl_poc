@@ -214,3 +214,213 @@ body {
 .checkbox-field { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
 
 .nav-link.is-active { font-weight: 600; text-decoration: underline; text-underline-offset: 0.3em; }
+
+/* Status dot: block + --modifier (success | warning | neutral); --pulse for a live "running" signal. */
+.status-dot {
+  position: relative;
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: #adb5bd;
+}
+
+.status-dot--success { background: #198754; }
+.status-dot--warning { background: #f0ad00; }
+.status-dot--neutral { background: #adb5bd; }
+
+.status-dot--pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  animation: status-dot-pulse 2s ease-out infinite;
+}
+
+@keyframes status-dot-pulse {
+  from { transform: scale(1); opacity: 0.6; }
+  to   { transform: scale(2.6); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-dot--pulse::after { animation: none; }
+}
+
+/* Status hero: the page's main state at a glance. block + --modifier (success | warning | neutral). */
+.status-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 1.25rem;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-left-width: 4px;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.status-hero--success { border-left-color: #198754; background: linear-gradient(90deg, #f3faf6, #fff 40%); }
+.status-hero--warning { border-left-color: #f0ad00; background: linear-gradient(90deg, #fffaeb, #fff 40%); }
+.status-hero--neutral { border-left-color: #adb5bd; }
+.status-hero > .status-dot { margin-top: 0.45rem; }
+.status-hero__text { flex: 1 1 20rem; min-width: 0; }
+.status-hero__title { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.status-hero__detail { margin: 0.15rem 0 0; color: #495057; }
+.status-hero__aside { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.meta-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.meta-list__label { margin-right: 0.35rem; color: #6c757d; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #343a40;
+  background: #f1f3f5;
+  border: 1px solid #e9ecef;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Panel: a titled card that groups related cards (e.g. the driver's initial commands). */
+.panel {
+  padding: 1.25rem 1.5rem 1.5rem;
+  margin-bottom: 1.5rem;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.panel__title { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.panel__subtitle { margin: 0.15rem 0 0; font-size: 0.9rem; color: #6c757d; }
+
+/* Inside a panel the cards are sub-sections: flatter, on a light background. */
+.panel .command-grid { margin-bottom: 0; }
+.panel .command-card { background: #fbfcfd; box-shadow: none; border-color: #eef0f2; }
+.panel .tile { background: #fff; }
+
+/* Command cards: one SDK command and the values it carries. */
+.command-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.command-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.command-card--wide { grid-column: 1 / -1; }
+.command-card__header { display: flex; align-items: flex-start; gap: 0.75rem; }
+
+.command-card__number {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 0.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #0a58ca;
+  background: #e7f0ff;
+  border-radius: 0.5rem;
+}
+
+.command-card__title { margin: 0; font-size: 1rem; font-weight: 600; }
+.command-card__purpose { margin: 0.1rem 0 0; font-size: 0.9rem; color: #6c757d; }
+.command-card__note { margin: 0; font-size: 0.85rem; color: #6c757d; }
+
+.stat { display: flex; flex-direction: column; margin: 0; }
+.stat__value { font-size: 2rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.stat__label { font-size: 0.85rem; color: #6c757d; }
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.tile { padding: 0.75rem 0.9rem; background: #f8f9fa; border: 1px solid #eef0f2; border-radius: 0.5rem; }
+.tile--wide { grid-column: span 2; }
+.tile dt { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #6c757d; }
+.tile dd { margin: 0.2rem 0 0; font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile__sub { display: block; font-size: 0.8rem; font-weight: 400; color: #6c757d; }
+
+@media (max-width: 575.98px) {
+  .tile--wide { grid-column: auto; }
+}
+
+/* Collapsible help panel. */
+.how-to { padding: 0.9rem 1.1rem; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 0.75rem; }
+.how-to summary { font-weight: 600; cursor: pointer; }
+.how-to[open] summary { margin-bottom: 0.5rem; }
+.how-to ol { margin: 0 0 0.5rem; padding-left: 1.25rem; }
+.how-to li + li { margin-top: 0.25rem; }
+
+.driver-refresh { margin: 0; }
+
+/* Compact panel: tighter spacing so the next section stays on the first screen. */
+.panel--compact { padding: 1rem 1.25rem 1.1rem; }
+.panel--compact .panel__header { padding-bottom: 0.75rem; margin-bottom: 0.9rem; }
+.panel--compact .command-card { gap: 0.6rem; padding: 0.9rem 1rem; }
+.panel--compact .command-card__number { min-width: 2rem; height: 2rem; font-size: 0.9rem; }
+.panel--compact .command-card__title { font-size: 0.95rem; }
+.panel--compact .command-card__purpose { font-size: 0.82rem; }
+.panel--compact .stat__value { font-size: 1.5rem; }
+.panel--compact .tile-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.panel--compact .tile { padding: 0.45rem 0.6rem; }
+.panel--compact .tile dt { font-size: 0.68rem; }
+.panel--compact .tile dd { font-size: 1rem; }
+.panel--compact .tile__sub { display: inline; margin-left: 0.35rem; }
+.tile--full { grid-column: 1 / -1; }
+
+/* Commands side by side on wide screens: 11 and 19 narrow, 12 (with its tiles) wider. */
+@media (min-width: 992px) {
+  .command-grid--compact { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 2.1fr); }
+}
+
+@media (max-width: 575.98px) {
+  .panel--compact .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* A single select in a panel header (e.g. Available / Linked / Rejected). */
+.segmented select { padding: 0.375rem 2rem 0.375rem 0.75rem; border: 1px solid #ced4da; border-radius: 0.375rem; background-color: #fff; font-weight: 500; }
+
+.panel .table-card { border-color: #eef0f2; }
+.panel .empty-state { margin: 0; }

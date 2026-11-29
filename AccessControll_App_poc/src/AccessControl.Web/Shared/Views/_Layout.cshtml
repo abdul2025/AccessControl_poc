@@ -23,7 +23,7 @@
                 </button>
                 <div id="main-navigation" class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
-                        @foreach (var (controller, label) in new[] { ("Home", "Home"), ("Sites", "Sites"), ("Scps", "Controllers"), ("PendingScps", "Available controllers") })
+                        @foreach (var (controller, label) in new[] { ("Home", "Home"), ("DriverSettings", "Gateway driver"),("Sites", "Sites"), ("Scps", "Controllers") })
                         {
                             var isActive = string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase);
                             <li class="nav-item">

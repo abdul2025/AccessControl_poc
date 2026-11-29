@@ -1,4 +1,6 @@
 using AccessControl.Application.Common.Interfaces;
+using AccessControl.Application.Features.DriverSettings.Ports;
+using AccessControl.Infrastructure.Persistence.Features.DriverSettings;
 using AccessControl.Application.Features.PendingScps.Ports;
 using AccessControl.Application.Features.ScpProvisioning.Ports;
 using AccessControl.Infrastructure.Persistence.Features.PendingScps;
@@ -43,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IScpRepository, ScpRepository>();
         services.AddScoped<IScpProvisioningRepository, ScpProvisioningRepository>();
         services.AddScoped<IPendingScpRepository, PendingScpRepository>();
+        services.AddScoped<IDriverSettingsRepository, DriverSettingsRepository>();
 
         return services;
     }

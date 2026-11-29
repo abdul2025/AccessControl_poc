@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace AccessControl.Web.Features.PendingScps.Models;
 
+/// <summary>The Available controllers list, shown as a section of the Gateway driver page.</summary>
 public sealed record PendingScpListViewModel(IReadOnlyList<PendingScpDto> Items, PendingScpView View, DateTimeOffset NowUtc);
 
 public sealed class LinkFormViewModel

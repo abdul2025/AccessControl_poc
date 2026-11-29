@@ -2,6 +2,7 @@ using AccessControl.Application.Features.PendingScps;
 using AccessControl.Application.Features.PendingScps.DTOs;
 using AccessControl.Application.Features.PendingScps.Interfaces;
 using AccessControl.Web.Controllers;
+using AccessControl.Web.Features.DriverSettings;
 using AccessControl.Web.Features.PendingScps.Models;
 using AccessControl.Web.Features.Scps;
 using Microsoft.AspNetCore.Mvc;
@@ -11,21 +12,14 @@ namespace AccessControl.Web.Features.PendingScps;
 /// <summary>
 /// Available controllers (spec §5.0): physical IP Client controllers that called the Gateway with a serial no controller
 /// record carries. The user creates a controller from one (serial pre-filled), links one to an existing record, or
-/// rejects it. Nothing is sent to hardware from here — the Gateway acts on the controller's next call-in.
+/// rejects it. Nothing is sent to hardware from here — the Gateway acts on the controller's next call-in. The list is
+/// a section of the Gateway driver page (<see cref="DriverSettingsController"/>); this controller owns its actions.
 /// </summary>
-public sealed class PendingScpsController(IPendingScpService pendingScpService, TimeProvider timeProvider) : ModalFormController
+public sealed class PendingScpsController(IPendingScpService pendingScpService) : ModalFormController
 {
+    /// <summary>The list moved to the Gateway driver page; old links and bookmarks land on its section.</summary>
     [HttpGet]
-    public async Task<IActionResult> Index(PendingScpView view = PendingScpView.Available, CancellationToken cancellationToken = default)
-    {
-        if (!Enum.IsDefined(view))
-        {
-            view = PendingScpView.Available;
-        }
-
-        var list = await pendingScpService.ListAsync(view, cancellationToken);
-        return View(new PendingScpListViewModel(list.Value!, view, timeProvider.GetUtcNow()));
-    }
+    public IActionResult Index(PendingScpView view = PendingScpView.Available) => RedirectToList(view);
 
     [HttpGet]
     public async Task<IActionResult> Link(Guid id, CancellationToken cancellationToken)
@@ -66,7 +60,7 @@ public sealed class PendingScpsController(IPendingScpService pendingScpService, 
         TempData[result.IsSuccess ? StatusMessageKey : ErrorMessageKey] = result.IsSuccess
             ? "Rejected. The Gateway ignores this controller until you restore it."
             : result.ErrorMessage;
-        return RedirectToAction(nameof(Index));
+        return RedirectToList(PendingScpView.Available);
     }
 
     [HttpPost]
@@ -76,8 +70,15 @@ public sealed class PendingScpsController(IPendingScpService pendingScpService, 
         TempData[result.IsSuccess ? StatusMessageKey : ErrorMessageKey] = result.IsSuccess
             ? "Restored to the available controllers."
             : result.ErrorMessage;
-        return RedirectToAction(nameof(Index), new { view = PendingScpView.Rejected });
+        return RedirectToList(PendingScpView.Rejected);
     }
+
+    private RedirectToActionResult RedirectToList(PendingScpView view) =>
+        RedirectToAction(
+            nameof(DriverSettingsController.Index),
+            "DriverSettings",
+            view == PendingScpView.Available ? null : new { view },
+            DriverSettingsController.AvailableControllersFragment);
 
     private async Task<LinkFormViewModel?> LoadLinkFormAsync(Guid id, LinkFormViewModel form, CancellationToken cancellationToken)
     {

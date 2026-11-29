@@ -1,0 +1,160 @@
+@model DriverSettingsViewModel
+@{
+    ViewData["Title"] = "Gateway driver";
+    var state = Model.State;
+    var (tone, headline, detail) = Model.RunState switch
+    {
+        DriverRunState.Running => ("success", "Gateway is running", "Listening for IP Client controllers."),
+        DriverRunState.Stopped => ("neutral", "Gateway is stopped", "It shut down normally. No controller can connect until it starts again."),
+        DriverRunState.NotResponding => ("warning", "Gateway is not responding", "No heartbeat for over 90 seconds — it was probably stopped abruptly, or lost the database."),
+        _ => ("neutral", "Gateway has not started yet", "Start the Gateway; its driver settings appear here within a few seconds."),
+    };
+}
+
+<section aria-labelledby="driver-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Configuration</p>
+            <h1 id="driver-title">Gateway driver</h1>
+        </div>
+        <p class="field-hint driver-refresh" aria-live="off">Refreshes every @((int)DriverSettingsViewModel.RefreshInterval.TotalSeconds) s</p>
+    </div>
+
+    <div class="status-hero status-hero--@tone" role="status">
+        <span class="status-dot status-dot--@tone @(Model.RunState == DriverRunState.Running ? "status-dot--pulse" : "")" aria-hidden="true"></span>
+        <div class="status-hero__text">
+            <h2 class="status-hero__title">@headline</h2>
+            <p class="status-hero__detail">@detail</p>
+            @if (state is not null)
+            {
+                var started = state.Started;
+                <ul class="meta-list" aria-label="Gateway details">
+                    <li><span class="meta-list__label">Server</span> @started.GatewayHost</li>
+                    <li><span class="meta-list__label">HID driver</span> @started.DriverVersion</li>
+                    <li>
+                        <span class="meta-list__label">Started</span>
+                        <time datetime="@AuditDisplay.Iso(started.StartedAtUtc)" title="@AuditDisplay.Format(started.StartedAtUtc)">@Model.Ago(started.StartedAtUtc)</time>
+                    </li>
+                    @if (state.StoppedAtUtc is { } stoppedAt)
+                    {
+                        <li>
+                            <span class="meta-list__label">Stopped</span>
+                            <time datetime="@AuditDisplay.Iso(stoppedAt)" title="@AuditDisplay.Format(stoppedAt)">@Model.Ago(stoppedAt)</time>
+                        </li>
+                    }
+                    else
+                    {
+                        <li title="The Gateway checks in every 30 s while it runs">
+                            <span class="meta-list__label">Last heartbeat</span>
+                            <time datetime="@AuditDisplay.Iso(state.LastHeartbeatAtUtc)">@Model.Ago(state.LastHeartbeatAtUtc)</time>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+        @if (state is not null)
+        {
+            <div class="status-hero__aside">
+                <span class="chip">TCP @state.Started.Port</span>
+                <span class="chip">@state.Started.ChannelSecurity</span>
+            </div>
+        }
+    </div>
+
+    @if (state is not null)
+    {
+        var started = state.Started;
+
+        <section class="panel panel--compact" aria-labelledby="initial-commands-title">
+            <header class="panel__header">
+                <div>
+                    <h2 id="initial-commands-title" class="panel__title">Gateway driver initial commands</h2>
+                    <p class="panel__subtitle">
+                        Sent once, in this order, when the Gateway starts — they set up the HID driver, not a controller.
+                        @if (Model.RunState != DriverRunState.Running)
+                        {
+                            <text>Shown: the values of its last start.</text>
+                        }
+                    </p>
+                </div>
+                <span class="chip">Commands Order 11 → 19 → 12</span>
+            </header>
+
+            <div class="command-grid command-grid--compact">
+                <article class="command-card" aria-labelledby="cmd11-title">
+                    <header class="command-card__header">
+                        <span class="command-card__number"><span class="visually-hidden">Command </span>11</span>
+                        <div>
+                            <h3 id="cmd11-title" class="command-card__title">System Level Specification</h3>
+                            <p class="command-card__purpose">Driver memory</p>
+                        </div>
+                    </header>
+                    <p class="stat"><span class="stat__value">@started.MaxControllers</span><span class="stat__label">channels / controllers</span></p>
+                </article>
+
+                <article class="command-card" aria-labelledby="cmd19-title">
+                    <header class="command-card__header">
+                        <span class="command-card__number"><span class="visually-hidden">Command </span>19</span>
+                        <div>
+                            <h3 id="cmd19-title" class="command-card__title">IP Client ID Assignment</h3>
+                            <p class="command-card__purpose">SCP ID for a controller that calls in</p>
+                        </div>
+                    </header>
+                    <p class="stat" title="A controller keeps the ID stored in it when free; otherwise it gets one from this range, above every controller record's number (≤ 9999).">
+                        <span class="stat__value">@started.IpClientIdRangeLow–@started.IpClientIdRangeHigh</span>
+                        <span class="stat__label">fallback SCP IDs (@Model.FallbackIdCount)</span>
+                    </p>
+                </article>
+
+                <article class="command-card" aria-labelledby="cmd12-title">
+                    <header class="command-card__header">
+                        <span class="command-card__number"><span class="visually-hidden">Command </span>12</span>
+                        <div>
+                            <h3 id="cmd12-title" class="command-card__title">Create Channel — IP Client listener</h3>
+                            <p class="command-card__purpose">The one channel every IP Client controller connects to</p>
+                        </div>
+                    </header>
+                    <dl class="tile-grid">
+                        <div class="tile"><dt>TCP port</dt><dd>@started.Port</dd></div>
+                        <div class="tile"><dt>Channel</dt><dd>@started.ChannelId</dd></div>
+                        <div class="tile"><dt>Reply timeout</dt><dd>@DriverSettingsViewModel.Seconds(started.ReplyTimeoutMilliseconds)</dd></div>
+                        <div class="tile"><dt>Reconnect</dt><dd>@DriverSettingsViewModel.Seconds(started.RetryIntervalMilliseconds)</dd></div>
+                        <div class="tile tile--full"><dt>Security</dt><dd>@started.ChannelSecurity <span class="tile__sub">cType @started.ChannelType</span></dd></div>
+                    </dl>
+                </article>
+            </div>
+        </section>
+    }
+
+    <partial name="_AvailableControllers" model="Model.AvailableControllers" />
+
+    <details class="how-to">
+        <summary>How to change the driver settings</summary>
+        <ol>
+            <li>On the Gateway server@(state is null ? "" : $" ({state.Started.GatewayHost})"), edit <code>appsettings.json</code> → section <code>"Aero"</code>, or set <code>Aero__Port</code>-style environment variables.</li>
+            <li>Restart the Gateway service. Commands 11 and 19 can only be sent once per driver start.</li>
+            <li>Changing the port or security mode disconnects every controller until its Configuration Manager matches.</li>
+        </ol>
+        <p class="field-hint">These configure the HID driver inside the Gateway — not a controller. Nothing here is sent over the network.</p>
+    </details>
+</section>
+
+@section Scripts {
+    <script>
+        document.addEventListener("change", (event) => {
+            if (event.target.matches("[data-auto-submit]")) {
+                event.target.form.requestSubmit();
+            }
+        });
+
+        // Keep the status and the list current without a manual reload. Skipped while the tab is hidden, a form opens
+        // in the modal, or the user is working in a field — a reload would throw that away.
+        setInterval(() => {
+            const busy = document.querySelector(".modal.show")
+                || document.activeElement?.matches("input, select, textarea");
+            if (document.visibilityState === "visible" && !busy) {
+                location.reload();
+            }
+        }, @((int)DriverSettingsViewModel.RefreshInterval.TotalMilliseconds));
+    </script>
+}

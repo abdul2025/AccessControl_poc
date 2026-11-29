@@ -1,6 +1,5 @@
 @model PendingScpListViewModel
 @{
-    ViewData["Title"] = "Available controllers";
     var views = new[]
     {
         (View: PendingScpView.Available, Label: "Available"),
@@ -9,34 +8,29 @@
     };
 }
 
-<section aria-labelledby="pending-title">
-    <div class="section-heading">
+@* Actions (Link, Reject, Restore) belong to PendingScpsController; they come back here afterwards. *@
+<section class="panel" id="@DriverSettingsController.AvailableControllersFragment" aria-labelledby="available-title">
+    <header class="panel__header">
         <div>
-            <p class="eyebrow">Configuration</p>
-            <h1 id="pending-title">Available controllers</h1>
+            <h2 id="available-title" class="panel__title">Available controllers</h2>
+            <p class="panel__subtitle">
+                IP Client controllers that called the Gateway but are on no controller record — not accepted; they keep calling
+                back. Create a controller from one or link it; the Gateway accepts it on its next call-in. IP Server controllers
+                cannot be discovered: create them with their IP on the Controllers page.
+            </p>
         </div>
-    </div>
-
-    <p class="field-hint">
-        X1100 controllers set to <strong>IP Client</strong> in their Configuration Manager call the Gateway by themselves.
-        One whose serial number is on no controller record is listed here and <strong>not accepted</strong> — it keeps
-        calling back every few seconds. Create a controller from it, or link it to a controller you already configured;
-        the Gateway accepts it on its next call-in. <strong> IP Server controllers cannot be discovered: </strong> create them with their IP
-        address on the Controllers page.
-    </p>
-
-    <form class="filter-bar" asp-action="Index" method="get" aria-label="Show controllers">
-        <div class="filter-bar__field">
-            <label for="pending-view">Show</label>
+        <form class="segmented" asp-controller="DriverSettings" asp-action="Index" asp-fragment="@DriverSettingsController.AvailableControllersFragment"
+              method="get" aria-label="Show controllers">
+            <label class="visually-hidden" for="pending-view">Show</label>
             <select id="pending-view" name="view" data-auto-submit>
                 @foreach (var option in views)
                 {
                     <option value="@option.View" selected="@(option.View == Model.View)">@option.Label</option>
                 }
             </select>
-        </div>
-        <div class="filter-bar__actions"><button type="submit" class="button button--secondary">Show</button></div>
-    </form>
+            <noscript><button type="submit" class="button button--secondary">Show</button></noscript>
+        </form>
+    </header>
 
     @if (Model.Items.Count == 0)
     {
@@ -98,15 +92,15 @@
                                 {
                                     <a asp-controller="Scps" asp-action="Create" asp-route-serial="@item.SerialNumber" data-modal
                                        aria-label="Create a controller for serial @item.SerialNumber">Create controller</a>
-                                    <a asp-action="Link" asp-route-id="@item.Id" data-modal
+                                    <a asp-controller="PendingScps" asp-action="Link" asp-route-id="@item.Id" data-modal
                                        aria-label="Link serial @item.SerialNumber to an existing controller">Link to existing</a>
-                                    <form asp-action="Reject" asp-route-id="@item.Id" method="post" class="inline-form">
+                                    <form asp-controller="PendingScps" asp-action="Reject" asp-route-id="@item.Id" method="post" class="inline-form">
                                         <button type="submit" class="link-button" aria-label="Reject serial @item.SerialNumber">Reject</button>
                                     </form>
                                 }
                                 else if (item.LinkedScp is null)
                                 {
-                                    <form asp-action="Restore" asp-route-id="@item.Id" method="post" class="inline-form">
+                                    <form asp-controller="PendingScps" asp-action="Restore" asp-route-id="@item.Id" method="post" class="inline-form">
                                         <button type="submit" class="link-button" aria-label="Restore serial @item.SerialNumber">Restore</button>
                                     </form>
                                 }
@@ -118,13 +112,3 @@
         </div>
     }
 </section>
-
-@section Scripts {
-    <script>
-        document.addEventListener("change", (event) => {
-            if (event.target.matches("[data-auto-submit]")) {
-                event.target.form.requestSubmit();
-            }
-        });
-    </script>
-}

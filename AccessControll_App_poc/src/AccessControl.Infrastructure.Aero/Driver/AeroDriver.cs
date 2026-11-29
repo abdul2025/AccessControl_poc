@@ -9,10 +9,16 @@ namespace AccessControl.Infrastructure.Aero.Driver;
 /// Owns the driver's process-wide lifetime: command 11 (allocate) and 12 (IP Client listener) on start,
 /// command 203 (shutdown) on stop (spec §5.3). Exactly one instance per process.
 /// </summary>
-public sealed partial class AeroDriver(IOptions<AeroOptions> options, ILogger<AeroDriver> logger)
+public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvider timeProvider, ILogger<AeroDriver> logger)
 {
     private readonly Lock _gate = new();
     private bool _started;
+
+    /// <summary>The driver's API version (e.g. 4.7.1.41) once started; <c>null</c> before.</summary>
+    public string? DriverVersion { get; private set; }
+
+    /// <summary>When commands 11, 19 and 12 were accepted; <c>null</c> while the driver is not started.</summary>
+    public DateTimeOffset? StartedAtUtc { get; private set; }
 
     public void Start()
     {
@@ -66,6 +72,8 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, ILogger<Ae
             });
 
             _started = true;
+            DriverVersion = FormatPackedVersion(version);
+            StartedAtUtc = timeProvider.GetUtcNow();
             LogListening(logger, settings.Port, settings.ChannelId, settings.ChannelType, settings.IpClientIdRangeLow, settings.IpClientIdRangeHigh);
         }
     }
@@ -82,6 +90,7 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, ILogger<Ae
             // The wrapper's enCfgCmnd has no named entry for 203, so this is the one string command (as in the HID samples).
             var accepted = SCPDLL.scpConfigCommand($"{(short)AeroCommand.Shutdown}");
             _started = false;
+            StartedAtUtc = null;
             LogShutdown(logger, accepted);
         }
     }

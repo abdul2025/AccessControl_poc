@@ -1,6 +1,6 @@
 # AccessControll_poc — Project Specification
 
-> **Status:** Draft v0.3 · 2026-11-22 — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
+> **Status:** Draft v0.3 · 2026-11-22 (2026-11-29: driver settings shown in the Web, §5.3) — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
 > **Scope:** Proof of concept — use the HID Aero SDK to **establish** a connection with, **configure**, and **communicate** with an HID Aero **X1100** controller driving a **VL70LF** reader.
 > This document is the binding reference for all work in this repository. When code and this spec disagree, fix one of them explicitly — never silently.
 
@@ -203,7 +203,8 @@ AccessControl.Gateway/                     Worker Service, <PlatformTarget>x64</
   Services/ReplyProcessingService.cs       consumes Channel<AeroReply> → persist events/status
   Services/CommandDispatchService.cs       polls ControllerCommands outbox → IControllerDriver
   Services/ProvisioningService.cs          on ID report: accept (1107 within 15 s), 1105, time, sync config, 303
-  appsettings.json                  Aero section; connection string via user-secrets / env
+  Services/DriverStateReportingService.cs  reports the driver's start values (11/19/12) + 30 s heartbeat → GatewayDriverStates
+  appsettings.json                  Aero section (source of the 11/19/12 values); connection string via user-secrets / env
 
 AccessControl.Web/
   Features/{Feature}/              Controller, Models/, Views/   (code-style MVC slice, modal forms, live refresh)
@@ -408,6 +409,17 @@ Network and host-communication settings are **commissioned manually on the contr
 | 3 | **019** Set IP Client ID Assignment *(once per driver start; cannot be changed without a driver restart)* | How SCP IDs are assigned to incoming controllers. Default: use the ID programmed in the controller (cmd 318); if taken, first free ID from the range start. Flags: decrement, no re-use, **No Hw ID** (ignore the programmed ID). Range 1–16383 and must hold **more IDs than `nScps`** of cmd 11. | **Sent since 4a (open item 16, option A):** `assignmentFlags` 0 (honour the programmed ID), range **10000–10999** (1000 > 512; `Aero:IpClientIdRangeLow` / `High`, validated at startup), so fallback IDs never equal a record's SCP number (records ≤ 9999). Accepted by driver 4.7.1.41 |
 | 4 | **12** Create Channel | Listen for controllers | `012 44 7 3001 0 3000 10000 "" 0` |
 | — | IP Server controllers | If any exist: their **12 / 1013 / 1116 / 1107 / 1105 / 207** go here, **before** the listener's 12 in practice (§5.0 rule 5) | §5.4 |
+
+**Where the driver values live (decided 2026-11-29, option B):** 11 / 19 / 12 are host-side driver settings, not
+controller configuration. They stay in the Gateway's `appsettings.json` (section `Aero`, `Aero__…` environment
+variables override) and apply when the Gateway (re)starts. The Gateway reports the values it started with, plus a
+30 s heartbeat and a normal-shutdown time, to **`GatewayDriverStates`** (one row, Gateway-written). The Web shows them
+read-only on the **Gateway driver** page (`/DriverSettings`): running / stopped / not responding (no heartbeat for
+90 s). **Available controllers** (step 4a) is a section of the same page, below the commands, so the Gateway's
+state and the controllers calling it are seen together; `/PendingScps` redirects there and keeps the Link / Reject /
+Restore actions. Editing them in the Web
+(option A: database-owned values, restart banner) is deferred. `Aero:Port` is limited to 1–32767 because command 12
+`cPort` is a `short`.
 
 IP Client `cType` (SDK §5.3): **7** TLS if the controller accepts it (POC) · **263** TLS required · **519** + certificate verification · **775** TLS required + certificate verification · **1287** mutual TLS. (4/260/516/772/1284 are the **IP Server** equivalents — the Getting Started guide wrongly lists 772 under IP Client.) `timer1` = 3000 ms is HID's recommendation for TCP/IP.
 
@@ -661,7 +673,7 @@ Unknown types are persisted raw and logged, never dropped.
 
 **Development database:** local SQL Server default instance (`localhost`, MSSQLSERVER), Windows Authentication, database **`AccessControl_poc`**. Connection string key `ConnectionStrings:AccessControl`, supplied via user-secrets in Web and Gateway — never committed. (User decision, overrides the standards' "SQL Server in a container" default.)
 
-Minimum tables for the POC: `Sites` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Schedules`, `Holidays`, `AccessLevels`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` (outbox: intent, status Pending/Sent/Succeeded/Failed, driver tag, NAK reason, attempts). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
+Minimum tables for the POC: `Sites` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `GatewayDriverStates` ✅ (Gateway-written: driver start values, heartbeat, §5.3), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Schedules`, `Holidays`, `AccessLevels`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` (outbox: intent, status Pending/Sent/Succeeded/Failed, driver tag, NAK reason, attempts). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
 
 ---
 

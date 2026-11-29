@@ -1,3 +1,5 @@
+using AccessControl.Application.Features.DriverSettings;
+using AccessControl.Application.Features.DriverSettings.Interfaces;
 using AccessControl.Application.Features.PendingScps;
 using AccessControl.Application.Features.PendingScps.Interfaces;
 using AccessControl.Application.Features.ScpProvisioning;
@@ -21,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<IScpService, ScpService>();
         services.AddScoped<IScpProvisioningService, ScpProvisioningService>();
         services.AddScoped<IPendingScpService, PendingScpService>();
+        services.AddScoped<IDriverSettingsService, DriverSettingsService>();
 
         return services;
     }

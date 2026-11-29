@@ -16,7 +16,6 @@ namespace AccessControl.Domain.Entities;
 /// </remarks>
 public sealed class PendingScp : BaseEntity
 {
-    public const string NotFoundErrorCode = "PendingScp.NotFound";
     public const int DeviceNameMaxLength = 50;
     public const int FirmwareMaxLength = 20;
     public const int MacMaxLength = 17;

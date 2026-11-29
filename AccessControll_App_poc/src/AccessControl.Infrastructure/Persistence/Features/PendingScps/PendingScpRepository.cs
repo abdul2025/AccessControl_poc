@@ -37,6 +37,9 @@ internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : I
     public Task<PendingScp?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
         dbContext.Set<PendingScp>().SingleOrDefaultAsync(pending => pending.Id == id, cancellationToken);
 
+    public Task<bool> IsLinkedAsync(int serialNumber, CancellationToken cancellationToken) =>
+        dbContext.Scps.AnyAsync(scp => scp.SerialNumber == serialNumber, cancellationToken);
+
     public async Task<IReadOnlyList<LinkCandidateDto>> ListLinkCandidatesAsync(CancellationToken cancellationToken) =>
         await dbContext.Scps
             .AsNoTracking()
@@ -56,9 +59,13 @@ internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : I
             await dbContext.SaveChangesAsync(cancellationToken);
             return Result.Success();
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException exception)
         {
-            return Result.Failure(PendingScpErrors.ScpNotFound, "The controller record was changed or deleted meanwhile. Reload and try again.");
+            // PendingScp has no row version, so for Reject / Restore this only means the row was deleted; for Link it
+            // is the controller record (row version) that changed or was deleted.
+            return exception.Entries.Any(entry => entry.Entity is PendingScp)
+                ? Result.Failure(PendingScpErrors.NotFound, PendingScpErrors.NotFoundMessage)
+                : Result.Failure(PendingScpErrors.ScpNotFound, "The controller record was changed or deleted meanwhile. Reload and try again.");
         }
         catch (DbUpdateException exception) when (
             exception.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation } sql

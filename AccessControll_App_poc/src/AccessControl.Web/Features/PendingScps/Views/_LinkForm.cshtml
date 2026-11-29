@@ -53,7 +53,7 @@
         }
     </div>
     <div class="modal-footer">
-        <a class="button button--secondary" asp-action="Index" data-bs-dismiss="@(isModal ? "modal" : null)">Cancel</a>
+        <a class="button button--secondary" asp-controller="DriverSettings" asp-action="Index" asp-fragment="available-controllers" data-bs-dismiss="@(isModal ? "modal" : null)">Cancel</a>
         @if (Model.Candidates.Count > 0)
         {
             <button type="submit" class="button button--primary">Link</button>

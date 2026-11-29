@@ -544,6 +544,65 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.ToTable("Sites", (string)null);
                 });
 
+            modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.DriverSettings.GatewayDriverStateRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChannelId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ChannelSecurity")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("ChannelType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DriverVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("GatewayHost")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("IpClientIdRangeHigh")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IpClientIdRangeLow")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("LastHeartbeatAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("MaxControllers")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReplyTimeoutMilliseconds")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RetryIntervalMilliseconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("StartedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("StoppedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("GatewayDriverStates", (string)null);
+                });
+
             modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.ScpProvisioning.ScpApplyResultRecord", b =>
                 {
                     b.Property<Guid>("RunId")

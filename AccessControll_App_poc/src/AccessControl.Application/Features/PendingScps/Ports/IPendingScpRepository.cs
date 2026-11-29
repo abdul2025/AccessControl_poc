@@ -12,11 +12,17 @@ public interface IPendingScpRepository
 
     Task<PendingScp?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>True when a (not deleted) controller record carries this serial — the same rule as the "Linked" view.</summary>
+    Task<bool> IsLinkedAsync(int serialNumber, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<LinkCandidateDto>> ListLinkCandidatesAsync(CancellationToken cancellationToken);
 
     /// <summary>The controller record only (no hardware children), tracked for update.</summary>
     Task<Scp?> GetScpForLinkAsync(Guid scpId, CancellationToken cancellationToken);
 
-    /// <summary>Saves; a serial that another record took meanwhile becomes a failure, not an exception.</summary>
+    /// <summary>
+    /// Saves; a serial that another record took meanwhile, or a row changed or deleted meanwhile, becomes a failure,
+    /// not an exception.
+    /// </summary>
     Task<Result> SaveAsync(CancellationToken cancellationToken);
 }
