@@ -198,6 +198,7 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 door.StrikeMaxSeconds,
                 door.HeldOpenSeconds,
                 door.AccessMode,
+                door.ExitAccessMode,
                 door.Type))
             .ToList();
 

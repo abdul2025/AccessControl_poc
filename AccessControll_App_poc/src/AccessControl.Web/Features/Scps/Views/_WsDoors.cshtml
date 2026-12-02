@@ -33,7 +33,7 @@
             <div>
                 <h3 id="door-@door.Number-title">@door.Name</h3>
                 <p class="ws-card__sub">
-                    @ScpLabels.ToLabel(door.Type) · entry ACR @door.Number@(door.ExitAcrNumber is { } exitAcr ? $" · exit ACR {exitAcr} (paired)" : "") · @ScpLabels.ToLabel(door.AccessMode)
+                    @ScpLabels.ToLabel(door.Type) · entry ACR @door.Number@(door.ExitAcrNumber is { } exitAcr ? $" · exit ACR {exitAcr} (paired)" : "") · @ScpLabels.ToLabel(door.AccessMode)@(door.ExitAccessMode is { } exitMode ? $" in, {ScpLabels.ToLabel(exitMode)} out" : "")
                 </p>
             </div>
             <div class="ws-card__actions">
@@ -63,7 +63,7 @@
         </div>
 
         <ol class="ws-timeline" aria-label="What happens at this access point">
-            <li><b>1 · Badge</b><span>@ScpLabels.ToLabel(door.AccessMode)</span></li>
+            <li><b>1 · Badge</b><span>@ScpLabels.ToLabel(door.AccessMode)@(door.ExitAccessMode is { } badgeOut ? $" (exit reader: {ScpLabels.ToLabel(badgeOut)})" : "")</span></li>
             <li><b>2 · Lock released</b><span>at least @door.StrikeMinSeconds s, at most @door.StrikeMaxSeconds s</span></li>
             <li class="@(door.DoorContactInputId is null ? "is-off" : "")"><b>3 · Opens</b><span>@(door.DoorContactInputId is null ? $"not detected — the lock relocks after {door.StrikeMaxSeconds} s" : "the contact sees it and the lock relocks (strike off on open)")</span></li>
             <li class="@(door.DoorContactInputId is null ? "is-off" : "is-alarm")"><b>4 · Alarms</b><span>@(door.DoorContactInputId is null ? "none without a contact" : $"held open > {door.HeldOpenSeconds} s · forced open")</span></li>

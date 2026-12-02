@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using AccessControl.Domain.Enums.Scps;
 
 namespace AccessControl.Application.Features.Scps.DTOs;
@@ -59,4 +60,13 @@ public sealed record SnapshotDoor(
     short StrikeMinSeconds,
     short StrikeMaxSeconds,
     short HeldOpenSeconds,
-    DoorAccessMode AccessMode);
+    DoorAccessMode AccessMode,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DoorAccessMode? ExitAccessMode = null)
+{
+    /// <summary>
+    /// Mode of the paired exit ACR. Versions published before the exit mode existed carry none and keep the door's mode,
+    /// so they compile to the same commands and hash as before.
+    /// </summary>
+    [JsonIgnore]
+    public DoorAccessMode EffectiveExitAccessMode => ExitAccessMode ?? AccessMode;
+}

@@ -36,6 +36,7 @@ public sealed record DoorDto(
     short StrikeMaxSeconds,
     short HeldOpenSeconds,
     DoorAccessMode AccessMode,
+    DoorAccessMode? ExitAccessMode,
     AccessPointType Type);
 
 /// <summary>Add or change a reader; carries the controller's row version (code-style pattern 1).</summary>
@@ -65,5 +66,6 @@ public sealed record DoorWriteDto(
     short StrikeMaxSeconds,
     short HeldOpenSeconds,
     DoorAccessMode AccessMode,
+    DoorAccessMode? ExitAccessMode,
     AccessPointType Type,
     byte[] RowVersion);

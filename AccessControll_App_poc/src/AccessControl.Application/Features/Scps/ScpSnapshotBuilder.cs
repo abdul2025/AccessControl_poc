@@ -80,7 +80,8 @@ public static class ScpSnapshotBuilder
                 door.StrikeMinSeconds,
                 door.StrikeMaxSeconds,
                 door.HeldOpenSeconds,
-                door.AccessMode))
+                door.AccessMode,
+                door.ExitAccessMode))
             .ToList();
 
         return new ScpConfigurationSnapshot(

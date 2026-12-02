@@ -95,6 +95,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("EntryReaderId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("ExitAccessMode")
+                        .HasColumnType("int");
+
                     b.Property<short?>("ExitAcrNumber")
                         .HasColumnType("smallint");
 

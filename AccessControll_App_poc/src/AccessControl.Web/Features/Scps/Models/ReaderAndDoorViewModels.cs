@@ -117,6 +117,10 @@ public sealed class DoorFormViewModel : IValidatableObject
     [Display(Name = "Access mode")]
     public DoorAccessMode? AccessMode { get; set; } = DoorAccessMode.CardOnly;
 
+    /// <summary>Mode of the exit reader's own ACR; used only when an exit reader is chosen (SDK §8.2).</summary>
+    [Display(Name = "Exit reader access mode")]
+    public DoorAccessMode? ExitAccessMode { get; set; } = Door.DefaultExitAccessMode;
+
     public string? RowVersion { get; set; }
 
     [BindNever]

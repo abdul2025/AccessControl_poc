@@ -13,7 +13,11 @@ namespace AccessControl.Domain.Entities;
 public sealed class SioPanel : BaseEntity
 {
     public const int NameMaxLength = 100;
-    public const short MaxRs485Address = 15;
+    /// <summary>
+    /// RS-485 addresses 0-31 (SDK §6.3 field 16; DIP switches 1-5 in the X100 / X200 / X300 install guides). How many
+    /// boards a port takes is a separate limit: 16 (SDK §6.2 table; <see cref="Catalog.ScpModelSpec.MaxSiosPerRs485Port"/>).
+    /// </summary>
+    public const short MaxRs485Address = 31;
 
     private readonly List<InputPoint> _inputs = [];
     private readonly List<OutputPoint> _outputs = [];

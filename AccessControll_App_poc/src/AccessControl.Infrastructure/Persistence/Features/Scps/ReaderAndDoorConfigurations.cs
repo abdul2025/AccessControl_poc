@@ -35,6 +35,7 @@ internal sealed class DoorConfiguration : IEntityTypeConfiguration<Door>
 
         builder.Property(door => door.Name).HasMaxLength(Door.NameMaxLength).IsRequired();
         builder.Property(door => door.AccessMode).HasConversion<int>();
+        builder.Property(door => door.ExitAccessMode).HasConversion<int?>();
         builder.Property(door => door.Type).HasConversion<int>();
 
         // References inside the controller aggregate never cascade; the domain keeps them consistent.

@@ -97,6 +97,7 @@ public static class ScpConfigurationCompiler
         var sios = snapshot.Sios.OrderBy(sio => sio.Number).ToList();
         var doors = snapshot.Doors.OrderBy(door => door.Number).ToList();
         var current = Footprint.Of(snapshot);
+        var scanOrders = ScanOrders(sios, doors);
 
         // What earlier versions put on the controller and this one no longer has. The controller keeps every object it
         // was given until it is overwritten, so these are cleared explicitly. All earlier versions count, because the
@@ -123,13 +124,13 @@ public static class ScpConfigurationCompiler
         // 109 — boards disabled while their points are configured.
         foreach (var sio in sios)
         {
-            Add(AeroCommand.Sio, $"{Describe(sio)} — disabled while configuring", SioCommand(scp, sio, enable: false));
+            Add(AeroCommand.Sio, $"{Describe(sio)}{ScanOrderText(sio)} — disabled while configuring", SioCommand(scp, sio, enable: false));
         }
 
         // 109 — boards removed since an earlier version: disabled for good, so the controller stops polling them.
         foreach (var sio in removedSios)
         {
-            Add(AeroCommand.Sio, $"{Describe(sio)} — removed: disabled", SioCommand(scp, sio, enable: false));
+            Add(AeroCommand.Sio, $"{Describe(sio)} — removed: disabled", SioCommand(scp, sio, enable: false, InputScanOrder.Normal));
         }
 
         // 110 — inputs. Exit buttons get the shorter debounce.
@@ -207,7 +208,7 @@ public static class ScpConfigurationCompiler
                     $"Door {door.Number} '{door.Name}' — entry ACR {door.Number}, paired with exit ACR {exitAcr}; {door.AccessMode}, {heldOpen}",
                     AccessControlReaderCommand.Entry(scp, door));
                 Add(AeroCommand.AccessControlReader,
-                    $"Door {door.Number} '{door.Name}' — exit ACR {exitAcr} (reads only; entry ACR {door.Number} opens the door)",
+                    $"Door {door.Number} '{door.Name}' — exit ACR {exitAcr} (reads only; entry ACR {door.Number} opens the door); {door.EffectiveExitAccessMode}",
                     AccessControlReaderCommand.Exit(scp, door, exitAcr, exitReader));
             }
             else
@@ -221,7 +222,7 @@ public static class ScpConfigurationCompiler
         // 109 — boards enabled again, now fully configured.
         foreach (var sio in sios)
         {
-            Add(AeroCommand.Sio, $"{Describe(sio)} — enabled", SioCommand(scp, sio, enable: true));
+            Add(AeroCommand.Sio, $"{Describe(sio)}{ScanOrderText(sio)} — enabled", SioCommand(scp, sio, enable: true));
         }
 
         // 308 — 115 default_mode applies only at the next warm start (SDK §8.2 field 33), so each ACR's mode is set
@@ -237,8 +238,8 @@ public static class ScpConfigurationCompiler
                 AcrMode(scp, door.Number, (short)door.AccessMode));
             if (door.ExitAcrNumber is { } exitAcr && door.ExitReader is not null)
             {
-                Add(AeroCommand.AcrMode, $"Door {door.Number} '{door.Name}' — exit ACR {exitAcr} mode {door.AccessMode} now",
-                    AcrMode(scp, exitAcr, (short)door.AccessMode));
+                Add(AeroCommand.AcrMode, $"Door {door.Number} '{door.Name}' — exit ACR {exitAcr} mode {door.EffectiveExitAccessMode} now",
+                    AcrMode(scp, exitAcr, (short)door.EffectiveExitAccessMode));
             }
         }
 
@@ -256,8 +257,16 @@ public static class ScpConfigurationCompiler
 
         return new CompiledConfiguration(commands, commandHash);
 
-        CC_SIO SioCommand(short scpNumber, SnapshotSio sio, bool enable) =>
-            Sio(scpNumber, sio.Number, HardwareCatalog.For(sio.Model), PortOf(sio.Port).Msp1Number, sio.Address, enable);
+        CC_SIO SioCommand(short scpNumber, SnapshotSio sio, bool enable, InputScanOrder? order = null) =>
+            Sio(scpNumber, sio.Number, HardwareCatalog.For(sio.Model), PortOf(sio.Port).Msp1Number, sio.Address, enable,
+                InputScanOrders.FlagsFor(order ?? scanOrders[sio.Number]));
+
+        string ScanOrderText(SnapshotSio sio) => scanOrders[sio.Number] switch
+        {
+            InputScanOrder.Reversed => ", inputs high-to-low (exit button before door contact)",
+            InputScanOrder.Conflict => ", inputs low-to-high (doors wired in both orders)",
+            _ => string.Empty,
+        };
 
         string Describe(SnapshotSio sio) =>
             $"SIO {sio.Number} '{sio.Name}' ({HardwareCatalog.For(sio.Model).DisplayName}, {PortOf(sio.Port).Label}, address {sio.Address})";
@@ -308,6 +317,17 @@ public static class ScpConfigurationCompiler
     private static string ReaderText(SnapshotReader reader) => reader.Interface == ReaderInterface.Osdp
         ? $"OSDP address {reader.OsdpAddress}, {reader.OsdpBaudRate}{(reader.SecureChannel ? ", secure channel" : string.Empty)}"
         : $"Wiegand{(reader.HasKeypad ? " with keypad" : string.Empty)}";
+
+    /// <summary>
+    /// Command 109 input order per SIO (SDK §6.3.1; <see cref="InputScanOrders"/>): decided from the doors whose contact
+    /// and exit button are both on that SIO.
+    /// </summary>
+    private static Dictionary<short, InputScanOrder> ScanOrders(IReadOnlyList<SnapshotSio> sios, IReadOnlyList<SnapshotDoor> doors) =>
+        sios.ToDictionary(
+            sio => sio.Number,
+            sio => InputScanOrders.Decide(doors
+                .Where(door => door.DoorContact?.Sio == sio.Number && door.ExitButton?.Sio == sio.Number)
+                .Select(door => (door.DoorContact!.Number, door.ExitButton!.Number))));
 
     private static Dictionary<short, int> Offsets(IEnumerable<SnapshotSio> sios, Func<SioModelSpec, int> count)
     {

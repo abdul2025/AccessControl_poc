@@ -34,7 +34,8 @@ internal static class HardwareConfigurationCommands
     /// Sent twice: disabled before its points are configured and enabled afterwards, so the board does not report
     /// changes of state for half-configured points (SDK §5.15).
     /// </summary>
-    public static CC_SIO Sio(short scpNumber, short sioNumber, SioModelSpec model, short msp1Number, short address, bool enable) => new()
+    /// <param name="flags">0, or <see cref="InputScanOrders.ReverseFlag"/> to process inputs high-to-low (SDK §6.3.1).</param>
+    public static CC_SIO Sio(short scpNumber, short sioNumber, SioModelSpec model, short msp1Number, short address, bool enable, short flags) => new()
     {
         lastModified = 0,
         scp_number = scpNumber,
@@ -52,7 +53,7 @@ internal static class HardwareConfigurationCommands
         channel_in = 0,
         address = address,
         e_max = SioErrorMax,
-        flags = 0,
+        flags = flags,
     };
 
     public static CC_IP Input(short scpNumber, short sioNumber, short inputNumber, short circuitType, short debounce) => new()

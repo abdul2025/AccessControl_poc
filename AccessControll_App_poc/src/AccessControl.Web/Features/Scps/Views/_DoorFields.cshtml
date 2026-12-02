@@ -45,6 +45,13 @@
         <span asp-validation-for="EntryReaderId" class="field-error"></span>
     </div>
     <div class="form-field">
+        <label asp-for="AccessMode"></label>
+        <select asp-for="AccessMode" asp-items="ScpLabels.AccessModeOptions()"></select>
+        <span class="field-hint">At the entry reader. PIN modes need a reader with a keypad.</span>
+        <span asp-validation-for="AccessMode" class="field-error"></span>
+    </div>
+
+    <div class="form-field">
         <label asp-for="ExitReaderId"></label>
         <select asp-for="ExitReaderId" asp-items="DoorFormViewModel.Items(Model.ReaderOptions)">
             <option value="">None</option>
@@ -52,19 +59,20 @@
         <span class="field-hint">Reader on the inside, if people also badge to leave.</span>
         <span asp-validation-for="ExitReaderId" class="field-error"></span>
     </div>
-
     <div class="form-field">
+        <label asp-for="ExitAccessMode"></label>
+        <select asp-for="ExitAccessMode" asp-items="ScpLabels.AccessModeOptions()"></select>
+        <span class="field-hint">Used only with an exit reader; it has its own mode. Card only suits a reader without a keypad.</span>
+        <span asp-validation-for="ExitAccessMode" class="field-error"></span>
+    </div>
+
+    <div class="form-field form-field--full">
         <label asp-for="LockOutputId"></label>
         <select asp-for="LockOutputId" asp-items="DoorFormViewModel.Items(Model.RelayOptions)">
             <option value="">Select a relay</option>
         </select>
         <span class="field-hint">The relay wired to the strike or magnetic lock.</span>
         <span asp-validation-for="LockOutputId" class="field-error"></span>
-    </div>
-    <div class="form-field">
-        <label asp-for="AccessMode"></label>
-        <select asp-for="AccessMode" asp-items="ScpLabels.AccessModeOptions()"></select>
-        <span asp-validation-for="AccessMode" class="field-error"></span>
     </div>
 
     <div class="form-field">

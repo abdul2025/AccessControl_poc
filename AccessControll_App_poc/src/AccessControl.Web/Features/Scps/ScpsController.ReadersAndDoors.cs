@@ -160,6 +160,7 @@ public sealed partial class ScpsController
             StrikeMaxSeconds = door.StrikeMaxSeconds,
             HeldOpenSeconds = door.HeldOpenSeconds,
             AccessMode = door.AccessMode,
+            ExitAccessMode = door.ExitAccessMode ?? AccessControl.Domain.Entities.Door.DefaultExitAccessMode,
             Type = door.Type,
             RowVersion = Convert.ToBase64String(scp.Value.RowVersion),
         };
@@ -227,6 +228,7 @@ public sealed partial class ScpsController
         form.StrikeMaxSeconds!.Value,
         form.HeldOpenSeconds!.Value,
         form.AccessMode!.Value,
+        form.ExitReaderId is null ? null : form.ExitAccessMode ?? AccessControl.Domain.Entities.Door.DefaultExitAccessMode,
         form.Type ?? AccessPointType.Door,
         rowVersion);
 

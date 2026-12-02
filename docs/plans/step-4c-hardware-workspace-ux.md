@@ -145,6 +145,6 @@ Option B: a rotatable 3D model (three.js from cdnjs) for the X1100 only — heav
 | D2 | ✅ **Decided 2026-11-30: A** — isometric SVG generated from the catalog. |
 | D3 | ✅ **Decided 2026-11-30: A** — named policy `HardwareConfiguration` on configuration and publish actions, allowing all until sign-in is added (spec §3.7 "Web access (later)"). |
 | R1 | VL70LF is not in the HID documents (open item 1): the UI shows only what we configure, never invented capabilities. |
-| R2 | **Finding:** install guides give external boards 5 address DIP switches (0–31), but the app caps RS-485 addresses at 15 (`SioPanel.MaxRs485Address`, spec rule 7 "max 16 SIOs per port"). Before changing anything, confirm the per-port limit in SDK spec (cmd 109 `address`). Until then keep 15 and say so in the UI. |
+| R2 | **Finding:** install guides give external boards 5 address DIP switches (0–31), but the app caps RS-485 addresses at 15 (`SioPanel.MaxRs485Address`, spec rule 7 "max 16 SIOs per port"). Before changing anything, confirm the per-port limit in SDK spec (cmd 109 `address`). Until then keep 15 and say so in the UI. **Resolved 2026-12-02:** SDK §6.3 allows 0–31 and §6.2 limits a port to 16 boards — `MaxRs485Address` = 31 (spec §6.4). |
 | R3 | Monitor/control point numbering is positional (compiler); the role view must use the same derivation (step 2) to stay consistent. |
 | R4 | Status reply decoding is unproven on .NET 10 against real hardware (spec open item 9). |

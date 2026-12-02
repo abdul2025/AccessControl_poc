@@ -143,6 +143,7 @@ public sealed partial class Scp
         short strikeMaxSeconds,
         short heldOpenSeconds,
         DoorAccessMode accessMode,
+        DoorAccessMode? exitAccessMode,
         AccessPointType type)
     {
         if (_doors.Sum(door => door.UsedAcrNumbers().Count()) >= HardwareCatalog.MaxDoorsPerScp)
@@ -153,7 +154,7 @@ public sealed partial class Scp
 
         var door = Door.CreateEmpty();
         var applied = ApplyDoor(door, isNew: true, number, name, entryReaderId, exitReaderId, lockOutputId,
-            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, type);
+            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, exitAccessMode, type);
 
         if (applied.IsSuccess)
         {
@@ -176,6 +177,7 @@ public sealed partial class Scp
         short strikeMaxSeconds,
         short heldOpenSeconds,
         DoorAccessMode accessMode,
+        DoorAccessMode? exitAccessMode,
         AccessPointType type)
     {
         if (_doors.FirstOrDefault(door => door.Id == doorId) is not { } existing)
@@ -184,7 +186,7 @@ public sealed partial class Scp
         }
 
         return ApplyDoor(existing, isNew: false, number, name, entryReaderId, exitReaderId, lockOutputId,
-            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, type);
+            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, exitAccessMode, type);
     }
 
     public Result RemoveDoor(Guid doorId)
@@ -276,6 +278,7 @@ public sealed partial class Scp
         short strikeMaxSeconds,
         short heldOpenSeconds,
         DoorAccessMode accessMode,
+        DoorAccessMode? exitAccessMode,
         AccessPointType type)
     {
         if (number < 0 || number >= HardwareCatalog.MaxDoorsPerScp)
@@ -387,7 +390,7 @@ public sealed partial class Scp
         }
 
         var applied = door.Apply(number, name, entryReaderId, exitReaderId, exitAcrNumber, lockOutputId, doorContactInputId,
-            exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, type);
+            exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, exitAccessMode, type);
         if (applied.IsFailure)
         {
             return applied;

@@ -48,6 +48,16 @@ public sealed class Door : BaseEntity
     public short HeldOpenSeconds { get; private set; }
     public DoorAccessMode AccessMode { get; private set; }
 
+    /// <summary>
+    /// Access mode of the exit reader's paired ACR; set exactly when <see cref="ExitReaderId"/> is. The two ACRs of a
+    /// paired door need not run in the same mode (SDK §8.2), so a keypad-less exit reader can stay Card only on a
+    /// PIN door.
+    /// </summary>
+    public DoorAccessMode? ExitAccessMode { get; private set; }
+
+    /// <summary>Exit reader mode used when none is given: card only works at every reader.</summary>
+    public const DoorAccessMode DefaultExitAccessMode = DoorAccessMode.CardOnly;
+
     /// <summary>Door, gate, turnstile or barrier — display only (UI label "access point"); see <see cref="AccessPointType"/>.</summary>
     public AccessPointType Type { get; private set; } = AccessPointType.Door;
 
@@ -69,6 +79,7 @@ public sealed class Door : BaseEntity
         short strikeMaxSeconds,
         short heldOpenSeconds,
         DoorAccessMode accessMode,
+        DoorAccessMode? exitAccessMode,
         AccessPointType type)
     {
         var trimmedName = NormalizeName(name);
@@ -97,6 +108,12 @@ public sealed class Door : BaseEntity
             return Invalid("Access mode is not valid.");
         }
 
+        var effectiveExitMode = exitReaderId is null ? (DoorAccessMode?)null : exitAccessMode ?? DefaultExitAccessMode;
+        if (effectiveExitMode is { } exitMode && !Enum.IsDefined(exitMode))
+        {
+            return Invalid("Exit reader access mode is not valid.");
+        }
+
         if (!Enum.IsDefined(type))
         {
             return Invalid("Access point type is not valid.");
@@ -114,6 +131,7 @@ public sealed class Door : BaseEntity
         StrikeMaxSeconds = strikeMaxSeconds;
         HeldOpenSeconds = heldOpenSeconds;
         AccessMode = accessMode;
+        ExitAccessMode = effectiveExitMode;
         Type = type;
         return Result.Success();
     }

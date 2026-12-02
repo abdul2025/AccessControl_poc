@@ -110,7 +110,7 @@ public static class ScpWorkspaceBuilder
                 entry.Reader.HasKeypad,
                 sioNumbers,
                 position % DoorColours,   // by position: paired exit ACRs make door numbers skip
-                DoorChecks(door, entry.Reader.HasKeypad),
+                DoorChecks(door, entry.Reader.HasKeypad, exit?.Reader.HasKeypad),
                 StateOf(HardwareElementKind.Door, -1, door.Number,
                     row => HardwareStatusText.Door(row.Detail2, row.Detail1, row.Status, contact is not null, row.ReportedAtUtc)));
         }).ToList();
@@ -142,9 +142,32 @@ public static class ScpWorkspaceBuilder
             }
         }
 
+        // Input order (SDK §6.3.1): the compiler reverses a board's input order when its doors have the exit button on
+        // a higher input than the contact. Doors wired both ways on one board cannot all be served.
         foreach (var sio in sios)
         {
-            var tamper =sio.Inputs.FirstOrDefault(point => point.Dedicated == DedicatedInput.Tamper);
+            var wiredHere = scp.Doors
+                .Where(door => door.DoorContactInputId is { } contactId && door.ExitButtonInputId is { } buttonId
+                    && pointsById[contactId].SioNumber == sio.Panel.Number && pointsById[buttonId].SioNumber == sio.Panel.Number)
+                .ToList();
+            var order = InputScanOrders.Decide(wiredHere.Select(door =>
+                (pointsById[door.DoorContactInputId!.Value].Number, pointsById[door.ExitButtonInputId!.Value].Number)));
+            if (order == InputScanOrder.Conflict)
+            {
+                var lowerButton = wiredHere
+                    .Where(door => pointsById[door.ExitButtonInputId!.Value].Number < pointsById[door.DoorContactInputId!.Value].Number)
+                    .Select(door => door.Name);
+                checks.Add(new(CheckSeverity.Warning, "doors",
+                    $"SIO {sio.Panel.Number} · {sio.Panel.Name}: some access points have the exit button on a higher input than the "
+                    + $"door contact and others on a lower one ({string.Join(", ", lowerButton)}). The board processes inputs in one "
+                    + "order, so an exit at the first group can be reported as forced open. Wire every exit button on the same side "
+                    + "of its contact (SDK §6.3.1)."));
+            }
+        }
+
+        foreach (var sio in sios)
+        {
+            var tamper = sio.Inputs.FirstOrDefault(point => point.Dedicated == DedicatedInput.Tamper);
             if (tamper is { Monitored: false })
             {
                 checks.Add(new(CheckSeverity.Note, "power",
@@ -172,7 +195,7 @@ public static class ScpWorkspaceBuilder
     private static string Label(IReadOnlyList<string> labels, short number) =>
         number >= 0 && number < labels.Count ? labels[number] : $"#{number}";
 
-    private static List<WorkspaceCheckDto> DoorChecks(DoorDto door, bool entryReaderHasKeypad)
+    private static List<WorkspaceCheckDto> DoorChecks(DoorDto door, bool entryReaderHasKeypad, bool? exitReaderHasKeypad)
     {
         var checks = new List<WorkspaceCheckDto>();
         if (door.DoorContactInputId is null)
@@ -189,6 +212,12 @@ public static class ScpWorkspaceBuilder
         if (door.AccessMode is DoorAccessMode.CardAndPin or DoorAccessMode.CardOrPin && !entryReaderHasKeypad)
         {
             checks.Add(new(CheckSeverity.Warning, "doors", "the access mode needs a PIN, but the entry reader is set up without a keypad."));
+        }
+
+        // The exit reader is its own ACR with its own mode (SDK §8.2); without a keypad a PIN mode locks people in.
+        if (exitReaderHasKeypad == false && door.ExitAccessMode is DoorAccessMode.CardAndPin or DoorAccessMode.CardOrPin)
+        {
+            checks.Add(new(CheckSeverity.Warning, "doors", "the exit reader's mode needs a PIN, but the exit reader is set up without a keypad."));
         }
 
         return checks;

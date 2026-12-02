@@ -1,4 +1,5 @@
 using AccessControl.Application.Features.Scps.DTOs;
+using AccessControl.Domain.Enums.Scps;
 using HID.Aero.ScpdNet.Wrapper;
 using static AccessControl.Infrastructure.Aero.Configuration.HardwareConfigurationCommands;
 
@@ -17,17 +18,23 @@ internal static class AccessControlReaderCommand
     private const short StrikeOffWhenDoorOpens = 1;  // ACR_S_OPEN
     private const short NoCardFormats = 0;    // until step 5 (card formats): raw 3:1 events (spec §7.4)
     private const short FilterFlag = 32;      // ACR_F_FILTER, as in the guide
-    private const short OfflineMode = 1;      // guide value — policy still open (spec open item 6)
+    /// <summary>
+    /// 115 offline_mode 3 = Locked, REX active (SDK §8.8): when the SIO loses its controller the door stays locked but
+    /// the exit button still opens it. The guide's 1 (disabled) would also stop the exit button. Decided 2026-12-02
+    /// (spec open item 6).
+    /// </summary>
+    private const short OfflineMode = 3;
     private const short DefaultLedMode = 1;
     private const short AntiPassbackDelay = 20;
 
     public static CC_ACR Entry(short scpNumber, SnapshotDoor door) =>
         door.ExitAcrNumber is { } exitAcr
-            ? Build(scpNumber, door, door.Number, PairedPrimary, exitAcr, door.EntryReader, controlsDoor: true)
-            : Build(scpNumber, door, door.Number, SingleReader, pairAcrNumber: -1, door.EntryReader, controlsDoor: true);
+            ? Build(scpNumber, door, door.Number, PairedPrimary, exitAcr, door.EntryReader, door.AccessMode, controlsDoor: true)
+            : Build(scpNumber, door, door.Number, SingleReader, pairAcrNumber: -1, door.EntryReader, door.AccessMode, controlsDoor: true);
 
+    /// <summary>The exit ACR runs in its own mode: the two ACRs of a pair need not share one (SDK §8.2).</summary>
     public static CC_ACR Exit(short scpNumber, SnapshotDoor door, short exitAcrNumber, SnapshotPointRef exitReader) =>
-        Build(scpNumber, door, exitAcrNumber, PairedSecondary, door.Number, exitReader, controlsDoor: false);
+        Build(scpNumber, door, exitAcrNumber, PairedSecondary, door.Number, exitReader, door.EffectiveExitAccessMode, controlsDoor: false);
 
     /// <summary>
     /// An ACR number that is no longer in the configuration: every link −1 ("not used", SDK §8.2), so it drives no relay
@@ -92,6 +99,7 @@ internal static class AccessControlReaderCommand
         short accessConfiguration,
         short pairAcrNumber,
         SnapshotPointRef reader,
+        DoorAccessMode accessMode,
         bool controlsDoor)
     {
         var strike = controlsDoor ? door.Lock : null;
@@ -129,7 +137,7 @@ internal static class AccessControlReaderCommand
             spare = 0,
             actl_flags = FilterFlag,
             offline_mode = OfflineMode,
-            default_mode = (short)door.AccessMode,
+            default_mode = (short)accessMode,
             default_led_mode = DefaultLedMode,
             pre_alarm = 0,
             apb_delay = AntiPassbackDelay,

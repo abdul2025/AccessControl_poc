@@ -271,7 +271,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             dto.RowVersion,
             scp => scp.AddDoor(dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
                 dto.DoorContactInputId, dto.ExitButtonInputId, dto.StrikeMinSeconds, dto.StrikeMaxSeconds,
-                dto.HeldOpenSeconds, dto.AccessMode, dto.Type),
+                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type),
             cancellationToken);
 
     public Task<Result> UpdateDoorAsync(Guid scpId, Guid doorId, DoorWriteDto dto, CancellationToken cancellationToken) =>
@@ -280,7 +280,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             dto.RowVersion,
             scp => scp.UpdateDoor(doorId, dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
                 dto.DoorContactInputId, dto.ExitButtonInputId, dto.StrikeMinSeconds, dto.StrikeMaxSeconds,
-                dto.HeldOpenSeconds, dto.AccessMode, dto.Type),
+                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type),
             cancellationToken);
 
     public Task<Result> RemoveDoorAsync(Guid scpId, Guid doorId, byte[] rowVersion, CancellationToken cancellationToken) =>

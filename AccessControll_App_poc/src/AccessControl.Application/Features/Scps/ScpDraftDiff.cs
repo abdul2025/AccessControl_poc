@@ -115,5 +115,7 @@ public static class ScpDraftDiff
         old.StrikeMinSeconds != now.StrikeMinSeconds || old.StrikeMaxSeconds != now.StrikeMaxSeconds
             ? $"unlock time {old.StrikeMinSeconds}-{old.StrikeMaxSeconds} s → {now.StrikeMinSeconds}-{now.StrikeMaxSeconds} s" : null,
         old.HeldOpenSeconds != now.HeldOpenSeconds ? $"held-open alarm {old.HeldOpenSeconds} s → {now.HeldOpenSeconds} s" : null,
-        old.AccessMode != now.AccessMode ? $"mode {old.AccessMode} → {now.AccessMode}" : null);
+        old.AccessMode != now.AccessMode ? $"mode {old.AccessMode} → {now.AccessMode}" : null,
+        old.ExitReader is not null && now.ExitReader is not null && old.EffectiveExitAccessMode != now.EffectiveExitAccessMode
+            ? $"exit reader mode {old.EffectiveExitAccessMode} → {now.EffectiveExitAccessMode}" : null);
 }
