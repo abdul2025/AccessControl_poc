@@ -12,6 +12,12 @@ public sealed record DriverSettingsViewModel(DriverStateDto? State, DateTimeOffs
 
     public DriverRunState? RunState => State?.RunStateAt(NowUtc);
 
+    /// <summary>The Gateway server's IPv4 addresses; empty until a Gateway with this version has reported them.</summary>
+    public IReadOnlyList<string> GatewayAddresses =>
+        State is null
+            ? []
+            : State.Started.GatewayAddresses.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     public int FallbackIdCount => State is null ? 0 : State.Started.IpClientIdRangeHigh - State.Started.IpClientIdRangeLow + 1;
 
     /// <summary>"just now", "40 s ago", "5 min ago", "3 h ago", "2 days ago".</summary>

@@ -39,6 +39,27 @@ public sealed class PendingScp : BaseEntity
     /// <summary>The SCP ID the driver gave this connection (≥ 10000 when the stored one was taken — command 19).</summary>
     public int DriverScpId { get; private set; }
 
+    /// <summary>ID report <c>device_ver</c>: hardware version.</summary>
+    public int DeviceVersion { get; private set; }
+
+    /// <summary>ID report <c>dip_switch_pwrup</c>: DIP switches read at power-up, bit 0 = switch 1.</summary>
+    public int DipSwitchesAtPowerUp { get; private set; }
+
+    /// <summary>ID report <c>dip_switch_current</c>: DIP switches now, bit 0 = switch 1.</summary>
+    public int DipSwitchesCurrent { get; private set; }
+
+    /// <summary>ID report <c>tls_status</c>: 0x01 = TLS available, 0x02 = TLS enabled.</summary>
+    public int TlsStatus { get; private set; }
+
+    /// <summary>ID report <c>db_max</c>: card database size.</summary>
+    public int CardCapacity { get; private set; }
+
+    /// <summary>ID report <c>db_active</c>: cards stored — non-zero means the controller already holds a database.</summary>
+    public int CardsStored { get; private set; }
+
+    /// <summary>Controller clock (<c>e_sec</c>) minus Gateway time when the report arrived; positive = controller ahead.</summary>
+    public double ClockOffsetSeconds { get; private set; }
+
     public DateTimeOffset FirstSeenAtUtc { get; private set; }
     public DateTimeOffset LastSeenAtUtc { get; private set; }
     public PendingScpStatus Status { get; private set; }
@@ -66,6 +87,13 @@ public sealed class PendingScp : BaseEntity
         MacAddress = Truncate(identity.MacAddress, MacMaxLength);
         ReportedScpId = identity.ReportedScpId;
         DriverScpId = identity.DriverScpId;
+        DeviceVersion = identity.DeviceVersion;
+        DipSwitchesAtPowerUp = identity.DipSwitchesAtPowerUp;
+        DipSwitchesCurrent = identity.DipSwitchesCurrent;
+        TlsStatus = identity.TlsStatus;
+        CardCapacity = identity.CardCapacity;
+        CardsStored = identity.CardsStored;
+        ClockOffsetSeconds = identity.ClockOffsetSeconds;
         LastSeenAtUtc = seenAtUtc;
     }
 
@@ -91,4 +119,11 @@ public sealed record ControllerIdentity(
     string FirmwareVersion,
     string MacAddress,
     int ReportedScpId,
-    int DriverScpId);
+    int DriverScpId,
+    int DeviceVersion,
+    int DipSwitchesAtPowerUp,
+    int DipSwitchesCurrent,
+    int TlsStatus,
+    int CardCapacity,
+    int CardsStored,
+    double ClockOffsetSeconds);

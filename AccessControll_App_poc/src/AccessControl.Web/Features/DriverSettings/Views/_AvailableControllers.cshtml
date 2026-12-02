@@ -14,48 +14,52 @@
         <div>
             <h2 id="available-title" class="panel__title">Available controllers</h2>
             <p class="panel__subtitle">
-                IP Client controllers that called the Gateway but are on no controller record — not accepted; they keep calling
-                back. Create a controller from one or link it; the Gateway accepts it on its next call-in. IP Server controllers
-                cannot be discovered: create them with their IP on the Controllers page.
+                IP Client controllers that call the Gateway but are on no controller record. They are not accepted and keep
+                calling back — create a controller from one or link it, and the Gateway accepts it on its next call-in.
             </p>
         </div>
-        <form class="segmented" asp-controller="DriverSettings" asp-action="Index" asp-fragment="@DriverSettingsController.AvailableControllersFragment"
-              method="get" aria-label="Show controllers">
-            <label class="visually-hidden" for="pending-view">Show</label>
-            <select id="pending-view" name="view" data-auto-submit>
-                @foreach (var option in views)
-                {
-                    <option value="@option.View" selected="@(option.View == Model.View)">@option.Label</option>
-                }
-            </select>
-            <noscript><button type="submit" class="button button--secondary">Show</button></noscript>
-        </form>
+        <nav class="view-tabs" aria-label="Show controllers">
+            @foreach (var option in views)
+            {
+                var current = option.View == Model.View;
+                <a class="view-tabs__tab @(current ? "view-tabs__tab--current" : null)" aria-current="@(current ? "page" : null)"
+                   asp-controller="DriverSettings" asp-action="Index" asp-route-view="@option.View"
+                   asp-fragment="@DriverSettingsController.AvailableControllersFragment">
+                    @option.Label <span class="view-tabs__count">@Model.Counts.For(option.View)</span>
+                </a>
+            }
+        </nav>
     </header>
 
     @if (Model.Items.Count == 0)
     {
-        <p class="empty-state">
-            @(Model.View switch
+        <div class="empty-state">
+            <p class="empty-state__title">
+                @(Model.View switch
+                {
+                    PendingScpView.Linked => "No controller has been linked yet.",
+                    PendingScpView.Rejected => "No rejected controllers.",
+                    _ => "No unlinked controller is calling in.",
+                })
+            </p>
+            @if (Model.View == PendingScpView.Available)
             {
-                PendingScpView.Linked => "No controller has been linked yet.",
-                PendingScpView.Rejected => "No rejected controllers.",
-                _ => "No unlinked controller has called in. Controllers appear here once the Gateway is running and an X1100 with this server as its Host IP is on the network.",
-            })
-        </p>
+                <p class="empty-state__hint">
+                    Controllers appear here once the Gateway is running and an X1100 with this server as its Host IP is on the network.
+                </p>
+            }
+        </div>
     }
     else
     {
         <div class="table-card">
-            <table class="data-table">
+            <table class="data-table controllers-table">
                 <thead>
                     <tr>
-                        <th scope="col">Serial</th>
-                        <th scope="col">Model</th>
-                        <th scope="col">Firmware</th>
-                        <th scope="col">MAC</th>
+                        <th scope="col">Controller</th>
+                        <th scope="col">Network</th>
                         <th scope="col" title="SCP ID stored in the controller (factory default 1)">Stored ID</th>
-                        <th scope="col">First seen</th>
-                        <th scope="col">Last seen</th>
+                        <th scope="col">Seen</th>
                         <th scope="col">@(Model.View == PendingScpView.Linked ? "Linked to" : "Status")</th>
                         <th scope="col"><span class="visually-hidden">Actions</span></th>
                     </tr>
@@ -63,15 +67,39 @@
                 <tbody>
                     @foreach (var item in Model.Items)
                     {
-                        var calling = item.IsCallingAt(Model.NowUtc);
+                        var attention = ControllerReportDisplay.Attention(item);
+                        var detailId = $"controller-detail-{item.Id:N}";
                         <tr>
-                            <th scope="row">@item.SerialNumber</th>
-                            <td>@item.DeviceName</td>
-                            <td>@item.FirmwareVersion</td>
-                            <td><code>@item.MacAddress</code></td>
-                            <td>@item.ReportedScpId</td>
-                            <td>@AuditDisplay.Format(item.FirstSeenAtUtc)</td>
-                            <td>@AuditDisplay.Format(item.LastSeenAtUtc)</td>
+                            <th scope="row">
+                                <div class="controller-cell">
+                                    <button type="button" class="row-toggle" aria-expanded="false" aria-controls="@detailId" data-info-toggle
+                                            aria-label="Show the ID report details of serial @item.SerialNumber"></button>
+                                    <div>
+                                        <span class="controller-cell__serial">@item.SerialNumber</span>
+                                        <span class="cell-sub">@item.DeviceName</span>
+                                        @if (attention.Count > 0)
+                                        {
+                                            <span class="attention-chips">
+                                                @foreach (var note in attention)
+                                                {
+                                                    <span class="attention-chip" title="@note.Detail">@note.Label</span>
+                                                }
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            </th>
+                            <td>
+                                <code>@item.MacAddress</code>
+                                <span class="cell-sub">Firmware @item.FirmwareVersion</span>
+                            </td>
+                            <td class="cell-number">@item.ReportedScpId</td>
+                            <td>
+                                <time datetime="@AuditDisplay.Iso(item.LastSeenAtUtc)" title="Last seen @AuditDisplay.Format(item.LastSeenAtUtc)">
+                                    @ControllerReportDisplay.Ago(item.LastSeenAtUtc, Model.NowUtc)
+                                </time>
+                                <span class="cell-sub">First @AuditDisplay.Format(item.FirstSeenAtUtc)</span>
+                            </td>
                             <td>
                                 @if (item.LinkedScp is { } linked)
                                 {
@@ -79,30 +107,118 @@
                                 }
                                 else if (item.Status == PendingScpStatus.Rejected)
                                 {
-                                    <span class="status-badge status-badge--neutral">Rejected</span>
+                                    <span class="status-badge status-badge--dot status-badge--rejected"
+                                          title="Rejected by a user: the Gateway ignores its calls. Restore to list it again.">Rejected</span>
                                 }
                                 else
                                 {
-                                    <span class="status-badge @(calling ? "status-badge--active" : "status-badge--neutral")"
-                                          title="Calling = seen within the last minute">@(calling ? "Calling now" : "Not seen recently")</span>
+                                    var callStatus = ControllerReportDisplay.CallStatus(item, Model.NowUtc);
+                                    <span class="status-badge status-badge--dot @callStatus.Modifier" title="@callStatus.Title">@callStatus.Label</span>
                                 }
                             </td>
                             <td class="actions-cell">
                                 @if (item.LinkedScp is null && item.Status == PendingScpStatus.Pending)
                                 {
-                                    <a asp-controller="Scps" asp-action="Create" asp-route-serial="@item.SerialNumber" data-modal
-                                       aria-label="Create a controller for serial @item.SerialNumber">Create controller</a>
-                                    <a asp-controller="PendingScps" asp-action="Link" asp-route-id="@item.Id" data-modal
-                                       aria-label="Link serial @item.SerialNumber to an existing controller">Link to existing</a>
-                                    <form asp-controller="PendingScps" asp-action="Reject" asp-route-id="@item.Id" method="post" class="inline-form">
-                                        <button type="submit" class="link-button" aria-label="Reject serial @item.SerialNumber">Reject</button>
-                                    </form>
+                                    <div class="row-actions">
+                                        <a class="button button--primary button--small" asp-controller="Scps" asp-action="Create"
+                                           asp-route-pendingId="@item.Id" data-modal
+                                           aria-label="Create a controller for serial @item.SerialNumber">Create controller</a>
+                                        <a class="button button--secondary button--small" asp-controller="PendingScps" asp-action="Link"
+                                           asp-route-id="@item.Id" data-modal
+                                           aria-label="Link serial @item.SerialNumber to an existing controller">Link to existing</a>
+                                        <form asp-controller="PendingScps" asp-action="Reject" asp-route-id="@item.Id" method="post">
+                                            <button type="submit" class="link-button link-button--muted" aria-label="Reject serial @item.SerialNumber">Reject</button>
+                                        </form>
+                                    </div>
                                 }
                                 else if (item.LinkedScp is null)
                                 {
-                                    <form asp-controller="PendingScps" asp-action="Restore" asp-route-id="@item.Id" method="post" class="inline-form">
-                                        <button type="submit" class="link-button" aria-label="Restore serial @item.SerialNumber">Restore</button>
+                                    <form asp-controller="PendingScps" asp-action="Restore" asp-route-id="@item.Id" method="post">
+                                        <button type="submit" class="button button--secondary button--small" aria-label="Restore serial @item.SerialNumber">Restore</button>
                                     </form>
+                                }
+                            </td>
+                        </tr>
+                        <tr id="@detailId" class="detail-row" hidden>
+                            <td colspan="6">
+                                @if (!item.HasReportDetails)
+                                {
+                                    <p class="detail-row__intro">
+                                        Not recorded yet: these details are stored from the next ID report. A linked controller no longer
+                                        updates this row — see its own page.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <p class="detail-row__intro">
+                                        From the controller's last ID report (SDK §11.13.1), @AuditDisplay.Format(item.LastSeenAtUtc)@(item.LinkedScp is null
+                                            ? "." : " — before it was linked; this row is no longer refreshed.")
+                                    </p>
+                                    @if (attention.Count > 0)
+                                    {
+                                        <ul class="attention-list">
+                                            @foreach (var note in attention)
+                                            {
+                                                <li><strong>@note.Label:</strong> @note.Detail</li>
+                                            }
+                                        </ul>
+                                    }
+                                    <dl class="detail-grid">
+                                        <div class="detail-tile @((item.DipSwitchesAtPowerUp & 0b0111) != 0 ? "detail-tile--attention" : null)">
+                                            <dt>DIP switches at power-up</dt>
+                                            <dd>
+                                                <code>@ControllerReportDisplay.DipSwitches(item.DipSwitchesAtPowerUp)</code>
+                                                <ul class="detail-tile__notes">
+                                                    @foreach (var note in ControllerReportDisplay.DipMeaning(item.DipSwitchesAtPowerUp))
+                                                    {
+                                                        <li>@note</li>
+                                                    }
+                                                </ul>
+                                            </dd>
+                                        </div>
+                                        <div class="detail-tile @(item.DipSwitchesCurrent != item.DipSwitchesAtPowerUp ? "detail-tile--attention" : null)">
+                                            <dt>DIP switches now</dt>
+                                            <dd>
+                                                <code>@ControllerReportDisplay.DipSwitches(item.DipSwitchesCurrent)</code>
+                                                @if (item.DipSwitchesCurrent != item.DipSwitchesAtPowerUp)
+                                                {
+                                                    <span class="detail-tile__hint">Changed since power-up: switches 2–4 apply at the next power-up (switch 1 at once).</span>
+                                                }
+                                            </dd>
+                                        </div>
+                                        <div class="detail-tile">
+                                            <dt>TLS</dt>
+                                            <dd>@ControllerReportDisplay.Tls(item.TlsStatus)</dd>
+                                        </div>
+                                        <div class="detail-tile @(item.CardsStored > 0 ? "detail-tile--attention" : null)">
+                                            <dt>Card database</dt>
+                                            <dd>
+                                                @ControllerReportDisplay.Cards(item.CardsStored, item.CardCapacity)
+                                                @if (item.CardsStored > 0)
+                                                {
+                                                    <span class="detail-tile__hint">A reused controller? Bulk erase before linking if these cards are not ours.</span>
+                                                }
+                                            </dd>
+                                        </div>
+                                        <div class="detail-tile @(Math.Abs(item.ClockOffsetSeconds) >= 60 ? "detail-tile--attention" : null)">
+                                            <dt>Clock</dt>
+                                            <dd>
+                                                @ControllerReportDisplay.ClockOffset(item.ClockOffsetSeconds)
+                                                <span class="detail-tile__hint">Controller clock vs Gateway time when the report arrived.</span>
+                                            </dd>
+                                        </div>
+                                        <div class="detail-tile">
+                                            <dt>Hardware version</dt>
+                                            <dd>@item.DeviceVersion</dd>
+                                        </div>
+                                        <div class="detail-tile">
+                                            <dt>Driver SCP ID</dt>
+                                            <dd>
+                                                @item.DriverScpId
+                                                <span class="detail-tile__hint">The ID the driver gave this connection; ≥ 10000 when the stored ID was already in use (command 19 range).</span>
+                                            </dd>
+                                        </div>
+                                    </dl>
                                 }
                             </td>
                         </tr>
@@ -110,5 +226,13 @@
                 </tbody>
             </table>
         </div>
+    }
+
+    @if (Model.View == PendingScpView.Available)
+    {
+        <p class="panel__footnote">
+            IP Server controllers cannot be discovered: create them with their IP on the
+            <a asp-controller="Scps" asp-action="Index">Controllers</a> page.
+        </p>
     }
 </section>

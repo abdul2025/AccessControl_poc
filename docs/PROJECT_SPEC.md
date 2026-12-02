@@ -424,9 +424,33 @@ controller configuration. They stay in the Gateway's `appsettings.json` (section
 variables override) and apply when the Gateway (re)starts. The Gateway reports the values it started with, plus a
 30 s heartbeat and a normal-shutdown time, to **`GatewayDriverStates`** (one row, Gateway-written). The Web shows them
 read-only on the **Gateway driver** page (`/DriverSettings`): running / stopped / not responding (no heartbeat for
-90 s). **Available controllers** (step 4a) is a section of the same page, below the commands, so the Gateway's
+90 s). Since 2026-12-02 the Gateway also reports the server's **IPv4 addresses** (`GatewayDriverStates.GatewayAddresses`,
+migration `AddGatewayAddresses`; adapters that are up, no loopback / tunnel; re-read on every 30 s heartbeat), shown as "Listening … on <IP> · TCP
+<port>". Command 12 has no local address field (SDK §5.3), so the listener is assumed to accept on all of them (HID does
+not say; bench). A controller's Host IP must be one of them. **203 at Gateway stop is sent as `"203 0"`** (fixed
+2026-12-02): SDK §3.5 discards a text command without an argument, so the earlier bare `"203"` likely never closed the
+channels.
+An **i** button next to "Sent with `scpCfgCmndEx`" opens an explanation (structure-based vs string-based posting, the
+11 / 19 / 12 structures with this start's values, and the wrapper's other driver commands 18 / 17 / 1013 / 207), each
+part citing its HID source (Getting Started ch. 02–03, AeroChat sample, wrapper `enCfgCmnd`; SDK Specification by
+section only). **Available controllers** (step 4a) is a section of the same page, below the commands, so the Gateway's
 state and the controllers calling it are seen together; `/PendingScps` redirects there and keeps the Link / Reject /
-Restore actions. Editing them in the Web
+Restore actions. **Create controller** (2026-12-02) opens the New controller form with the available controller's
+**id** (`/Scps/Create?pendingId=`), not its serial: the form shows that controller (model, firmware, MAC, attention
+notes) and fixes **serial, connection mode (IP Client) and model (X1100)** read-only; on save the service takes them from
+the available controller again and ignores the posted values, and refuses when it was linked, rejected or removed
+meanwhile. **Identity lock (option a):** a record's serial **and** connection mode cannot change once the serial came
+from an available controller (a `PendingScps` row with that serial exists — created or linked from it) or the Gateway has
+matched it (`MatchedAtUtc`); other fields stay editable. An IP Server record may still carry a serial (confirmed from its
+ID report, §5 discovery), so the domain does not refuse serial + IP Server in general. Available / Linked / Rejected are tabs with counts; a row shows **attention chips** (factory-default or
+default-login DIP, DIP changed since power-up, cards already stored, clock off by ≥ 1 min) without opening it. Each row
+has an **expandable detail row** (added 2026-12-02; migration `AddPendingScpReportDetails`)
+with more of the ID report (SDK §11.13.1), refreshed on every call-in: DIP switches at power-up and now, with their
+X1100 / X1100C meaning (install guides step 6; bit 3 = switch 4 is assumed, the SDK documents bits 0–2), TLS status,
+cards stored / capacity, clock offset vs the Gateway, hardware version (`device_ver`) and driver SCP ID. Rows stored
+before that migration show "not recorded yet" (hardware version 0) until the next call-in; a linked row is no longer
+refreshed, so it keeps the values from before it was linked. Not
+available: the controller's IP (no reply carries it) and `hardware_id` (not in wrapper 4.7.1.41). Editing them in the Web
 (option A: database-owned values, restart banner) is deferred. `Aero:Port` is limited to 1–32767 because command 12
 `cPort` is a `short`.
 
@@ -763,6 +787,7 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | 16 | ✅ **Decided 2026-11-25: option A, implemented in 4a** — 19 sent at driver start (range 10000–10999), `Scp.MaxScpNumber` = 9999, sessions addressed by driver ID and identified by serial; bench: a pending controller should receive an ID from the range (item 17). Background: the driver gives an IP Client controller its programmed ID if free, else the first free ID (SDK §14.11), so a factory-new controller (ID 1) can take an ID equal to a record's SCP number while that controller is offline, and a later **1013** for an IP Server record with that number would conflict. Proposal: send **19** at driver start with default flags and range **10000–10999**; lower `Scp.MaxScpNumber` from 16383 to **9999** (today's domain limit overlaps the range — dev data: SCP 1234, fine); create IP Server SCPs before the listener opens; always address a session by its driver ID and identify by serial (§5.0 rules 3–5). Alternative: flag **No Hw ID** (always assign from the range) — no collisions at all, but driver IDs then never equal record numbers and **318** loses its purpose. | Decision: us (4a); bench: NERA |
 | 18 | Bench-verify the 2026-11-30 SDK-review changes: (a) 308 after 115 changes the current ACR mode (407 mode); (b) a cleared ACR (115 all links −1, 308 mode 1) neither reads nor unlocks; 113 / 114 with SIO −1 stop the point; 109 `enable` 0 stops polling a removed board; (c) 112 LED mode 10 clears an OSDP slot before a Wiegand 112; (d) Secure Channel VL70LF: flags + 0x08, Link reader (308 mode 29) pairs it, reader online with Secure Channel in 407, and how long linking mode stays open | NERA on receipt |
 | 17 | Bench-confirm **mixed mode** (low risk — SDK §5.3.2 shows both channel types in one driver): one IP Client and one IP Server X1100 on the same Gateway at the same time, both accepted and reporting events; a pending controller receives an ID from the cmd 19 range | NERA on receipt |
+| 19 | **Which controller model arrives: X1100 or X1100C** (added 2026-12-02). The POC targets the X1100 (internal SIO model **196**, hardware ID 217, product/device ID 3; `HardwareCatalog`). The **X1100C** (install guide PLT-08293 A.4, Aug 2026) has the same I/O and capacity (4 readers, 7 inputs, 4 relays; 64 readers / 615 inputs / 388 outputs; 32 IO modules) and the same DIP switches 1–3, plus **DIP 4 ON = "reports and functions like an X1100"** for host software not updated for the X1100C line. HID's documents disagree on its identity: the Getting Started guide's real ID report shows an X1100C as device ID **4**, hardware ID **109** (AES132 crypto), whereas SDK PLT-04238 B.5 does not list hardware ID 109 and gives product ID 4 to the **X1050C** (§11.25; internal SIO model 197). On receipt: (a) note the model on the label; (b) for an X1100C, first try **DIP 4 ON** (X1100 mode) so the POC's model 196 assumptions hold; (c) record the first ID report (device ID, hardware ID, firmware) with DIP 4 OFF and ON, and the model the internal SIO reports in its 404 status, and whether 109 with model 196 is accepted; (d) decide whether to support native X1100C mode (catalog entry + ID mapping) or require DIP 4. Do not assume device 3 / hardware 217 in code. Also not in scope: **X1050C** (single door, 1 reader port / 2 inputs / 2 relays, PoE, no IO module ports; "contact HID sales for availability") | NERA on receipt; decision (d): us |
 
 ---
 

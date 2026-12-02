@@ -31,7 +31,6 @@ public interface IScpProvisioningRepository
     Task RecordConnectedAsync(
         Guid scpId,
         ControllerIdentity identity,
-        double clockOffsetSeconds,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 

@@ -58,7 +58,14 @@ internal sealed partial class ControllerProvisioningService(
             report.FirmwareVersion,
             report.MacAddress,
             report.ProgrammedScpId,
-            report.ScpNumber);
+            report.ScpNumber,
+            report.DeviceVersion,
+            report.DipSwitchesAtPowerUp,
+            report.DipSwitchesCurrent,
+            report.TlsStatus,
+            report.CardCapacity,
+            report.CardsStored,
+            (report.ControllerClockUtc - report.ReceivedAtUtc).TotalSeconds);
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var provisioning = scope.ServiceProvider.GetRequiredService<IScpProvisioningService>();
@@ -86,8 +93,7 @@ internal sealed partial class ControllerProvisioningService(
             return;
         }
 
-        var clockOffset = (report.ControllerClockUtc - report.ReceivedAtUtc).TotalSeconds;
-        await provisioning.RecordConnectedAsync(match.ScpId, identity, clockOffset, cancellationToken);
+        await provisioning.RecordConnectedAsync(match.ScpId, identity, cancellationToken);
 
         if (report.ProgrammedScpId != match.ScpNumber)
         {

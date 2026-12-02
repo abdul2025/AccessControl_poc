@@ -40,8 +40,14 @@ public interface IScpRepository
 
     Task<bool> SerialNumberExistsAsync(int serialNumber, Guid? excludeId, CancellationToken cancellationToken);
 
-    /// <summary>True once the Gateway has matched this controller by its serial (its serial is then locked).</summary>
-    Task<bool> HasBeenMatchedAsync(Guid scpId, CancellationToken cancellationToken);
+    /// <summary>
+    /// True when serial and connection mode may no longer change: the Gateway has matched this controller, or its
+    /// serial came from an available controller (a pending row with that serial exists — created or linked from it).
+    /// </summary>
+    Task<bool> IsIdentityLockedAsync(Guid scpId, int? serialNumber, CancellationToken cancellationToken);
+
+    /// <summary>The serial of an available controller (pending, not rejected, on no record); <c>null</c> otherwise.</summary>
+    Task<int?> GetAvailablePendingSerialAsync(Guid pendingScpId, CancellationToken cancellationToken);
 
     Task<bool> NameExistsInSiteAsync(Guid siteId, string name, Guid? excludeId, CancellationToken cancellationToken);
 

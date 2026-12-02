@@ -4,9 +4,15 @@ namespace AccessControl.Application.Features.DriverSettings.DTOs;
 /// The driver settings the Gateway started the HID driver with (commands 11, 19 and 12, spec §5.3). They live in the
 /// Gateway's appsettings.json (section <c>Aero</c>); the Gateway reports them so the Web can show them.
 /// </summary>
+/// <param name="GatewayAddresses">
+/// The Gateway machine's IPv4 addresses, comma-separated ("192.168.1.20, 10.0.0.5"); empty when none was found.
+/// Command 12 has no local address field (only <c>cPort</c>), so the listener is assumed to accept on every one of them
+/// (not stated by HID; bench). A controller's Host IP (Configuration Manager → Host Comm) must be one of these.
+/// </param>
 public sealed record DriverStartedDto(
     string DriverVersion,
     string GatewayHost,
+    string GatewayAddresses,
     DateTimeOffset StartedAtUtc,
     int MaxControllers,
     int IpClientIdRangeLow,

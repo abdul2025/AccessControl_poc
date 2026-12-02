@@ -11,6 +11,9 @@ public interface IPendingScpService
 {
     Task<Result<IReadOnlyList<PendingScpDto>>> ListAsync(PendingScpView view, CancellationToken cancellationToken);
 
+    /// <summary>How many controllers each view lists (for the view switch).</summary>
+    Task<Result<PendingScpCountsDto>> CountAsync(CancellationToken cancellationToken);
+
     Task<Result<PendingScpDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
     Task<Result<IReadOnlyList<LinkCandidateDto>>> ListLinkCandidatesAsync(CancellationToken cancellationToken);

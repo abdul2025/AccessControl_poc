@@ -77,8 +77,8 @@ public sealed class ScpProvisioningService(IScpProvisioningRepository repository
         return new IdentifyResultDto(pending.IsRejected ? IdentifyOutcome.Rejected : IdentifyOutcome.Unknown, Match: null);
     }
 
-    public Task RecordConnectedAsync(Guid scpId, ControllerIdentity identity, double clockOffsetSeconds, CancellationToken cancellationToken) =>
-        repository.RecordConnectedAsync(scpId, identity, clockOffsetSeconds, timeProvider.GetUtcNow(), cancellationToken);
+    public Task RecordConnectedAsync(Guid scpId, ControllerIdentity identity, CancellationToken cancellationToken) =>
+        repository.RecordConnectedAsync(scpId, identity, timeProvider.GetUtcNow(), cancellationToken);
 
     public Task<bool> RecordOfflineAsync(int driverScpId, CancellationToken cancellationToken) =>
         repository.RecordOfflineAsync(driverScpId, timeProvider.GetUtcNow(), cancellationToken);

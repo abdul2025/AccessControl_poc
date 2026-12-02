@@ -31,7 +31,7 @@ public interface IScpProvisioningService
     Task<IdentifyResultDto> IdentifyAsync(int serialNumber, ControllerIdentity identity, CancellationToken cancellationToken);
 
     /// <summary>After acceptance was posted: the controller is online under <see cref="ControllerIdentity.DriverScpId"/>.</summary>
-    Task RecordConnectedAsync(Guid scpId, ControllerIdentity identity, double clockOffsetSeconds, CancellationToken cancellationToken);
+    Task RecordConnectedAsync(Guid scpId, ControllerIdentity identity, CancellationToken cancellationToken);
 
     /// <summary>The driver reported the session lost; false when no accepted controller had that driver ID.</summary>
     Task<bool> RecordOfflineAsync(int driverScpId, CancellationToken cancellationToken);

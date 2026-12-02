@@ -31,7 +31,9 @@ public sealed class DriverSettingsController(
         var nowUtc = timeProvider.GetUtcNow();
         var state = await driverSettingsService.GetStateAsync(cancellationToken);
         var pending = await pendingScpService.ListAsync(view, cancellationToken);
+        var counts = await pendingScpService.CountAsync(cancellationToken);
 
-        return View(new DriverSettingsViewModel(state, nowUtc, new PendingScpListViewModel(pending.Value!, view, nowUtc)));
+        return View(new DriverSettingsViewModel(
+            state, nowUtc, new PendingScpListViewModel(pending.Value!, view, counts.Value!, nowUtc)));
     }
 }

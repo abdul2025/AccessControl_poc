@@ -1,5 +1,6 @@
 using AccessControl.Application.Common.Paging;
 using AccessControl.Application.Features.ControllerCommands.Interfaces;
+using AccessControl.Application.Features.PendingScps.Interfaces;
 using AccessControl.Application.Features.Scps;
 using AccessControl.Application.Features.Scps.DTOs;
 using AccessControl.Application.Features.Scps.Interfaces;
@@ -14,7 +15,10 @@ namespace AccessControl.Web.Features.Scps;
 
 /// <summary>Controllers (HID SCPs): the desired configuration only — nothing is sent to hardware from here.</summary>
 [Authorize(Policy = AuthorizationPolicies.HardwareConfiguration)]
-public sealed partial class ScpsController(IScpService scpService, IControllerCommandService commandService) : ModalFormController
+public sealed partial class ScpsController(
+    IScpService scpService,
+    IControllerCommandService commandService,
+    IPendingScpService pendingScpService) : ModalFormController
 {
     [HttpGet]
     public async Task<IActionResult> Index(
@@ -38,19 +42,37 @@ public sealed partial class ScpsController(IScpService scpService, IControllerCo
     }
 
     [HttpGet]
-    public async Task<IActionResult> Create(Guid? siteId = null, int? serial = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Create(Guid? siteId = null, Guid? pendingId = null, CancellationToken cancellationToken = default)
     {
-        // From Available controllers: the serial the controller reported; it called in, so it is an IP Client controller.
         var nextNumber = await scpService.GetNextFreeScpNumberAsync(cancellationToken);
         var form = new ScpFormViewModel
         {
             SiteId = siteId,
             ScpNumber = nextNumber.Value,
-            SerialNumber = serial is > 0 ? serial : null,
             ConnectionMode = Domain.Enums.Scps.ConnectionMode.IpClient,
         };
-        await LoadOptionsAsync(form, cancellationToken);
 
+        // From Available controllers: identity (serial, IP Client, model) from that controller, shown read-only. Only
+        // the id travels in the URL; the service reads the serial again when saving.
+        if (pendingId is { } id)
+        {
+            var pending = await pendingScpService.GetByIdAsync(id, cancellationToken);
+            if (pending.IsSuccess && pending.Value!.IsAvailable)
+            {
+                var controller = pending.Value;
+                form.PendingScpId = controller.Id;
+                form.SerialNumber = controller.SerialNumber;
+                form.Model = Domain.Enums.Scps.ScpModel.X1100;
+                form.Name = $"X1100 {controller.SerialNumber}";
+            }
+            else
+            {
+                // The modal shows the form either way: say why it is a plain new controller.
+                ModelState.AddModelError(string.Empty, ScpErrors.PendingNotAvailableMessage);
+            }
+        }
+
+        await LoadOptionsAsync(form, cancellationToken);
         return FormView(nameof(Create), form);
     }
 
@@ -83,7 +105,8 @@ public sealed partial class ScpsController(IScpService scpService, IControllerCo
                 form.IpAddress,
                 form.Port,
                 form.Description,
-                form.UtcOffsetHours!.Value),
+                form.UtcOffsetHours!.Value,
+                form.PendingScpId),
             cancellationToken);
 
         if (result.IsFailure)
@@ -231,6 +254,13 @@ public sealed partial class ScpsController(IScpService scpService, IControllerCo
             form.IsEdit = true;
             form.CanChangeScpNumber = existing.CanChangeScpNumber;
             form.Allocation = existing.Allocation;
+            form.IsIdentityLocked = existing.IsIdentityLocked;
+            if (existing.IsIdentityLocked)
+            {
+                // Show what is stored, whatever was posted (the service refuses a change anyway).
+                form.SerialNumber = existing.SerialNumber;
+                form.ConnectionMode = existing.ConnectionMode;
+            }
         }
 
         return FormView(action, form, statusCode);
@@ -240,12 +270,26 @@ public sealed partial class ScpsController(IScpService scpService, IControllerCo
     {
         var sites = await scpService.ListSiteOptionsAsync(cancellationToken);
         form.SiteOptions = sites.Value!;
+
+        if (form.PendingScpId is { } pendingId)
+        {
+            // Re-rendered after a failed save: show the controller again, and its identity rather than the posted one.
+            var pending = await pendingScpService.GetByIdAsync(pendingId, cancellationToken);
+            form.FromController = pending.Value;
+            if (pending.Value is { } controller)
+            {
+                form.SerialNumber = controller.SerialNumber;
+                form.ConnectionMode = Domain.Enums.Scps.ConnectionMode.IpClient;
+                form.Model = Domain.Enums.Scps.ScpModel.X1100;
+            }
+        }
     }
 
     private static int StatusFor(string errorCode) => errorCode switch
     {
         ScpErrors.ConcurrencyConflict or ScpErrors.DuplicateNumber or ScpErrors.DuplicateSerial
             or ScpErrors.DuplicateName or ScpErrors.NumberLocked or ScpErrors.SerialLocked
+            or ScpErrors.ConnectionModeLocked or ScpErrors.PendingNotAvailable
             or ScpErrors.DuplicateSioNumber or ScpErrors.DuplicateSioAddress or ScpErrors.DuplicateSioName
             or ScpErrors.SioLimit or ScpErrors.InternalSio or ScpErrors.SioInUse
             or ScpErrors.DuplicateReaderNumber or ScpErrors.DuplicateReaderName
@@ -262,6 +306,7 @@ public sealed partial class ScpsController(IScpService scpService, IControllerCo
         {
             ScpErrors.DuplicateNumber or ScpErrors.NumberLocked => nameof(ScpFormViewModel.ScpNumber),
             ScpErrors.DuplicateSerial or ScpErrors.SerialLocked => nameof(ScpFormViewModel.SerialNumber),
+            ScpErrors.ConnectionModeLocked => nameof(ScpFormViewModel.ConnectionMode),
             ScpErrors.DuplicateName => nameof(ScpFormViewModel.Name),
             ScpErrors.SiteNotFound => nameof(ScpFormViewModel.SiteId),
             ScpErrors.DuplicateSioNumber => nameof(AddSioFormViewModel.Number),

@@ -1,9 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using AccessControl.Application.Common.Paging;
+using AccessControl.Application.Features.PendingScps.DTOs;
 using AccessControl.Application.Features.Scps.DTOs;
 using AccessControl.Domain.Enums.Scps;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using ScpEntity = AccessControl.Domain.Entities.Scp;
 
@@ -67,6 +69,24 @@ public sealed class ScpFormViewModel : IValidatableObject
 
     [BindNever]
     public bool CanChangeScpNumber { get; set; } = true;
+
+    /// <summary>
+    /// Create from an available controller. Posted back (hidden) so the service can take serial, connection mode and
+    /// model from that controller; the posted values of those fields are ignored.
+    /// </summary>
+    public Guid? PendingScpId { get; set; }
+
+    /// <summary>The available controller this form creates a record for, shown read-only at the top.</summary>
+    [BindNever]
+    [ValidateNever]
+    public PendingScpDto? FromController { get; set; }
+
+    /// <summary>Edit only: serial and connection mode are fixed (spec §3.7 rule 4).</summary>
+    [BindNever]
+    public bool IsIdentityLocked { get; set; }
+
+    /// <summary>Serial, connection mode (and model on create) are shown read-only.</summary>
+    public bool IsIdentityFixed => PendingScpId is not null || IsIdentityLocked;
 
     /// <summary>Edit only: the allocation fixed at creation, shown read-only.</summary>
     [BindNever]

@@ -87,8 +87,10 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
                 return;
             }
 
-            // The wrapper's enCfgCmnd has no named entry for 203, so this is the one string command (as in the HID samples).
-            var accepted = SCPDLL.scpConfigCommand($"{(short)AeroCommand.Shutdown}");
+            // 203's structure (CC_SCP_DOWN, SDK §3.5) is not in wrapper 4.7.1.41, so this is the one string command.
+            // The trailing 0 is the SDK's dummy argument: a text command without an argument is discarded (§3.5.1);
+            // HID's AeroChat sends "203 0" too.
+            var accepted = SCPDLL.scpConfigCommand($"{(short)AeroCommand.Shutdown} 0");
             _started = false;
             StartedAtUtc = null;
             LogShutdown(logger, accepted);

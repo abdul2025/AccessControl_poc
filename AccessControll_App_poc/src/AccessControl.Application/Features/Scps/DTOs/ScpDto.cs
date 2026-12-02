@@ -20,6 +20,7 @@ public sealed record ScpDto(
     int? PublishedVersion,
     int? AppliedVersion,
     bool CanChangeScpNumber,
+    bool IsIdentityLocked,
     bool HasUnpublishedChanges,
     ScpVersionSummaryDto? LatestVersion,
     ScpConnectionDto? Connection,

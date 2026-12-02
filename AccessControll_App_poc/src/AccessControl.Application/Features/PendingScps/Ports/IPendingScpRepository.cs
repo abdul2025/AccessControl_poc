@@ -8,6 +8,8 @@ public interface IPendingScpRepository
 {
     Task<IReadOnlyList<PendingScpDto>> ListAsync(PendingScpView view, CancellationToken cancellationToken);
 
+    Task<PendingScpCountsDto> CountAsync(CancellationToken cancellationToken);
+
     Task<PendingScpDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
     Task<PendingScp?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);

@@ -24,6 +24,13 @@ public sealed record PendingScpDto(
     string MacAddress,
     int ReportedScpId,
     int DriverScpId,
+    int DeviceVersion,
+    int DipSwitchesAtPowerUp,
+    int DipSwitchesCurrent,
+    int TlsStatus,
+    int CardCapacity,
+    int CardsStored,
+    double ClockOffsetSeconds,
     DateTimeOffset FirstSeenAtUtc,
     DateTimeOffset LastSeenAtUtc,
     PendingScpStatus Status,
@@ -33,6 +40,25 @@ public sealed record PendingScpDto(
     public static readonly TimeSpan CallingWindow = TimeSpan.FromSeconds(60);
 
     public bool IsCallingAt(DateTimeOffset nowUtc) => nowUtc - LastSeenAtUtc <= CallingWindow;
+
+    /// <summary>Listed under Available: not rejected and on no controller record — a controller can be created from it.</summary>
+    public bool IsAvailable => Status == PendingScpStatus.Pending && LinkedScp is null;
+
+    /// <summary>
+    /// False for rows stored before the report details were kept (the migration fills 0). A real ID report never has
+    /// hardware version 0, and a linked controller's row is no longer refreshed.
+    /// </summary>
+    public bool HasReportDetails => DeviceVersion != 0;
+}
+
+public sealed record PendingScpCountsDto(int Available, int Linked, int Rejected)
+{
+    public int For(PendingScpView view) => view switch
+    {
+        PendingScpView.Linked => Linked,
+        PendingScpView.Rejected => Rejected,
+        _ => Available,
+    };
 }
 
 public sealed record LinkedScpDto(Guid Id, short ScpNumber, string Name);

@@ -15,11 +15,20 @@ internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : I
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
 
-    public async Task<IReadOnlyList<PendingScpDto>> ListAsync(PendingScpView view, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PendingScpDto>> ListAsync(PendingScpView view, CancellationToken cancellationToken) =>
+        await Project(InView(view).OrderByDescending(pending => pending.LastSeenAtUtc)).ToListAsync(cancellationToken);
+
+    public async Task<PendingScpCountsDto> CountAsync(CancellationToken cancellationToken) =>
+        new(
+            await InView(PendingScpView.Available).CountAsync(cancellationToken),
+            await InView(PendingScpView.Linked).CountAsync(cancellationToken),
+            await InView(PendingScpView.Rejected).CountAsync(cancellationToken));
+
+    private IQueryable<PendingScp> InView(PendingScpView view)
     {
         // "Linked" is derived: a (not deleted) controller record carries the serial.
         var pendings = dbContext.Set<PendingScp>().AsNoTracking();
-        pendings = view switch
+        return view switch
         {
             PendingScpView.Linked => pendings.Where(pending => dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber)),
             PendingScpView.Rejected => pendings.Where(pending => pending.Status == PendingScpStatus.Rejected
@@ -27,8 +36,6 @@ internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : I
             _ => pendings.Where(pending => pending.Status == PendingScpStatus.Pending
                 && !dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber)),
         };
-
-        return await Project(pendings.OrderByDescending(pending => pending.LastSeenAtUtc)).ToListAsync(cancellationToken);
     }
 
     public Task<PendingScpDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
@@ -86,6 +93,13 @@ internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : I
                 pending.MacAddress,
                 pending.ReportedScpId,
                 pending.DriverScpId,
+                pending.DeviceVersion,
+                pending.DipSwitchesAtPowerUp,
+                pending.DipSwitchesCurrent,
+                pending.TlsStatus,
+                pending.CardCapacity,
+                pending.CardsStored,
+                pending.ClockOffsetSeconds,
                 pending.FirstSeenAtUtc,
                 pending.LastSeenAtUtc,
                 pending.Status,

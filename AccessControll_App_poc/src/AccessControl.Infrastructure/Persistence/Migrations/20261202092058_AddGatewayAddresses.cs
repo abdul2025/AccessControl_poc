@@ -1,0 +1,31 @@
+﻿using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace AccessControl.Infrastructure.Persistence.Migrations
+{
+    /// <inheritdoc />
+    public partial class AddGatewayAddresses : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.AddColumn<string>(
+                name: "GatewayAddresses",
+                table: "GatewayDriverStates",
+                type: "varchar(500)",
+                unicode: false,
+                maxLength: 500,
+                nullable: false,
+                defaultValue: "");
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropColumn(
+                name: "GatewayAddresses",
+                table: "GatewayDriverStates");
+        }
+    }
+}

@@ -11,7 +11,15 @@ public static class ScpErrors
     public const string DuplicateSerial = "Scp.DuplicateSerial";
     public const string SerialLocked = "Scp.SerialLocked";
     public const string SerialLockedMessage =
-        "The serial number cannot change: the Gateway has already matched this controller by it (spec §3.7 rule 4).";
+        "The serial number cannot change: it identifies the physical controller — it came from an available controller or "
+        + "the Gateway has matched it (spec §3.7 rule 4).";
+    public const string ConnectionModeLocked = "Scp.ConnectionModeLocked";
+    public const string ConnectionModeLockedMessage =
+        "The connection mode cannot change: this controller's serial came from an available controller or the Gateway has "
+        + "matched it, so it is fixed together with the serial.";
+    public const string PendingNotAvailable = "Scp.PendingNotAvailable";
+    public const string PendingNotAvailableMessage =
+        "That controller is no longer available: it was linked, rejected or removed meanwhile. Close this form and check Available controllers.";
     public const string DuplicateName = "Scp.DuplicateName";
     public const string SiteNotFound = "Scp.SiteNotFound";
     public const string ConcurrencyConflict = "Scp.ConcurrencyConflict";

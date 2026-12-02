@@ -93,7 +93,6 @@ internal sealed class ScpProvisioningRepository(AccessControlDbContext dbContext
     public async Task RecordConnectedAsync(
         Guid scpId,
         ControllerIdentity identity,
-        double clockOffsetSeconds,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
     {
@@ -118,7 +117,7 @@ internal sealed class ScpProvisioningRepository(AccessControlDbContext dbContext
         record.FirmwareVersion = Truncate(identity.FirmwareVersion, ScpConnectionStateRecord.FirmwareMaxLength);
         record.MacAddress = Truncate(identity.MacAddress, ScpConnectionStateRecord.MacMaxLength);
         record.ReportedScpId = identity.ReportedScpId;
-        record.ClockOffsetSeconds = clockOffsetSeconds;
+        record.ClockOffsetSeconds = identity.ClockOffsetSeconds;
         record.MatchedAtUtc ??= nowUtc;  // first match locks the serial (spec §3.7 rule 4)
 
         await dbContext.SaveChangesAsync(cancellationToken);

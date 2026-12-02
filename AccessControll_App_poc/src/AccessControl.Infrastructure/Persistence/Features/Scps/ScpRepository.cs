@@ -239,6 +239,7 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
             scp.PublishedVersion,
             connection?.AppliedVersion,
             scp.CanChangeScpNumber,
+            IsIdentityLocked: false,         // decided by the service (IsIdentityLockedAsync)
             HasUnpublishedChanges: false,   // decided by the service, which compares the draft with the snapshot
             latestVersion,
             connection,
@@ -407,10 +408,22 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
             .AsNoTracking()
             .AnyAsync(scp => scp.SerialNumber == serialNumber && (excludeId == null || scp.Id != excludeId), cancellationToken);
 
-    public Task<bool> HasBeenMatchedAsync(Guid scpId, CancellationToken cancellationToken) =>
-        dbContext.Set<ScpConnectionStateRecord>()
+    public async Task<bool> IsIdentityLockedAsync(Guid scpId, int? serialNumber, CancellationToken cancellationToken) =>
+        await dbContext.Set<ScpConnectionStateRecord>()
             .AsNoTracking()
-            .AnyAsync(state => state.ScpId == scpId && state.MatchedAtUtc != null, cancellationToken);
+            .AnyAsync(state => state.ScpId == scpId && state.MatchedAtUtc != null, cancellationToken)
+        || (serialNumber is { } serial
+            && await dbContext.Set<PendingScp>().AsNoTracking().AnyAsync(pending => pending.SerialNumber == serial, cancellationToken));
+
+    // Same "available" rule as the Available controllers list (PendingScpRepository): pending and on no record.
+    public async Task<int?> GetAvailablePendingSerialAsync(Guid pendingScpId, CancellationToken cancellationToken) =>
+        await dbContext.Set<PendingScp>()
+            .AsNoTracking()
+            .Where(pending => pending.Id == pendingScpId
+                && pending.Status == PendingScpStatus.Pending
+                && !dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber))
+            .Select(pending => (int?)pending.SerialNumber)
+            .SingleOrDefaultAsync(cancellationToken);
 
     public Task<bool> NameExistsInSiteAsync(Guid siteId, string name, Guid? excludeId, CancellationToken cancellationToken) =>
         dbContext.Scps

@@ -9,6 +9,10 @@
         DriverRunState.NotResponding => ("warning", "Gateway is not responding", "No heartbeat for over 90 seconds — it was probably stopped abruptly, or lost the database."),
         _ => ("neutral", "Gateway has not started yet", "Start the Gateway; its driver settings appear here within a few seconds."),
     };
+    if (Model.RunState == DriverRunState.Running && state is not null && Model.GatewayAddresses.Count > 0)
+    {
+        detail = $"Listening for IP Client controllers on {string.Join(", ", Model.GatewayAddresses)} · TCP {state.Started.Port}.";
+    }
 }
 
 <section aria-labelledby="driver-title">
@@ -30,6 +34,17 @@
                 var started = state.Started;
                 <ul class="meta-list" aria-label="Gateway details">
                     <li><span class="meta-list__label">Server</span> @started.GatewayHost</li>
+                    <li title="Set one of these as Host IP in the controller's Configuration Manager → Host Comm. Command 12 has no local address field, so the listener is assumed to accept on all of them (to confirm on the bench).">
+                        <span class="meta-list__label">IP address</span>
+                        @if (Model.GatewayAddresses.Count > 0)
+                        {
+                            @string.Join(", ", Model.GatewayAddresses)
+                        }
+                        else
+                        {
+                            <span class="field-hint">reported at the next Gateway start</span>
+                        }
+                    </li>
                     <li><span class="meta-list__label">HID driver</span> @started.DriverVersion</li>
                     <li>
                         <span class="meta-list__label">Started</span>
@@ -77,8 +92,22 @@
                         }
                     </p>
                 </div>
-                <span class="chip">Commands Order 11 → 19 → 12</span>
+                <div class="chip-row">
+                    <span class="chip">Commands Order 11 → 19 → 12</span>
+                    <span class="chip">
+                        Sent with&nbsp;<code>scpCfgCmndEx</code>
+                        <button type="button" class="info-toggle" aria-expanded="false" aria-controls="cmd-info"
+                                data-info-toggle title="How these commands are sent">
+                            <span aria-hidden="true">i</span>
+                            <span class="visually-hidden">Show how these commands are sent</span>
+                        </button>
+                    </span>
+                </div>
             </header>
+
+            <div id="cmd-info" class="cmd-info" hidden>
+                <partial name="_DriverCommandsInfo" model="started" />
+            </div>
 
             <div class="command-grid command-grid--compact">
                 <article class="command-card" aria-labelledby="cmd11-title">
@@ -141,16 +170,24 @@
 
 @section Scripts {
     <script>
-        document.addEventListener("change", (event) => {
-            if (event.target.matches("[data-auto-submit]")) {
-                event.target.form.requestSubmit();
+        // The "i" button next to "Sent with scpCfgCmndEx" opens and closes the explanation below the header; the chevron
+        // in an available controller's row opens its ID report details.
+        document.addEventListener("click", (event) => {
+            const toggle = event.target.closest("[data-info-toggle]");
+            if (!toggle) {
+                return;
             }
+            const panel = document.getElementById(toggle.getAttribute("aria-controls"));
+            const open = toggle.getAttribute("aria-expanded") !== "true";
+            toggle.setAttribute("aria-expanded", String(open));
+            panel.hidden = !open;
         });
 
         // Keep the status and the list current without a manual reload. Skipped while the tab is hidden, a form opens
-        // in the modal, or the user is working in a field — a reload would throw that away.
+        // in the modal, the explanation or a detail row is open, or the user is working in a field — a reload would throw that away.
         setInterval(() => {
             const busy = document.querySelector(".modal.show")
+                || document.querySelector("[data-info-toggle][aria-expanded='true']")
                 || document.activeElement?.matches("input, select, textarea");
             if (document.visibilityState === "visible" && !busy) {
                 location.reload();

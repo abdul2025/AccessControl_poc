@@ -10,6 +10,9 @@ public sealed class PendingScpService(IPendingScpRepository repository) : IPendi
     public async Task<Result<IReadOnlyList<PendingScpDto>>> ListAsync(PendingScpView view, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<PendingScpDto>>.Success(await repository.ListAsync(view, cancellationToken));
 
+    public async Task<Result<PendingScpCountsDto>> CountAsync(CancellationToken cancellationToken) =>
+        Result<PendingScpCountsDto>.Success(await repository.CountAsync(cancellationToken));
+
     public async Task<Result<PendingScpDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         await repository.GetByIdAsync(id, cancellationToken) is { } pending
             ? Result<PendingScpDto>.Success(pending)

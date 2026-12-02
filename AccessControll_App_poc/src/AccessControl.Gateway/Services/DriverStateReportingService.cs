@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using AccessControl.Application.Features.DriverSettings.DTOs;
 using AccessControl.Application.Features.DriverSettings.Interfaces;
 using AccessControl.Infrastructure.Aero;
@@ -30,6 +33,7 @@ internal sealed partial class DriverStateReportingService(
         var started = new DriverStartedDto(
             driver.DriverVersion ?? "unknown",
             Environment.MachineName,
+            string.Empty,  // read on every heartbeat below
             startedAtUtc,
             settings.MaxControllers,
             settings.IpClientIdRangeLow,
@@ -46,8 +50,11 @@ internal sealed partial class DriverStateReportingService(
         {
             try
             {
+                // The addresses are re-read on every heartbeat (unlike the driver values, fixed per start), so a new
+                // DHCP lease or a changed network adapter shows on the Web page within one heartbeat.
+                var current = started with { GatewayAddresses = LocalIpv4Addresses() };
                 await using var scope = scopeFactory.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<IDriverSettingsService>().ReportRunningAsync(started, stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<IDriverSettingsService>().ReportRunningAsync(current, stoppingToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -75,6 +82,31 @@ internal sealed partial class DriverStateReportingService(
         {
             // Best effort: without it the Web shows "not responding" once the heartbeat is older than the window.
             LogReportFailed(logger, exception);
+        }
+    }
+
+    /// <summary>
+    /// The IPv4 addresses controllers can reach this machine on: every network adapter that is up, except loopback and
+    /// tunnels. Command 12 takes only a port (<c>cPort</c>, SDK §5.3), no local address, so the IP Client listener is
+    /// assumed to accept on all of them (HID does not say; confirm on the bench); the controller's Host IP must be one.
+    /// </summary>
+    private static string LocalIpv4Addresses()
+    {
+        try
+        {
+            var addresses = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up
+                    && adapter.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
+                .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
+                .Select(unicast => unicast.Address)
+                .Where(address => address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address))
+                .Select(address => address.ToString())
+                .Distinct();
+            return string.Join(", ", addresses);
+        }
+        catch (NetworkInformationException)
+        {
+            return string.Empty;  // shown as "not reported"; the driver itself is unaffected
         }
     }
 

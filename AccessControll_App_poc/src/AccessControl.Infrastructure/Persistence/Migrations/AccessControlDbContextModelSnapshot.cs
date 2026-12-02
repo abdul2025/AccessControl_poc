@@ -244,6 +244,15 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("CardCapacity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CardsStored")
+                        .HasColumnType("int");
+
+                    b.Property<double>("ClockOffsetSeconds")
+                        .HasColumnType("float");
+
                     b.Property<int>("DeviceId")
                         .HasColumnType("int");
 
@@ -251,6 +260,15 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("DeviceVersion")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DipSwitchesAtPowerUp")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DipSwitchesCurrent")
+                        .HasColumnType("int");
 
                     b.Property<int>("DriverScpId")
                         .HasColumnType("int");
@@ -279,6 +297,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TlsStatus")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -629,6 +650,14 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .IsUnicode(false)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<string>("GatewayAddresses")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(500)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(500)")
+                        .HasDefaultValue("");
 
                     b.Property<string>("GatewayHost")
                         .IsRequired()

@@ -5,6 +5,7 @@ using AccessControl.Application.Features.Scps.Interfaces;
 using AccessControl.Application.Features.Scps.Ports;
 using AccessControl.Domain.Common.Results;
 using AccessControl.Domain.Entities;
+using AccessControl.Domain.Enums.Scps;
 using ScpEntity = AccessControl.Domain.Entities.Scp;
 
 namespace AccessControl.Application.Features.Scps;
@@ -33,6 +34,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             scp = scp with { HasUnpublishedChanges = draftHash != latest.SnapshotHash };
         }
 
+        scp = scp with { IsIdentityLocked = await repository.IsIdentityLockedAsync(id, scp.SerialNumber, cancellationToken) };
         return Result<ScpDto>.Success(scp);
     }
 
@@ -121,13 +123,30 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
 
     public async Task<Result<Guid>> CreateAsync(CreateScpDto dto, CancellationToken cancellationToken)
     {
+        var model = dto.Model;
+        var connectionMode = dto.ConnectionMode;
+        var serialNumber = dto.SerialNumber;
+        if (dto.PendingScpId is { } pendingScpId)
+        {
+            // From an available controller: its identity comes from its ID report, never from the posted form. It
+            // called the Gateway, so it is IP Client; X1100 is the only model (an X1100C counts as one, open item 19).
+            if (await repository.GetAvailablePendingSerialAsync(pendingScpId, cancellationToken) is not { } availableSerial)
+            {
+                return Result<Guid>.Failure(ScpErrors.PendingNotAvailable, ScpErrors.PendingNotAvailableMessage);
+            }
+
+            model = ScpModel.X1100;
+            connectionMode = ConnectionMode.IpClient;
+            serialNumber = availableSerial;
+        }
+
         var created = ScpEntity.Create(
             dto.SiteId,
             dto.Name,
             dto.ScpNumber,
-            dto.Model,
-            dto.ConnectionMode,
-            dto.SerialNumber,
+            model,
+            connectionMode,
+            serialNumber,
             dto.IpAddress,
             dto.Port,
             dto.Description,
@@ -160,11 +179,16 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             return Result.Failure(ScpErrors.NotFound, ScpErrors.NotFoundMessage);
         }
 
-        // Once matched, the serial is how the Gateway knows this physical controller; replacing the hardware is a
-        // separate, explicit action (later), not a field edit.
-        if (dto.SerialNumber != scp.SerialNumber && await repository.HasBeenMatchedAsync(id, cancellationToken))
+        // Once the serial came from an available controller, or the Gateway matched it, serial and connection mode are
+        // how the Gateway knows this physical controller; replacing the hardware is a separate, explicit action
+        // (later), not a field edit.
+        var serialChanges = dto.SerialNumber != scp.SerialNumber;
+        if ((serialChanges || dto.ConnectionMode != scp.ConnectionMode)
+            && await repository.IsIdentityLockedAsync(id, scp.SerialNumber, cancellationToken))
         {
-            return Result.Failure(ScpErrors.SerialLocked, ScpErrors.SerialLockedMessage);
+            return serialChanges
+                ? Result.Failure(ScpErrors.SerialLocked, ScpErrors.SerialLockedMessage)
+                : Result.Failure(ScpErrors.ConnectionModeLocked, ScpErrors.ConnectionModeLockedMessage);
         }
 
         var updated = scp.Update(

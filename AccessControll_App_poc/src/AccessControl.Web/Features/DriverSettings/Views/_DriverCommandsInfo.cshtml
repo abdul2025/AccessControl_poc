@@ -1,0 +1,341 @@
+@model DriverStartedDto
+@*
+    How the Gateway posts its driver commands. Every name below is taken from HID material, never invented:
+    - "Sending commands": HID Doc/Extracted/Docs/Docs/Aero_Getting_Started_Guide_v1_2/02 Using the driver.md
+    - 11 / 12 field order and string forms: …/03 Establishing Connection.md ("System Specification", "IP Client Mode → Creating a Channel")
+    - 18 / 1013 / 207 structures: HID Doc/Extracted/Code Samples/Code Samples/aerochat1_4_15/AeroChat/Controller.cs
+    - command numbers, CC_ structure names and their fields: HIDAeroWrap64.dll (enCfgCmnd, CC_*), lib/HIDAero/4.7.1.41
+    - field meanings: SDK Specification PLT-04238 §3.2 (11), §5.3 (12), §14.11 (19), §14.10 (18), §15.11 (17),
+      §3.3 (1013), §5.5 (207), §3.5 (203); reviewed field by field against it on 2026-12-02
+    The SDK Specification is HID confidential: cite its sections, paraphrase, never copy its text here.
+*@
+@{
+    const string gettingStarted = "HID Doc/Extracted/Docs/Docs/Aero_Getting_Started_Guide_v1_2/";
+    const string aeroChat = "HID Doc/Extracted/Code Samples/Code Samples/aerochat1_4_15/AeroChat/Controller.cs";
+}
+
+<div class="cmd-info__body">
+    <h3 class="cmd-info__title">How these commands are sent</h3>
+    <p>
+        Each command is posted to the HID driver with the wrapper call
+        <code>SCPConfig.scpCfgCmndEx(command number, structure)</code>. The command's fields are set on a wrapper
+        structure (<code>CC_…</code>) and posted with its number from the <code>enCfgCmnd</code> enumeration. The result
+        only says whether the driver <strong>accepted the post</strong>. These three commands set up the driver itself
+        and are never sent to a controller: 11 sets the driver's limits, 19 its ID rule, and 12 opens the TCP port that
+        controllers connect to.
+    </p>
+    <p>
+        The other way to send a command is a string, <code>SCPDLL.scpConfigCommand("11 512 512 …")</code>, which the
+        driver has to parse first. HID notes that the structure form is a little faster.
+    </p>
+    <p class="cmd-info__source">Source: <code>@(gettingStarted)02 Using the driver.md</code>, "Sending commands".</p>
+
+<pre class="cmd-info__code"><code>// AeroDriver.Post (Infrastructure.Aero/Driver/AeroDriver.cs)
+if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
+    throw new InvalidOperationException($"… post error {SCPDLL.scpGetPostError()}");</code></pre>
+
+    <h3 class="cmd-info__title">The three commands, with the values of this start</h3>
+
+    <article class="cmd-info__item">
+        <h4><span class="chip">11</span> <code>enCcSystem</code> → <code>CC_SYS</code></h4>
+<pre class="cmd-info__code"><code>scpCfgCmndEx(11, new CC_SYS
+{
+    nPorts = @Model.MaxControllers, nScps = @Model.MaxControllers,
+    nTimezones = 0, nHolidays = 0, bDirectMode = 1, debug_rq = 0,
+});
+// string form: 11 @Model.MaxControllers @Model.MaxControllers 0 0 1 0 0 0 0 0</code></pre>
+
+        <div class="table-card cmd-info__table">
+            <table class="data-table">
+                <caption class="visually-hidden">Command 11 fields</caption>
+                <thead>
+                    <tr><th scope="col">Field (position)</th><th scope="col">Sent</th><th scope="col">What it means</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>nPorts</code> (2)</td>
+                        <td>@Model.MaxControllers</td>
+                        <td>
+                            The most <strong>channels</strong> the driver may create with command 12 (1–1024). It is a
+                            limit, not memory reserved up front. This Gateway uses one channel: the IP Client listener.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>nScps</code> (3)</td>
+                        <td>@Model.MaxControllers</td>
+                        <td>
+                            The most <strong>controllers (SCPs)</strong> that may be created in the driver (1–1024),
+                            also a limit. With IP Client the driver creates one by itself for each controller that
+                            connects (SDK §3.3: command 1013 is implied at connection time). The command 19 range must
+                            hold more IDs than this
+                            (@Model.IpClientIdRangeLow–@Model.IpClientIdRangeHigh =
+                            @(Model.IpClientIdRangeHigh - Model.IpClientIdRangeLow + 1) IDs).
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>nTimezones</code> (4)</td>
+                        <td>0</td>
+                        <td>
+                            <strong>Not used</strong> by the driver, always 0. Despite the name, schedules aren't set
+                            here: they are sent to each controller with command 3103 (spec §7.5, step 6).
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>nHolidays</code> (5)</td>
+                        <td>0</td>
+                        <td>
+                            <strong>Not used</strong>, always 0. Holidays are sent to each controller with command 1104
+                            (spec §7.5).
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>bDirectMode</code> (6)</td>
+                        <td>1</td>
+                        <td><strong>Not used</strong>, but HID says to set it to 1, and every HID example does.</td>
+                    </tr>
+                    <tr>
+                        <td><code>debug_rq</code> (7)</td>
+                        <td>0</td>
+                        <td>
+                            <strong>Factory use only</strong>. 0 = normal mode. Optional: fields 7–11 may be left out
+                            of the string form.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>nDebugArg[4]</code> (8–11)</td>
+                        <td>0 0 0 0</td>
+                        <td><strong>Factory use only</strong>, 0. The Gateway doesn't set them, so they stay 0.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="cmd-info__source">
+            Sources: SDK Specification PLT-04238 §3.2 "Command 011" (HID confidential, read it locally);
+            <code>HID Doc/Extracted/Code Samples/Code Samples/hidaerosamplecs_1_0_0_2/…/HIDAeroSampleCS/ScpdWrite.cs</code>,
+            <code>WriteDriverAndCommunicationInitialization</code>; <code>@(gettingStarted)03 Establishing Connection.md</code>,
+            "System Specification" (<code>debug_rq</code> 0 = normal mode); spec §5.3.
+        </p>
+    </article>
+
+    <article class="cmd-info__item">
+        <h4><span class="chip">19</span> <code>enCcIpClientIDAssignment</code> → <code>CC_IP_CLIENT_ID_ASSIGN</code></h4>
+<pre class="cmd-info__code"><code>scpCfgCmndEx(19, new CC_IP_CLIENT_ID_ASSIGN
+{
+    assignmentFlags = 0,   // default: keep the controller's stored ID when it is free
+    lowScpID = @Model.IpClientIdRangeLow, highScpID = @Model.IpClientIdRangeHigh,
+});
+// string form: 019 0 @Model.IpClientIdRangeLow @Model.IpClientIdRangeHigh</code></pre>
+
+        <div class="table-card cmd-info__table">
+            <table class="data-table">
+                <caption class="visually-hidden">Command 19 fields</caption>
+                <thead>
+                    <tr><th scope="col">Field (position)</th><th scope="col">Sent</th><th scope="col">What it means</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>assignmentFlags</code> (2)</td>
+                        <td>0</td>
+                        <td>
+                            How the driver picks an SCP ID for a controller that calls in. <strong>0 = HID's default</strong>:
+                            use the ID stored in the controller (set with command 318) if no other controller has it;
+                            otherwise take the first free ID from the range, counting up. Optional bits:
+                            <ul class="cmd-info__list">
+                                <li><strong>1 Decrement</strong>: count down from the top of the range instead.</li>
+                                <li><strong>2 No re-use</strong>: don't hand out an ID again until the whole range has been used.</li>
+                                <li>
+                                    <strong>4 No Hw ID</strong>: ignore the stored ID and always take one from the range.
+                                    Command 318 would then have no effect, so the Gateway doesn't set it (spec open item 16).
+                                </li>
+                            </ul>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>lowScpID</code> (3)</td>
+                        <td>@Model.IpClientIdRangeLow</td>
+                        <td>
+                            First ID of the fallback range (lowest allowed: 1). Kept above every controller record's SCP
+                            number (≤ 9999), so a fallback ID never collides with a record.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>highScpID</code> (4)</td>
+                        <td>@Model.IpClientIdRangeHigh</td>
+                        <td>
+                            Last ID of the range (highest allowed: 16383). The range must hold more IDs than command 11's
+                            <code>nScps</code>: @(Model.IpClientIdRangeHigh - Model.IpClientIdRangeLow + 1) &gt; @Model.MaxControllers.
+                            The Gateway checks this at startup.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="cmd-info__source">
+            19 can be sent only once per driver start. Changing it means restarting the Gateway. A factory-new
+            controller usually has ID 1 stored.
+        </p>
+        <p class="cmd-info__source">
+            Sources: SDK Specification PLT-04238 §14.11 "Command 019" (HID confidential, read it locally): the field
+            table, remarks and examples <code>019 0 / 3 / 6 10000 12000</code>. Its bit table prints "0x03" for No Hw ID,
+            but its own example 6 (= 2 + 4) shows the value is 4. The SDK calls the enumeration entry
+            <code>enCcIpClientAssignment</code>; the wrapper in use names it <code>enCcIpClientIDAssignment</code> (same
+            value 19). Also spec §5.3 and open item 16. The Getting Started guide doesn't cover this command.
+        </p>
+    </article>
+
+    <article class="cmd-info__item">
+        <h4><span class="chip">12</span> <code>enCcCreateChannel</code> → <code>CC_CHANNEL</code></h4>
+<pre class="cmd-info__code"><code>scpCfgCmndEx(12, new CC_CHANNEL
+{
+    nChannelId = @Model.ChannelId, cType = @Model.ChannelType, cPort = @Model.Port, baud_rate = 0,
+    timer1 = @Model.ReplyTimeoutMilliseconds,   // reply timeout, ms
+    timer2 = @Model.RetryIntervalMilliseconds,  // reconnect interval, ms
+    cModemId = null, cRTSMode = 0,
+});
+// string form: 012 @Model.ChannelId @Model.ChannelType @Model.Port 0 @Model.ReplyTimeoutMilliseconds @Model.RetryIntervalMilliseconds "" 0</code></pre>
+
+        <div class="table-card cmd-info__table">
+            <table class="data-table">
+                <caption class="visually-hidden">Command 12 fields</caption>
+                <thead>
+                    <tr><th scope="col">Field (position)</th><th scope="col">Sent</th><th scope="col">What it means</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>nChannelId</code> (2)</td>
+                        <td>@Model.ChannelId</td>
+                        <td>
+                            The number given to the channel being created. In IP Client mode this one channel serves
+                            every controller that calls in. (With IP Server, each controller needs its own channel.)
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>cType</code> (3)</td>
+                        <td>@Model.ChannelType</td>
+                        <td>
+                            Channel type and security. Bits 0–7 give the type: <strong>7</strong> = many controllers
+                            connecting in (IP Client), <strong>4</strong> = the driver connecting out to one controller
+                            (IP Server). Bit 8 (+256) = TLS required, bit 9 (+512) = verify the TLS certificate; both
+                            are allowed only with types 4 and 7. The IP Client values are therefore 7 / 263 / 519 / 775,
+                            and 1287 = mutual TLS. This start: <strong>@Model.ChannelSecurity</strong>.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>cPort</code> (4)</td>
+                        <td>@Model.Port</td>
+                        <td>
+                            For IP Client: the TCP port the controllers connect to. It must match the port in each
+                            controller's Configuration Manager → Host Comm (3001 by default). The structure has no
+                            local IP address field. HID doesn't say which addresses the listener uses; all of them is
+                            assumed, to be confirmed on the bench.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>baud_rate</code> (5)</td>
+                        <td>0</td>
+                        <td><strong>Not used</strong>, set to 0.</td>
+                    </tr>
+                    <tr>
+                        <td><code>timer1</code> (6)</td>
+                        <td>@Model.ReplyTimeoutMilliseconds</td>
+                        <td>
+                            How long the driver waits for a controller's reply, in ms. HID recommends 3000 ms for TCP/IP so
+                            TCP retries have time to finish. It can be lowered to 600–800 ms only if retries are configured.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>timer2</code> (7)</td>
+                        <td>@Model.RetryIntervalMilliseconds</td>
+                        <td>
+                            How often the driver retries a TCP/IP connection, in ms (HID recommends 10000–20000). The SDK
+                            says it is used only for <code>cType</code> 4, where the driver connects out (IP Server). With
+                            IP Client (7) the controller does the connecting, so this value likely has no effect here; it
+                            is still sent, as in HID's own IP Client example.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><code>cModemId[64]</code> (8)</td>
+                        <td>""</td>
+                        <td><strong>Not used</strong>. The SDK says "set to 0"; HID's IP Client example sends <code>""</code>. Optional.</td>
+                    </tr>
+                    <tr>
+                        <td><code>cRTSMode</code> (9)</td>
+                        <td>0</td>
+                        <td><strong>Not used</strong>, 0. Optional (fields 7–9 may be left out of the string form).</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="cmd-info__source">
+            Sources: SDK Specification PLT-04238 §5.3 "Command 012" (HID confidential, read it locally): the field
+            table, <code>cType</code> values and example <code>0012 1 7 3001 0 3000 10000 "" 0</code>;
+            <code>@(gettingStarted)03 Establishing Connection.md</code>, "IP Client Mode → Creating a Channel" (that
+            guide wrongly lists 772 for IP Client; SDK §5.3 gives 775); spec §5.3.
+        </p>
+    </article>
+
+    <h3 class="cmd-info__title">Other driver commands the wrapper offers (not sent today)</h3>
+    <div class="table-card cmd-info__table">
+    <table class="data-table">
+        <thead>
+            <tr><th scope="col">Command</th><th scope="col">Structure</th><th scope="col">What it would add</th><th scope="col">Source</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>18</strong> <code>enCcIpClientDefaults</code></td>
+                <td><code>CC_IP_CLIENT_DEFAULTS</code></td>
+                <td>
+                    Overrides the communication defaults the driver uses for IP Client controllers, which never get
+                    a 1013. Fields: <code>e_max</code> retries (default 3), <code>poll_delay</code> (default
+                    5000 ms), <code>offline_time</code> (default 15000 ms), and <code>provisioning_time</code>, how
+                    long the driver waits for 1107 before it drops the connection. The SDK gives no default for the last
+                    one; the Getting Started guide says an unaccepted controller is dropped after 15 s. HID recommends
+                    sending it right after 11. All four are <code>short</code> in the wrapper, so 32767 is the most it
+                    can carry (the SDK allows <code>offline_time</code> up to 65000).
+                </td>
+                <td>SDK §14.10; Getting Started ch. 03 "Validating connection with command 1107"; AeroChat <code>SetIPClient</code></td>
+            </tr>
+            <tr>
+                <td><strong>17</strong> <code>enCcPeerCertificate</code></td>
+                <td><code>CC_PEERCERT</code></td>
+                <td>
+                    Turns peer-certificate validation on or off (<code>nEnable</code> 1 / 0) and names the certificate
+                    to use by its "Issued To" value (<code>cIssuer</code>). The certificate must be in the Windows
+                    certificate store of the Gateway server. It belongs to the production TLS decision that is still open.
+                </td>
+                <td>SDK §15.11; spec open item 8</td>
+            </tr>
+            <tr>
+                <td><strong>1013</strong> <code>enCcCreateScpLn</code></td>
+                <td><code>CC_NEWSCP_LN</code></td>
+                <td>
+                    IP Server mode only: creates a controller in the driver with its SCP number, connection type, retries,
+                    poll and offline times, and its address in <code>cCommString</code>. That can be an IP address
+                    or a DHCP host name, optionally with a port. It can attach only to a channel of the same type
+                    (12 with <code>cType</code> 4). Not sent for IP Client, where the driver does it by itself.
+                </td>
+                <td>SDK §3.3; AeroChat <code>CreateSCP</code>; Getting Started ch. 03 "Creating a SCP"</td>
+            </tr>
+            <tr>
+                <td><strong>207</strong> <code>enCcAttachScp</code></td>
+                <td><code>CC_ATTACHSCP</code></td>
+                <td>
+                    IP Server mode only: attaches a 1013 controller (<code>nSCPId</code>) to its channel
+                    (<code>nChannelId</code>), and the driver then opens the connection, which may take a few seconds.
+                    <code>nToAltPort</code> is not used (0).
+                </td>
+                <td>SDK §5.5; AeroChat <code>AttachScp</code>; Getting Started ch. 03 "Attaching the Controller to the Channel"</td>
+            </tr>
+        </tbody>
+    </table>
+    </div>
+    <p class="cmd-info__source">
+        Wrapper in use: <code>HIDAeroWrap64.dll</code> (driver API @Model.DriverVersion). Its <code>enCfgCmnd</code>
+        enumeration lists every command number with a <code>CC_…</code> structure. The field definitions are in the
+        SDK Specification PLT-04238 (HID confidential). When the Gateway stops it sends <strong>203 Shutdown</strong>,
+        which closes every channel and the debug file. The SDK names its structure <code>CC_SCP_DOWN</code>, but this
+        wrapper version doesn't include it, so it is sent as a string, <code>SCPDLL.scpConfigCommand("203 0")</code>,
+        as in AeroChat. The <code>0</code> is a dummy argument: a text command with no argument is discarded (SDK §3.5).
+    </p>
+    <p class="cmd-info__source">Sample: <code>@aeroChat</code>.</p>
+</div>

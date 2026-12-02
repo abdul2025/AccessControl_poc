@@ -14,6 +14,7 @@ internal sealed class DriverSettingsRepository(AccessControlDbContext dbContext)
                 new DriverStartedDto(
                     state.DriverVersion,
                     state.GatewayHost,
+                    state.GatewayAddresses,
                     state.StartedAtUtc,
                     state.MaxControllers,
                     state.IpClientIdRangeLow,
@@ -40,6 +41,7 @@ internal sealed class DriverSettingsRepository(AccessControlDbContext dbContext)
 
         state.DriverVersion = Truncate(started.DriverVersion, GatewayDriverStateRecord.DriverVersionMaxLength);
         state.GatewayHost = Truncate(started.GatewayHost, GatewayDriverStateRecord.GatewayHostMaxLength);
+        state.GatewayAddresses = Truncate(started.GatewayAddresses, GatewayDriverStateRecord.GatewayAddressesMaxLength);
         state.StartedAtUtc = started.StartedAtUtc;
         state.LastHeartbeatAtUtc = heartbeatAtUtc;
         state.StoppedAtUtc = null;

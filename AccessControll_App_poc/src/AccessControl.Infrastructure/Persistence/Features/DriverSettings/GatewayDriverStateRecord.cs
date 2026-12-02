@@ -13,10 +13,14 @@ internal sealed class GatewayDriverStateRecord
     public const int DriverVersionMaxLength = 20;
     public const int GatewayHostMaxLength = 255;
     public const int ChannelSecurityMaxLength = 100;
+    public const int GatewayAddressesMaxLength = 500;
 
     public int Id { get; set; }
     public string DriverVersion { get; set; } = null!;
     public string GatewayHost { get; set; } = null!;
+
+    /// <summary>IPv4 addresses of the Gateway machine, comma-separated; empty until a Gateway reports them.</summary>
+    public string GatewayAddresses { get; set; } = string.Empty;
     public DateTimeOffset StartedAtUtc { get; set; }
     public DateTimeOffset LastHeartbeatAtUtc { get; set; }
     public DateTimeOffset? StoppedAtUtc { get; set; }
