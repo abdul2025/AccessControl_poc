@@ -23,6 +23,63 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("AccessControl.Domain.Entities.ControllerCommand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<short>("AcrNumber")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateTimeOffset?>("CompletedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("DriverTag")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("RequestedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RequestedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("ScpId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("SentAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("SessionScpNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TargetName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_ControllerCommands_Status");
+
+                    b.HasIndex("ScpId", "RequestedAtUtc")
+                        .HasDatabaseName("IX_ControllerCommands_ScpId_RequestedAtUtc");
+
+                    b.ToTable("ControllerCommands", (string)null);
+                });
+
             modelBuilder.Entity("AccessControl.Domain.Entities.Door", b =>
                 {
                     b.Property<Guid>("Id")
@@ -69,6 +126,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
 
                     b.Property<short>("StrikeMinSeconds")
                         .HasColumnType("smallint");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -235,6 +295,10 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<bool>("HasKeypad")
                         .HasColumnType("bit");
@@ -603,6 +667,40 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.ToTable("GatewayDriverStates", (string)null);
                 });
 
+            modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.ScpHardwareStatus.ScpHardwareStateRecord", b =>
+                {
+                    b.Property<Guid>("ScpId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<short>("Sio")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Number")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Detail1")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Detail2")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Detail3")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateTimeOffset>("ReportedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("ScpId", "Kind", "Sio", "Number");
+
+                    b.ToTable("ScpHardwareStates", (string)null);
+                });
+
             modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.ScpProvisioning.ScpApplyResultRecord", b =>
                 {
                     b.Property<Guid>("RunId")
@@ -753,6 +851,15 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.ToTable("ScpConnectionStates", (string)null);
                 });
 
+            modelBuilder.Entity("AccessControl.Domain.Entities.ControllerCommand", b =>
+                {
+                    b.HasOne("AccessControl.Domain.Entities.Scp", null)
+                        .WithMany()
+                        .HasForeignKey("ScpId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AccessControl.Domain.Entities.Door", b =>
                 {
                     b.HasOne("AccessControl.Domain.Entities.InputPoint", null)
@@ -846,6 +953,15 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .WithMany("SioPanels")
                         .HasForeignKey("ScpId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.ScpHardwareStatus.ScpHardwareStateRecord", b =>
+                {
+                    b.HasOne("AccessControl.Domain.Entities.Scp", null)
+                        .WithMany()
+                        .HasForeignKey("ScpId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

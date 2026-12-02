@@ -1,0 +1,135 @@
+@model ScpWorkspaceViewModel
+@{
+    var ws = Model.Workspace;
+    var scp = Model.Scp;
+    var readerSlots = ws.Sios.Sum(sio => sio.ReaderSlots);
+    var inputs = ws.Sios.Sum(sio => sio.GeneralInputs);
+    var inputsUsed = ws.Sios.Sum(sio => sio.Inputs.Count(point => point.Dedicated == DedicatedInput.None && point.Role != PointRole.Unused));
+    var relays = ws.Sios.Sum(sio => sio.Outputs.Count);
+    var locks = ws.Sios.Sum(sio => sio.Outputs.Count(point => point.Role == PointRole.DoorLock));
+    var ports = new[] { SioPort.Internal, SioPort.Rs485Port1, SioPort.Rs485Port2 };
+    var maxPerPort = AccessControl.Domain.Catalog.HardwareCatalog.For(scp.Model).MaxSiosPerRs485Port;
+    // Each access point is one ACR, plus a paired exit ACR when it has an exit reader (64 ACRs per X1100).
+    var acrsUsed = ws.Doors.Sum(door => door.Door.ExitAcrNumber is null ? 1 : 2);
+    var readerSio = ws.Readers.ToDictionary(reader => reader.Reader.Id, reader => reader.Reader.SioNumber);
+    short SioOf(Guid readerId) => readerSio[readerId];
+}
+
+<div class="ws-view-head">
+    <div>
+        <h2>System map</h2>
+        <p class="ws-lead">How this controller, its I/O boards and its access points connect. Point at an access point to trace the boards it uses; select any part to open it.</p>
+    </div>
+    <div class="ws-card__actions">
+        @if (scp.NextFreeSioNumber is not null)
+        {
+            <a class="button button--secondary" asp-action="AddSio" asp-route-id="@scp.Id" data-modal>+ Board</a>
+        }
+        <a class="button button--secondary" asp-action="AddReader" asp-route-id="@scp.Id" data-modal>+ Reader</a>
+        @if (scp.NextFreeDoorNumber is not null)
+        {
+            <a class="button button--primary" asp-action="AddDoor" asp-route-id="@scp.Id" data-modal>+ Access point</a>
+        }
+    </div>
+</div>
+
+<div class="ws-stats">
+    <div class="ws-stat"><span class="ws-stat__k">I/O boards</span><span class="ws-stat__v">@ws.Sios.Count<small> / @AccessControl.Domain.Catalog.HardwareCatalog.MaxSiosPerScp</small></span></div>
+    <div class="ws-stat"><span class="ws-stat__k">Access points</span><span class="ws-stat__v">@ws.Doors.Count<small> · @acrsUsed / @AccessControl.Domain.Catalog.HardwareCatalog.MaxDoorsPerScp ACRs</small></span></div>
+    <div class="ws-stat"><span class="ws-stat__k">Reader slots used</span><span class="ws-stat__v">@ws.Readers.Count<small> of @readerSlots</small></span></div>
+    <div class="ws-stat"><span class="ws-stat__k">General inputs used</span><span class="ws-stat__v">@inputsUsed<small> of @inputs</small></span></div>
+    <div class="ws-stat"><span class="ws-stat__k">Relays as locks</span><span class="ws-stat__v">@locks<small> of @relays</small></span></div>
+</div>
+
+<div class="ws-map" data-map>
+    <svg class="ws-map__wires" aria-hidden="true" data-wires></svg>
+
+    <div class="ws-map__col">
+        <div class="ws-map__title">Controller</div>
+        <a class="ws-node" data-node="ctrl" asp-action="Details" asp-route-id="@scp.Id">
+            <div class="ws-node__head">
+                <div>
+                    <h4>@ScpLabels.ToLabel(scp.Model)</h4>
+                    <div class="ws-node__sub">SCP @scp.ScpNumber · @ScpLabels.ToLabel(scp.ConnectionMode)</div>
+                </div>
+                <span class="ws-led ws-led--@(Model.IsOnline ? "ok" : "offline")">@(Model.IsOnline ? "Online" : "Offline")</span>
+            </div>
+            @foreach (var port in ports)
+            {
+                var count = ws.Sios.Count(sio => sio.Panel.Port == port);
+                <div class="ws-node__port" data-node="port-@((int)port)">
+                    <span>@(port == SioPort.Internal ? "Built-in I/O" : ScpLabels.ToLabel(port))</span>
+                    <span>@(port == SioPort.Internal ? "inside" : $"{count}/{maxPerPort} boards")</span>
+                </div>
+            }
+        </a>
+        <p class="ws-note">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 9v5M10 6.2v.1" /></svg>
+            <span>External boards share an RS-485 cable (one twisted pair, shielded, 120 Ω). Each board on a cable needs its own address, set with DIP switches 1-5. Source: X1100 / X100 install guides.</span>
+        </p>
+    </div>
+
+    <div class="ws-map__col">
+        <div class="ws-map__title">I/O boards (SIO)</div>
+        @foreach (var sio in ws.Sios.OrderBy(sio => sio.Panel.Port).ThenBy(sio => sio.Panel.Address))
+        {
+            var doorIds = string.Join(' ', ws.Doors.Where(door => door.SioNumbers.Contains(sio.Panel.Number)).Select(door => $"door-{door.Door.Number}"));
+            <a class="ws-node" href="@Model.ViewUrl(Url, WorkspaceViews.Boards)#sio-@sio.Panel.Number"
+               data-node="sio-@sio.Panel.Number" data-port="@((int)sio.Panel.Port)" data-doors="@doorIds">
+                <div class="ws-node__head">
+                    <div>
+                        <h4>SIO @sio.Panel.Number · @sio.Panel.Name</h4>
+                        <div class="ws-node__sub">@(sio.Panel.IsInternal ? "Built-in" : $"{ScpLabels.ToLabel(sio.Panel.Port)} · address {sio.Panel.Address}")</div>
+                    </div>
+                    <span class="ws-chip ws-chip--plain">@WorkspaceLabels.ShortModel(sio.Panel.Model)</span>
+                </div>
+                <div class="ws-meters">
+                    <partial name="_WsMeter" model="@(("Readers", sio.Readers.Count, sio.ReaderSlots))" />
+                    <partial name="_WsMeter" model="@(("Inputs", sio.InputsInUse, sio.Inputs.Count))" />
+                    <partial name="_WsMeter" model="@(("Relays", sio.RelaysInUse, sio.Outputs.Count))" />
+                </div>
+            </a>
+        }
+        @if (scp.NextFreeSioNumber is not null)
+        {
+            <a class="ws-add" asp-action="AddSio" asp-route-id="@scp.Id" data-modal><b>+ Add a board</b><span>X100 (readers), X200 (inputs), X300 (relays)</span></a>
+        }
+    </div>
+
+    <div class="ws-map__col">
+        <div class="ws-map__title">Access points</div>
+        @foreach (var door in ws.Doors)
+        {
+            var warnings = door.Checks.Count(check => check.Severity == CheckSeverity.Warning);
+            <a class="ws-node ws-node--door" style="--c: var(--d@(door.ColorIndex))" href="@Model.ViewUrl(Url, WorkspaceViews.Doors)#door-@door.Door.Number"
+               data-node="door-@door.Door.Number" data-door="door-@door.Door.Number" data-sios="@string.Join(' ', door.SioNumbers)" data-colour="var(--d@(door.ColorIndex))">
+                <div class="ws-node__head">
+                    <div>
+                        <div class="ws-node__sub">@ScpLabels.ToLabel(door.Door.Type)</div>
+                        <h4>@door.Door.Name</h4>
+                    </div>
+                    <span class="ws-chip ws-chip--plain">@ScpLabels.ToLabel(door.Door.AccessMode)</span>
+                </div>
+                @* Every ACR this access point occupies, and the board its reader is on; hardware-workspace.js wires each line to that board. *@
+                <ul class="ws-acrs">
+                    <li data-acr-sio="@SioOf(door.Door.EntryReaderId)"><span class="ws-acr">ACR @door.Door.Number</span> @(door.Door.ExitReaderId is null ? "Reader" : "Entry") · SIO @SioOf(door.Door.EntryReaderId)</li>
+                    @if (door.Door.ExitAcrNumber is { } exitAcr && door.Door.ExitReaderId is { } exitReaderId)
+                    {
+                        <li data-acr-sio="@SioOf(exitReaderId)"><span class="ws-acr">ACR @exitAcr</span> Exit · SIO @SioOf(exitReaderId)</li>
+                    }
+                </ul>
+                <div class="ws-node__sub">
+                    @(door.Door.ExitReaderId is null ? "Badge in, button out" : "Badge in and out")
+                    @if (warnings > 0)
+                    {
+                        <span style="color: var(--st-warning); font-weight: 600"> · @warnings to check</span>
+                    }
+                </div>
+            </a>
+        }
+        @if (scp.NextFreeDoorNumber is not null)
+        {
+            <a class="ws-add" asp-action="AddDoor" asp-route-id="@scp.Id" data-modal><b>+ Add access point</b><span>Reader, lock relay, contact, exit</span></a>
+        }
+    </div>
+</div>

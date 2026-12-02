@@ -62,9 +62,40 @@ internal static class AeroReplyMapper
                 message.tran.tran_type,
                 message.tran.tran_code),
 
+            (int)enSCPReplyType.enSCPReplySrSio => SioStatus(scp, receivedAtUtc, message.sts_sio),
+
+            (int)enSCPReplyType.enSCPReplySrAcr => new AcrStatusReply(
+                scp,
+                receivedAtUtc,
+                message.sts_acr.number,
+                message.sts_acr.mode,
+                message.sts_acr.rdr_status,
+                message.sts_acr.strk_status,
+                message.sts_acr.door_status,
+                message.sts_acr.ap_status),
+
             _ => new OtherReply(scp, receivedAtUtc, message.ReplyType),
         };
     }
+
+    /// <summary>The arrays are fixed-size buffers (ip_stat[32], op_stat[16], rdr_stat[8]); only the reported counts are valid.</summary>
+    private static SioStatusReply SioStatus(int scp, DateTimeOffset receivedAtUtc, SCPReplyMessage.SCPReplySrSio sio)
+    {
+        var online = sio.com_status == SioStatusReply.Online;
+        return new SioStatusReply(
+            scp,
+            receivedAtUtc,
+            sio.number,
+            sio.com_status,
+            online ? sio.ct_stat : (short)0,
+            online ? sio.pw_stat : (short)0,
+            online ? Take(sio.ip_stat, sio.inputs) : [],
+            online ? Take(sio.op_stat, sio.outputs) : [],
+            online ? Take(sio.rdr_stat, sio.readers) : []);
+    }
+
+    private static short[] Take(short[]? values, short count) =>
+        values is null ? [] : values.Take(Math.Clamp((int)count, 0, values.Length)).ToArray();
 
     private static string FormatMac(byte[]? bytes) =>
         bytes is { Length: > 0 } ? string.Join(':', bytes.Take(6).Select(value => value.ToString("X2", System.Globalization.CultureInfo.InvariantCulture))) : string.Empty;

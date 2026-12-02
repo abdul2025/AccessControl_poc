@@ -17,14 +17,14 @@
         @if (Model.Dedicated != DedicatedInput.None)
         {
             <p class="notice notice--info" role="status">
-                @ScpLabels.ToLabel(Model.Dedicated): this terminal is for the enclosure or power supply and cannot be used by a door.
+                @ScpLabels.ToLabel(Model.Dedicated): this terminal is for the enclosure or power supply and cannot be used by an access point.
                 Tick <strong>Monitored</strong> once the installer confirms the contact is wired — an unwired input would raise a permanent alarm.
             </p>
         }
         <div class="form-grid">
             <div class="form-field">
                 <label asp-for="Name"></label>
-                <input asp-for="Name" autocomplete="off" placeholder="e.g. Building Name or standalone Gates door contact" />
+                <input asp-for="Name" autocomplete="off" placeholder="e.g. Lobby door contact" />
                 <span asp-validation-for="Name" class="field-error"></span>
             </div>
             <div class="form-field">
@@ -39,7 +39,7 @@
             </div>
             <div class="form-field form-field--full">
                 <label class="checkbox-field"><input asp-for="Monitored" /> @Html.DisplayNameFor(model => model.Monitored)</label>
-                <span class="field-hint">Inputs used by a door (contact, exit button) are handled by the door itself.</span>
+                <span class="field-hint">Inputs used by an access point (contact, exit button) are handled by the access point itself.</span>
             </div>
         </div>
     </div>

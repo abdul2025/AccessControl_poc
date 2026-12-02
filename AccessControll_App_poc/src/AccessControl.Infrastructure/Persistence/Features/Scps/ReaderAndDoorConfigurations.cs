@@ -12,6 +12,7 @@ internal sealed class ReaderConfiguration : IEntityTypeConfiguration<Reader>
         builder.HasKey(reader => reader.Id);
 
         builder.Property(reader => reader.Name).HasMaxLength(Reader.NameMaxLength).IsRequired();
+        builder.Property(reader => reader.Description).HasMaxLength(Reader.DescriptionMaxLength);
         builder.Property(reader => reader.Model).HasConversion<int>();
         builder.Property(reader => reader.Interface).HasConversion<int>();
         builder.Property(reader => reader.OsdpBaudRate).HasConversion<int>();
@@ -34,6 +35,7 @@ internal sealed class DoorConfiguration : IEntityTypeConfiguration<Door>
 
         builder.Property(door => door.Name).HasMaxLength(Door.NameMaxLength).IsRequired();
         builder.Property(door => door.AccessMode).HasConversion<int>();
+        builder.Property(door => door.Type).HasConversion<int>();
 
         // References inside the controller aggregate never cascade; the domain keeps them consistent.
         builder.HasOne<Reader>().WithMany().HasForeignKey(door => door.EntryReaderId).OnDelete(DeleteBehavior.NoAction);

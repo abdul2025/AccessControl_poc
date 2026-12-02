@@ -64,5 +64,37 @@ public sealed record TransactionReply(
     int TransactionType,
     int TransactionCode) : AeroReply(ScpNumber, ReceivedAtUtc);
 
+/// <summary>
+/// SIO status (reply type 9, answer to 404). <see cref="CommStatus"/> is a TypeSioComm code (5 = online); the rest is
+/// valid only while the board is online. Point and reader arrays hold TypeCoS-encoded status bytes, already cut to the
+/// counts the board reported.
+/// </summary>
+public sealed record SioStatusReply(
+    int ScpNumber,
+    DateTimeOffset ReceivedAtUtc,
+    short SioNumber,
+    short CommStatus,
+    short CabinetTamperStatus,
+    short PowerStatus,
+    IReadOnlyList<short> InputStatus,
+    IReadOnlyList<short> OutputStatus,
+    IReadOnlyList<short> ReaderStatus) : AeroReply(ScpNumber, ReceivedAtUtc)
+{
+    public const short Online = 5;
+
+    public bool IsOnline => CommStatus == Online;
+}
+
+/// <summary>ACR status (reply type 12, answer to 407). Mode 0 = the ACR is not configured.</summary>
+public sealed record AcrStatusReply(
+    int ScpNumber,
+    DateTimeOffset ReceivedAtUtc,
+    short AcrNumber,
+    short Mode,
+    short ReaderStatus,
+    short StrikeStatus,
+    short DoorStatus,
+    short AccessPointStatus) : AeroReply(ScpNumber, ReceivedAtUtc);
+
 /// <summary>Any reply type the Gateway does not interpret yet (status replies, web config …).</summary>
 public sealed record OtherReply(int ScpNumber, DateTimeOffset ReceivedAtUtc, int ReplyType) : AeroReply(ScpNumber, ReceivedAtUtc);

@@ -1,6 +1,7 @@
 using System.Globalization;
 using AccessControl.Application;
 using AccessControl.Infrastructure;
+using AccessControl.Web.Authorization;
 using AccessControl.Web.Configuration;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,8 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.Configure<RazorViewEngineOptions>(options =>
     options.ViewLocationExpanders.Add(new FeatureViewLocationExpander()));
+
+builder.Services.AddAuthorization(AuthorizationPolicies.Add);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);

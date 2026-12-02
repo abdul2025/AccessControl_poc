@@ -1,0 +1,94 @@
+@model ScpWorkspaceViewModel
+@{
+    var ws = Model.Workspace;
+    var scp = Model.Scp;
+}
+@functions {
+    private static (string What, string Wire) Explain(DedicatedInput dedicated) => dedicated switch
+    {
+        DedicatedInput.Tamper => ("A switch on the enclosure: it changes state when someone opens the cabinet.", "Wire the TAMPER input to the enclosure's tamper switch."),
+        DedicatedInput.AcFail => ("The power supply's AC-fail contact: mains power is lost and the cabinet runs on battery.", "Wire AC FAIL to the AC-fail contact on the power supply."),
+        DedicatedInput.BatteryFail => ("The power supply's battery-fail contact: the backup battery is low or missing.", "Wire BATT FAIL to the battery-fail contact on the power supply."),
+        _ => (string.Empty, string.Empty),
+    };
+}
+
+<div class="ws-view-head">
+    <div>
+        <h2>Enclosure &amp; power</h2>
+        <p class="ws-lead">
+            Every HID board has three extra inputs — TAMPER, AC FAIL and BATT FAIL — for the cabinet and its power supply.
+            They are wired like any input (NO / NC, optionally supervised). They stay unmonitored until the installer
+            confirms the wiring: an unwired normally-closed input reads "open" and would raise a permanent alarm.
+        </p>
+    </div>
+</div>
+
+@foreach (var sio in ws.Sios)
+{
+    var dedicated = sio.Inputs.Where(point => point.Dedicated != DedicatedInput.None).ToList();
+    var allMonitored = dedicated.All(point => point.Monitored);
+    <article class="ws-card" id="power-sio-@sio.Panel.Number">
+        <div class="ws-card__head">
+            <div>
+                <h3>SIO @sio.Panel.Number · @sio.Panel.Name</h3>
+                <p class="ws-card__sub">@sio.Title · @dedicated.Count(point => point.Monitored) of @dedicated.Count monitored</p>
+            </div>
+            <form method="post" asp-action="SetEnclosureMonitoring" asp-route-id="@scp.Id" asp-route-sioId="@sio.Panel.Id">
+                <input type="hidden" name="rowVersion" value="@Model.RowVersion" />
+                <input type="hidden" name="monitored" value="@(allMonitored ? "false" : "true")" />
+                <button type="submit" class="button @(allMonitored ? "button--secondary" : "button--primary")">
+                    @(allMonitored ? "Stop monitoring all three" : "Monitor all three")
+                </button>
+            </form>
+        </div>
+
+        @if (sio.CabinetTamperStatus is not null || sio.PowerStatus is not null)
+        {
+            <p class="ws-card__sub" style="margin: -0.25rem 0 0.75rem">
+                Board report:
+                @if (sio.CabinetTamperStatus is { } tamper) { <span class="ws-led ws-led--@WorkspaceLabels.ToCss(tamper.Tone)">cabinet tamper @tamper.Text.ToLowerInvariant()</span> }
+                @if (sio.PowerStatus is { } power) { <span class="ws-led ws-led--@WorkspaceLabels.ToCss(power.Tone)">power monitor @power.Text.ToLowerInvariant()</span> }
+            </p>
+        }
+
+        <div class="ws-cards">
+            @foreach (var point in dedicated)
+            {
+                var (what, wire) = Explain(point.Dedicated);
+                <div class="ws-card" style="margin: 0; background: var(--ws-bg); box-shadow: none">
+                    <div class="ws-card__head" style="margin-bottom: 0.4rem">
+                        <div>
+                            <h3 style="font-size: 0.95rem">@ScpLabels.ToLabel(point.Dedicated)</h3>
+                            <p class="ws-card__sub">@point.Terminal · input @point.Number · @ScpLabels.ToShortLabel(point.Contact!.Value)@(point.Supervised ? ", supervised" : "")</p>
+                        </div>
+                        <span class="ws-chip ws-chip--@WorkspaceLabels.ToCss(point.Role)">@(point.Monitored ? "Monitored" : "Not monitored")</span>
+                    </div>
+                    <p style="margin: 0 0 0.3rem; font-size: 0.88rem">@what</p>
+                    <p class="ws-card__sub" style="margin: 0 0 0.5rem">@wire</p>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem">
+                        @if (point.Status is { } status)
+                        {
+                            <span class="ws-led ws-led--@WorkspaceLabels.ToCss(status.Tone)">@status.Text</span>
+                        }
+                        else
+                        {
+                            <span class="ws-led ws-led--none">No report yet</span>
+                        }
+                        <a asp-action="EditInput" asp-route-id="@scp.Id" asp-route-inputId="@point.Id" data-modal>Edit</a>
+                    </div>
+                </div>
+            }
+        </div>
+    </article>
+}
+
+<div class="ws-card">
+    <h3 style="font-size: 1rem; margin: 0 0 0.4rem">On the X1100 itself</h3>
+    <ul style="margin: 0; padding-left: 1.1rem; font-size: 0.9rem">
+        <li>Power: 12-24 V DC, observe polarity, at least 18 AWG.</li>
+        <li>The TAMPER, AC FAIL and BATT FAIL LEDs: off = inactive, on = active, flashing = fault.</li>
+        <li>Battery jumper J4 ON: a lithium battery keeps the memory and clock when power is removed — replace it yearly.</li>
+    </ul>
+    <p class="ws-source" style="margin-top: 0.4rem">Source: X1100 installation guide PLT-04233 §1, §8 and Status LEDs. Monitored inputs become monitor points (command 113) and report change-of-state events.</p>
+</div>

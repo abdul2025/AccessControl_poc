@@ -31,6 +31,8 @@ public static class DependencyInjection
         services.AddSingleton<AeroMessagePump>();
         services.AddSingleton<ControllerSessionTracker>();
         services.AddSingleton<ControllerAcceptance>();
+        services.AddSingleton<HardwareStatusRequests>();
+        services.AddSingleton<ReaderLinkingCommands>();
 
         return services;
     }

@@ -36,6 +36,50 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
         return Result<ScpDto>.Success(scp);
     }
 
+    public async Task<Result<ScpWorkspaceDto>> GetWorkspaceAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var scp = await repository.GetByIdAsync(id, cancellationToken);
+        var aggregate = scp is null ? null : await repository.GetAggregateForReadAsync(id, cancellationToken);
+        if (scp is null || aggregate is null)
+        {
+            return Result<ScpWorkspaceDto>.Failure(ScpErrors.NotFound, ScpErrors.NotFoundMessage);
+        }
+
+        var draft = ScpSnapshotBuilder.Build(aggregate, (scp.PublishedVersion ?? 0) + 1);
+        var publishedJson = await repository.GetLatestSnapshotJsonAsync(id, cancellationToken);
+        var published = publishedJson is null ? null : ScpSnapshotBuilder.FromJson(publishedJson);
+        if (scp.LatestVersion is { } latest)
+        {
+            scp = scp with { HasUnpublishedChanges = ScpSnapshotBuilder.Hash(draft) != latest.SnapshotHash };
+        }
+
+        // Nothing published yet: there is no "before", every item is new.
+        var changes = ScpDraftDiff.Compare(published, draft);
+        var states = await repository.ListHardwareStatesAsync(id, cancellationToken);
+
+        return Result<ScpWorkspaceDto>.Success(ScpWorkspaceBuilder.Build(scp, changes, states));
+    }
+
+    public Task<Result> SetEnclosureMonitoringAsync(Guid scpId, Guid sioId, bool monitored, byte[] rowVersion, CancellationToken cancellationToken) =>
+        ChangeHardwareAsync(scpId, rowVersion, scp =>
+        {
+            if (scp.SioPanels.FirstOrDefault(panel => panel.Id == sioId) is not { } panel)
+            {
+                return Result.Failure(ScpErrors.SioNotFound, "The SIO was not found on this controller.");
+            }
+
+            foreach (var input in panel.Inputs.Where(point => point.Dedicated != Domain.Enums.Scps.DedicatedInput.None))
+            {
+                var updated = scp.UpdateInput(input.Id, input.Name, input.Contact, input.Supervised, monitored);
+                if (updated.IsFailure)
+                {
+                    return updated;
+                }
+            }
+
+            return Result.Success();
+        }, cancellationToken);
+
     public async Task<Result<int>> PublishAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken)
     {
         var scp = await repository.GetForUpdateAsync(id, cancellationToken);
@@ -183,7 +227,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             scpId,
             dto.RowVersion,
             scp => scp.AddReader(dto.SioPanelId, dto.Number, dto.Name, dto.Model, dto.Interface, dto.OsdpAddress,
-                dto.OsdpBaudRate, dto.SecureChannel, dto.HasKeypad),
+                dto.OsdpBaudRate, dto.SecureChannel, dto.HasKeypad, dto.Description),
             cancellationToken);
 
     public Task<Result> UpdateReaderAsync(Guid scpId, Guid readerId, ReaderWriteDto dto, CancellationToken cancellationToken) =>
@@ -191,7 +235,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             scpId,
             dto.RowVersion,
             scp => scp.UpdateReader(readerId, dto.SioPanelId, dto.Number, dto.Name, dto.Model, dto.Interface,
-                dto.OsdpAddress, dto.OsdpBaudRate, dto.SecureChannel, dto.HasKeypad),
+                dto.OsdpAddress, dto.OsdpBaudRate, dto.SecureChannel, dto.HasKeypad, dto.Description),
             cancellationToken);
 
     public Task<Result> RemoveReaderAsync(Guid scpId, Guid readerId, byte[] rowVersion, CancellationToken cancellationToken) =>
@@ -203,7 +247,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             dto.RowVersion,
             scp => scp.AddDoor(dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
                 dto.DoorContactInputId, dto.ExitButtonInputId, dto.StrikeMinSeconds, dto.StrikeMaxSeconds,
-                dto.HeldOpenSeconds, dto.AccessMode),
+                dto.HeldOpenSeconds, dto.AccessMode, dto.Type),
             cancellationToken);
 
     public Task<Result> UpdateDoorAsync(Guid scpId, Guid doorId, DoorWriteDto dto, CancellationToken cancellationToken) =>
@@ -212,7 +256,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             dto.RowVersion,
             scp => scp.UpdateDoor(doorId, dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
                 dto.DoorContactInputId, dto.ExitButtonInputId, dto.StrikeMinSeconds, dto.StrikeMaxSeconds,
-                dto.HeldOpenSeconds, dto.AccessMode),
+                dto.HeldOpenSeconds, dto.AccessMode, dto.Type),
             cancellationToken);
 
     public Task<Result> RemoveDoorAsync(Guid scpId, Guid doorId, byte[] rowVersion, CancellationToken cancellationToken) =>

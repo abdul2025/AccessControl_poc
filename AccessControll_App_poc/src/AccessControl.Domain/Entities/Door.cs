@@ -48,6 +48,9 @@ public sealed class Door : BaseEntity
     public short HeldOpenSeconds { get; private set; }
     public DoorAccessMode AccessMode { get; private set; }
 
+    /// <summary>Door, gate, turnstile or barrier — display only (UI label "access point"); see <see cref="AccessPointType"/>.</summary>
+    public AccessPointType Type { get; private set; } = AccessPointType.Door;
+
     internal static string NormalizeName(string? name) => (name ?? string.Empty).Trim();
 
     internal static Door CreateEmpty() => new();
@@ -65,12 +68,13 @@ public sealed class Door : BaseEntity
         short strikeMinSeconds,
         short strikeMaxSeconds,
         short heldOpenSeconds,
-        DoorAccessMode accessMode)
+        DoorAccessMode accessMode,
+        AccessPointType type)
     {
         var trimmedName = NormalizeName(name);
         if (trimmedName.Length is 0 or > NameMaxLength)
         {
-            return Invalid($"Door name is required and must be at most {NameMaxLength} characters.");
+            return Invalid($"Access point name is required and must be at most {NameMaxLength} characters.");
         }
 
         if (strikeMinSeconds is < 1 or > MaxStrikeSeconds || strikeMaxSeconds is < 1 or > MaxStrikeSeconds)
@@ -93,6 +97,11 @@ public sealed class Door : BaseEntity
             return Invalid("Access mode is not valid.");
         }
 
+        if (!Enum.IsDefined(type))
+        {
+            return Invalid("Access point type is not valid.");
+        }
+
         Number = number;
         Name = trimmedName;
         EntryReaderId = entryReaderId;
@@ -105,6 +114,7 @@ public sealed class Door : BaseEntity
         StrikeMaxSeconds = strikeMaxSeconds;
         HeldOpenSeconds = heldOpenSeconds;
         AccessMode = accessMode;
+        Type = type;
         return Result.Success();
     }
 

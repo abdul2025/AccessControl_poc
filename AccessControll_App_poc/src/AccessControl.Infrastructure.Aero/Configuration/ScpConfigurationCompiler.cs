@@ -30,8 +30,10 @@ public sealed record CompiledConfiguration(IReadOnlyList<CompiledCommand> Comman
 /// <list type="number">
 /// <item>Connection — 1107 → 1105 → 1116 → 302 (every connection; the controller's stored allocation).</item>
 /// <item>Check — 1853, 1851 (is a download needed?).</item>
-/// <item>Configuration — 108 per port → 109 disabled → 110 → 111 → 112 → 113 → 114 → 115 → 109 enabled
-/// (SDK §5.15; docs/plans/step-4-sdk-commands.md §5.3). Sent only when the controller is out of date.</item>
+/// <item>Configuration — 108 per port → 109 disabled (removed boards stay disabled) → 110 → 111 → 112 → 113 → 114 → 115
+/// → 109 enabled → 308 per ACR (SDK §5.15, §8.8; docs/plans/step-4-sdk-commands.md §5.3). Objects that earlier versions
+/// defined and this one does not are cleared in the same pass (112 OSDP clear, 113 / 114 / 115 with SIO −1, 308 mode 1).
+/// Sent only when the controller is out of date.</item>
 /// <item>Finish — 1852 → 211 (4, 5) after a successful download; 303 always.</item>
 /// </list>
 /// Pure code: no driver, no database — the same snapshot always gives the same commands and hash.
@@ -51,8 +53,14 @@ public static class ScpConfigurationCompiler
     private const short WiegandKeypadMode = 2;   // 4-bit keypad
     private const int OsdpAddressShift = 32;     // osdp_flags bits 5-6
     private const int OsdpSecureChannelFlag = 128;  // osdp_flags bit 7
+    private const int OsdpNoDiscoverFlag = 8;       // osdp_flags bit 3
 
-    public static CompiledConfiguration Compile(ScpConfigurationSnapshot snapshot)
+    /// <param name="snapshot">The version to compile.</param>
+    /// <param name="earlierVersions">
+    /// Every earlier published version of the same controller. Objects they defined that this version no longer has are
+    /// cleared on the controller (spec §3.7 rule 3a). Immutable inputs, so the result stays deterministic.
+    /// </param>
+    public static CompiledConfiguration Compile(ScpConfigurationSnapshot snapshot, IReadOnlyList<ScpConfigurationSnapshot> earlierVersions)
     {
         var scp = snapshot.ScpNumber;
         var commands = new List<CompiledCommand>();
@@ -88,6 +96,21 @@ public static class ScpConfigurationCompiler
         phase = ScpCommandPhase.Configuration;
         var sios = snapshot.Sios.OrderBy(sio => sio.Number).ToList();
         var doors = snapshot.Doors.OrderBy(door => door.Number).ToList();
+        var current = Footprint.Of(snapshot);
+
+        // What earlier versions put on the controller and this one no longer has. The controller keeps every object it
+        // was given until it is overwritten, so these are cleared explicitly. All earlier versions count, because the
+        // controller may still hold any of them (it may have missed the versions in between).
+        var earlier = earlierVersions.Select(Footprint.Of).ToList();
+        var removedSios = earlier.SelectMany(footprint => footprint.Sios.Values)
+            .Where(sio => !current.Sios.ContainsKey(sio.Number))
+            .DistinctBy(sio => sio.Number).OrderBy(sio => sio.Number).ToList();
+        var staleOsdpReaders = earlier.SelectMany(footprint => footprint.OsdpReaders)
+            .Where(slot => current.Sios.ContainsKey(slot.Sio) && !current.OsdpReaders.Contains(slot))
+            .Distinct().OrderBy(slot => slot.Sio).ThenBy(slot => slot.Number).ToList();
+        var staleMonitorPoints = Stale(earlier.SelectMany(footprint => footprint.MonitorPoints), current.MonitorPoints);
+        var staleControlPoints = Stale(earlier.SelectMany(footprint => footprint.ControlPoints), current.ControlPoints);
+        var staleAcrs = Stale(earlier.SelectMany(footprint => footprint.Acrs), current.Acrs);
 
         // 108 — one SIO communication driver per port in use.
         foreach (var port in sios.Select(sio => sio.Port).Distinct().Order())
@@ -101,6 +124,12 @@ public static class ScpConfigurationCompiler
         foreach (var sio in sios)
         {
             Add(AeroCommand.Sio, $"{Describe(sio)} — disabled while configuring", SioCommand(scp, sio, enable: false));
+        }
+
+        // 109 — boards removed since an earlier version: disabled for good, so the controller stops polling them.
+        foreach (var sio in removedSios)
+        {
+            Add(AeroCommand.Sio, $"{Describe(sio)} — removed: disabled", SioCommand(scp, sio, enable: false));
         }
 
         // 110 — inputs. Exit buttons get the shorter debounce.
@@ -125,36 +154,47 @@ public static class ScpConfigurationCompiler
             }
         }
 
+        // 112 — reader slots that had an OSDP reader in an earlier version and have none now: OSDP cleared first.
+        foreach (var slot in staleOsdpReaders)
+        {
+            Add(AeroCommand.Reader, $"SIO {slot.Sio} reader {slot.Number} — no OSDP reader any more: OSDP configuration cleared",
+                ClearOsdpReader(scp, slot.Sio, slot.Number));
+        }
+
         // 112 — readers.
         foreach (var reader in snapshot.Readers.OrderBy(reader => reader.Sio).ThenBy(reader => reader.Number))
         {
             Add(AeroCommand.Reader, $"SIO {reader.Sio} reader {reader.Number} '{reader.Name}' — {ReaderText(reader)}", ReaderCommand(scp, reader));
         }
 
-        // 113 / 114 — numbered by position among all inputs / relays of the controller (step-4-sdk-commands.md §6.3).
-        var inputOffsets = Offsets(sios, model => model.Inputs);
-        var outputOffsets = Offsets(sios, model => model.Outputs);
-
-        foreach (var sio in sios)
+        // 113 — monitor points no longer used are unlinked first (SIO −1), then the current ones.
+        foreach (var monitorPoint in staleMonitorPoints)
         {
-            foreach (var input in sio.Inputs.Where(input => input.Monitored).OrderBy(input => input.Number))
-            {
-                var monitorPoint = (short)(inputOffsets[sio.Number] + input.Number);
-                Add(AeroCommand.MonitorPoint, $"Monitor point {monitorPoint}: SIO {sio.Number} input {input.Number} '{input.Name}'",
-                    MonitorPoint(scp, monitorPoint, sio.Number, input.Number));
-            }
+            Add(AeroCommand.MonitorPoint, $"Monitor point {monitorPoint}: no longer used — unlinked", ClearMonitorPoint(scp, monitorPoint));
         }
 
-        // Relays that lock a door are driven by the door's ACR, never as control points.
-        var doorLocks = doors.Select(door => door.Lock).ToHashSet();
-        foreach (var sio in sios)
+        foreach (var point in current.MonitorPointList)
         {
-            foreach (var output in sio.Outputs.Where(output => !doorLocks.Contains(new SnapshotPointRef(sio.Number, output.Number))).OrderBy(output => output.Number))
-            {
-                var controlPoint = (short)(outputOffsets[sio.Number] + output.Number);
-                Add(AeroCommand.ControlPoint, $"Control point {controlPoint}: SIO {sio.Number} relay {output.Number} '{output.Name}', pulse {output.PulseSeconds} s",
-                    ControlPoint(scp, controlPoint, sio.Number, output.Number, output.PulseSeconds));
-            }
+            Add(AeroCommand.MonitorPoint, $"Monitor point {point.Number}: SIO {point.Sio} input {point.Point} '{point.Name}'",
+                MonitorPoint(scp, point.Number, point.Sio, point.Point));
+        }
+
+        // 114 — the same for control points; a relay that became a door lock loses its control point here.
+        foreach (var controlPoint in staleControlPoints)
+        {
+            Add(AeroCommand.ControlPoint, $"Control point {controlPoint}: no longer used — unlinked", ClearControlPoint(scp, controlPoint));
+        }
+
+        foreach (var point in current.ControlPointList)
+        {
+            Add(AeroCommand.ControlPoint, $"Control point {point.Number}: SIO {point.Sio} relay {point.Point} '{point.Name}', pulse {point.PulseSeconds} s",
+                ControlPoint(scp, point.Number, point.Sio, point.Point, point.PulseSeconds));
+        }
+
+        // 115 — ACR numbers no longer used (removed access point or exit reader): every link −1, disabled.
+        foreach (var acr in staleAcrs)
+        {
+            Add(AeroCommand.AccessControlReader, $"ACR {acr}: no longer used — links removed, disabled", AccessControlReaderCommand.Cleared(scp, acr));
         }
 
         // 115 — doors; a door with an exit reader adds its paired exit ACR right after the entry ACR.
@@ -182,6 +222,24 @@ public static class ScpConfigurationCompiler
         foreach (var sio in sios)
         {
             Add(AeroCommand.Sio, $"{Describe(sio)} — enabled", SioCommand(scp, sio, enable: true));
+        }
+
+        // 308 — 115 default_mode applies only at the next warm start (SDK §8.2 field 33), so each ACR's mode is set
+        // now; unused ACR numbers are disabled the same way.
+        foreach (var acr in staleAcrs)
+        {
+            Add(AeroCommand.AcrMode, $"ACR {acr}: no longer used — disabled now", AcrMode(scp, acr, AcrModeDisabled));
+        }
+
+        foreach (var door in doors)
+        {
+            Add(AeroCommand.AcrMode, $"Door {door.Number} '{door.Name}' — ACR {door.Number} mode {door.AccessMode} now",
+                AcrMode(scp, door.Number, (short)door.AccessMode));
+            if (door.ExitAcrNumber is { } exitAcr && door.ExitReader is not null)
+            {
+                Add(AeroCommand.AcrMode, $"Door {door.Number} '{door.Name}' — exit ACR {exitAcr} mode {door.AccessMode} now",
+                    AcrMode(scp, exitAcr, (short)door.AccessMode));
+            }
         }
 
         // The hash covers the configuration only, so it is computed before the finish phase (1852 carries it).
@@ -239,9 +297,13 @@ public static class ScpConfigurationCompiler
         _ => throw new InvalidOperationException($"Unknown reader interface {reader.Interface}."),
     };
 
-    /// <summary><c>osdp_flags</c> = baud code + address × 32 + 128 for Secure Channel (step-4-sdk-commands.md §6.2).</summary>
+    /// <summary>
+    /// <c>osdp_flags</c> = baud code + address × 32, plus for Secure Channel 128 and "no discover" 8 — the combination
+    /// in HID's sample 04_four_osdp_readers (140 / 172); the reader is then paired with 308 mode 29 (Link reader).
+    /// </summary>
     private static short OsdpFlags(SnapshotReader reader) =>
-        (short)((int)reader.OsdpBaudRate + (reader.OsdpAddress * OsdpAddressShift) + (reader.SecureChannel ? OsdpSecureChannelFlag : 0));
+        (short)((int)reader.OsdpBaudRate + (reader.OsdpAddress * OsdpAddressShift)
+            + (reader.SecureChannel ? OsdpSecureChannelFlag + OsdpNoDiscoverFlag : 0));
 
     private static string ReaderText(SnapshotReader reader) => reader.Interface == ReaderInterface.Osdp
         ? $"OSDP address {reader.OsdpAddress}, {reader.OsdpBaudRate}{(reader.SecureChannel ? ", secure channel" : string.Empty)}"
@@ -258,6 +320,66 @@ public static class ScpConfigurationCompiler
         }
 
         return offsets;
+    }
+
+    private static List<short> Stale(IEnumerable<short> earlier, IReadOnlySet<short> current) =>
+        earlier.Where(number => !current.Contains(number)).Distinct().Order().ToList();
+
+    /// <summary>A monitor or control point: its number and the SIO point it is linked to.</summary>
+    private sealed record PlannedPoint(short Number, short Sio, short Point, string Name, short PulseSeconds);
+
+    /// <summary>
+    /// The numbered objects one version puts on the controller, derived with the same rules for every version so the
+    /// current one can be compared with earlier ones:
+    /// <list type="bullet">
+    /// <item>113 / 114 are numbered by position among all inputs / relays of the controller (step-4-sdk-commands.md §6.3).</item>
+    /// <item>Monitor points: monitored inputs that are not a door contact or exit button — the door's ACR reports
+    /// those itself (9:x / 8:x), a monitor point would report every door cycle again as 7:x.</item>
+    /// <item>Control points: relays that do not lock a door — the door's ACR drives those.</item>
+    /// <item>ACRs: each door's number plus its paired exit ACR.</item>
+    /// </list>
+    /// </summary>
+    private sealed record Footprint(
+        IReadOnlyDictionary<short, SnapshotSio> Sios,
+        IReadOnlySet<SnapshotPointRef> OsdpReaders,
+        IReadOnlyList<PlannedPoint> MonitorPointList,
+        IReadOnlyList<PlannedPoint> ControlPointList,
+        IReadOnlySet<short> Acrs)
+    {
+        public IReadOnlySet<short> MonitorPoints { get; } = MonitorPointList.Select(point => point.Number).ToHashSet();
+        public IReadOnlySet<short> ControlPoints { get; } = ControlPointList.Select(point => point.Number).ToHashSet();
+
+        public static Footprint Of(ScpConfigurationSnapshot snapshot)
+        {
+            var sios = snapshot.Sios.OrderBy(sio => sio.Number).ToList();
+            var inputOffsets = Offsets(sios, model => model.Inputs);
+            var outputOffsets = Offsets(sios, model => model.Outputs);
+            var doorInputs = snapshot.Doors.SelectMany(door => new[] { door.DoorContact, door.ExitButton })
+                .OfType<SnapshotPointRef>().ToHashSet();
+            var doorLocks = snapshot.Doors.Select(door => door.Lock).ToHashSet();
+
+            var monitorPoints = sios
+                .SelectMany(sio => sio.Inputs
+                    .Where(input => input.Monitored && !doorInputs.Contains(new SnapshotPointRef(sio.Number, input.Number)))
+                    .OrderBy(input => input.Number)
+                    .Select(input => new PlannedPoint((short)(inputOffsets[sio.Number] + input.Number), sio.Number, input.Number, input.Name, 0)))
+                .ToList();
+            var controlPoints = sios
+                .SelectMany(sio => sio.Outputs
+                    .Where(output => !doorLocks.Contains(new SnapshotPointRef(sio.Number, output.Number)))
+                    .OrderBy(output => output.Number)
+                    .Select(output => new PlannedPoint((short)(outputOffsets[sio.Number] + output.Number), sio.Number, output.Number, output.Name, output.PulseSeconds)))
+                .ToList();
+            var acrs = snapshot.Doors
+                .SelectMany(door => door.ExitAcrNumber is { } exit && door.ExitReader is not null ? new[] { door.Number, exit } : [door.Number])
+                .ToHashSet();
+            var osdpReaders = snapshot.Readers
+                .Where(reader => reader.Interface == ReaderInterface.Osdp)
+                .Select(reader => new SnapshotPointRef(reader.Sio, reader.Number))
+                .ToHashSet();
+
+            return new Footprint(sios.ToDictionary(sio => sio.Number), osdpReaders, monitorPoints, controlPoints, acrs);
+        }
     }
 
     private static string Hash(IEnumerable<CompiledCommand> commands) =>

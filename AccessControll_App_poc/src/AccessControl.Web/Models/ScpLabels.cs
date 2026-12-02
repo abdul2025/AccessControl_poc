@@ -161,6 +161,28 @@ public static class ScpLabels
         _ => mode.ToString(),
     };
 
+    public static string ToLabel(AccessPointType type) => type switch
+    {
+        AccessPointType.Door => "Door",
+        AccessPointType.Gate => "Gate",
+        AccessPointType.Turnstile => "Turnstile",
+        AccessPointType.Barrier => "Barrier",
+        _ => type.ToString(),
+    };
+
+    /// <summary>Shown under the Type field: the type changes the wording and drawing only, never a controller command.</summary>
+    public static string ToHint(AccessPointType type) => type switch
+    {
+        AccessPointType.Door => "A hinged or sliding door, opened through the lock relay.",
+        AccessPointType.Gate => "A pedestrian or perimeter gate, opened through the lock relay.",
+        AccessPointType.Turnstile => "A turnstile or speed gate, released through the lock relay.",
+        AccessPointType.Barrier => "A vehicle barrier, opened through the lock relay.",
+        _ => string.Empty,
+    };
+
+    public static IEnumerable<SelectListItem> AccessPointTypeOptions() =>
+        Enum.GetValues<AccessPointType>().Select(value => new SelectListItem(ToLabel(value), value.ToString()));
+
     public static string ToLabel(ReaderModel model) => model switch
     {
         ReaderModel.VL70LF => "HID VL70LF",

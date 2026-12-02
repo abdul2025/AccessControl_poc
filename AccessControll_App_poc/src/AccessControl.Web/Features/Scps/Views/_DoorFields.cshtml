@@ -1,11 +1,22 @@
 @model DoorFormViewModel
+@{
+    string? Chosen(IReadOnlyList<OptionItem> options, Guid? id) => id is { } value ? options.FirstOrDefault(option => option.Id == value)?.Text : null;
+    var plan = new DoorPlanModel(
+        Chosen(Model.ReaderOptions, Model.EntryReaderId),
+        Chosen(Model.ReaderOptions, Model.ExitReaderId),
+        Chosen(Model.RelayOptions, Model.LockOutputId),
+        Chosen(Model.InputOptions, Model.DoorContactInputId),
+        Chosen(Model.InputOptions, Model.ExitButtonInputId),
+        (Model.Number ?? 0) % 6,
+        Model.Type ?? AccessPointType.Door);
+}
 
 <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
 <input type="hidden" asp-for="RowVersion" />
 
 @if (Model.ReaderOptions.Count == 0 || Model.RelayOptions.Count == 0)
 {
-    <p class="notice notice--info" role="status">A door needs a free reader and a free relay. Add a reader first, or free one from another door.</p>
+    <p class="notice notice--info" role="status">An access point needs a free reader and a free relay. Add a reader first, or free one from another access point.</p>
 }
 
 <div class="form-grid">
@@ -16,8 +27,14 @@
     </div>
     <div class="form-field">
         <label asp-for="Name"></label>
-        <input asp-for="Name" autocomplete="off" placeholder="e.g. Building Name or standalone Gates" />
+        <input asp-for="Name" autocomplete="off" placeholder="e.g. Main lobby, Gate 3, Car park barrier" />
         <span asp-validation-for="Name" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Type"></label>
+        <select asp-for="Type" asp-items="ScpLabels.AccessPointTypeOptions()" data-access-point-type></select>
+        <span class="field-hint">Changes the wording and drawing only — the controller handles every type the same way.</span>
+        <span asp-validation-for="Type" class="field-error"></span>
     </div>
 
     <div class="form-field">
@@ -55,7 +72,7 @@
         <select asp-for="DoorContactInputId" asp-items="DoorFormViewModel.Items(Model.InputOptions)">
             <option value="">None</option>
         </select>
-        <span class="field-hint">Detects door forced / held open. Usually normally closed.</span>
+        <span class="field-hint">Senses the door or gate position, so the controller can report forced / held open. Usually normally closed.</span>
         <span asp-validation-for="DoorContactInputId" class="field-error"></span>
     </div>
     <div class="form-field">
@@ -75,7 +92,7 @@
     <div class="form-field">
         <label asp-for="StrikeMaxSeconds"></label>
         <input asp-for="StrikeMaxSeconds" type="number" min="1" max="@Door.MaxStrikeSeconds" />
-        <span class="field-hint">The lock relocks when the door opens, or after this time.</span>
+        <span class="field-hint">The lock relocks when the contact opens, or after this time.</span>
         <span asp-validation-for="StrikeMaxSeconds" class="field-error"></span>
     </div>
     <div class="form-field">
@@ -85,3 +102,8 @@
         <span asp-validation-for="HeldOpenSeconds" class="field-error"></span>
     </div>
 </div>
+
+<figure class="door-plan-preview illus-frame" aria-label="Access point plan preview">
+    <partial name="_IlluDoorPlan" model="plan" />
+    <figcaption class="field-hint">Updates as you choose. Dashed = not chosen. Without a contact the controller cannot report forced-open or held-open.</figcaption>
+</figure>

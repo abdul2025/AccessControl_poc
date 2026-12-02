@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/AccessControl.Web.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/hardware.css" asp-append-version="true" />
 </head>
 <body>
     <a class="visually-hidden-focusable" href="#main-content">Skip to main content</a>
@@ -23,7 +24,7 @@
                 </button>
                 <div id="main-navigation" class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
-                        @foreach (var (controller, label) in new[] { ("Home", "Home"), ("DriverSettings", "Gateway driver"),("Sites", "Sites"), ("Scps", "Controllers") })
+                        @foreach (var (controller, label) in new[] { ("Home", "Home"), ("DriverSettings", "HID Gateway driver"),("Sites", "Sites"), ("Scps", "Controllers") })
                         {
                             var isActive = string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase);
                             <li class="nav-item">
@@ -59,6 +60,7 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/modal-forms.js" asp-append-version="true"></script>
     <script src="~/js/scp-form.js" asp-append-version="true"></script>
+    <script src="~/js/hardware-workspace.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

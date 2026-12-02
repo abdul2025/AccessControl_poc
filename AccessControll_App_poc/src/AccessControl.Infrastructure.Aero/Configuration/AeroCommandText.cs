@@ -33,6 +33,7 @@ internal static class AeroCommandText
         [AeroCommand.MonitorPoint] = nameof(CC_MP.delay_exit),
         [AeroCommand.ControlPoint] = nameof(CC_CP.dflt_pulse),
         [AeroCommand.AccessControlReader] = nameof(CC_ACR.nAuthModFlags),
+        [AeroCommand.AcrMode] = nameof(CC_ACRMODE.acr_mode),  // HID: "308 <scp> <acr> <mode>"
     };
 
     private static readonly ConcurrentDictionary<(Type, AeroCommand), FieldInfo[]> FieldCache = new();

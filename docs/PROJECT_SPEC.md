@@ -1,6 +1,6 @@
 # AccessControll_poc — Project Specification
 
-> **Status:** Draft v0.3 · 2026-11-22 (2026-11-29: driver settings shown in the Web, §5.3) — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
+> **Status:** Draft v0.3 · 2026-11-22 (2026-11-29: driver settings shown in the Web, §5.3; 2026-11-30: hardware review against the SDK — clearing removed objects §3.7 rule 3a, 308 after 115 §6.1, OSDP Secure Channel linking §7.1, reader terminal rules §7.1, door inputs never monitored §6.4, first outbox command §3.3) — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
 > **Scope:** Proof of concept — use the HID Aero SDK to **establish** a connection with, **configure**, and **communicate** with an HID Aero **X1100** controller driving a **VL70LF** reader.
 > This document is the binding reference for all work in this repository. When code and this spec disagree, fix one of them explicitly — never silently.
 
@@ -172,7 +172,9 @@ AccessControl.Application/
   Common/Interfaces/               ICurrentUser
   Common/Paging/                   PagedRequest, PagedResponse<T>
   Features/{Feature}/              Service, Errors, DTOs/, Interfaces/, Ports/   (code-style slice)
-  Features/ControllerCommands/Ports/IControllerCommandQueue.cs   enqueue intent (used by all features)
+  Features/ControllerCommands/     outbox (2026-11-30, first kind: OSDP reader linking): ControllerCommandService (Web: queue
+                                   intent, list recent), ControllerCommandDispatchService (Gateway: Pending → Sent → Succeeded /
+                                   Failed), Ports/IControllerCommandRepository; later features add kinds (unlock, mode, LED)
   Hardware/Ports/                  IControllerDriver   — implemented by Infrastructure.Aero; added in step 4, when Application's
                                    provisioning first needs the driver (step 1 keeps all driver logic inside Infrastructure.Aero)
   DependencyInjection.cs           AddApplication()
@@ -201,7 +203,9 @@ AccessControl.Gateway/                     Worker Service, <PlatformTarget>x64</
   Program.cs                       AddApplication + AddInfrastructure + AddAeroDriver + hosted services
   Services/DriverLifetimeService.cs        start/stop driver
   Services/ReplyProcessingService.cs       consumes Channel<AeroReply> → persist events/status
-  Services/CommandDispatchService.cs       polls ControllerCommands outbox → IControllerDriver
+  Services/CommandDispatchService.cs       polls the ControllerCommands outbox every 2 s, posts to online controllers (session
+                                           driver ID), completes from CmndStatus; fails on timeout, connection loss, restart,
+                                           or when not sent within 5 min (ControllerCommand.PendingLifetime)
   Services/ProvisioningService.cs          on ID report: accept (1107 within 15 s), 1105, time, sync config, 303
   Services/DriverStateReportingService.cs  reports the driver's start values (11/19/12) + 30 s heartbeat → GatewayDriverStates
   appsettings.json                  Aero section (source of the 11/19/12 values); connection string via user-secrets / env
@@ -211,6 +215,8 @@ AccessControl.Web/
 ```
 
 **Naming (decided 2026-11-23):** the HID controller is called **`Scp`** in code — entity `Scp`, feature folder `Scps`, MVC `ScpsController`, route `/Scps`, related types `SioPanel`, `ScpConfigVersion`, `PendingScp`, `ScpSyncStatus`. It matches the SDK vocabulary (`nSCPId`, SCP number) and avoids clashing with MVC's `Controller`. **UI labels say "Controller"** ("New controller", "Controller: Main gate"). Where this spec says *Controller* / *Controllers* for the entity or table, read `Scp` / `Scps`.
+
+**Naming (decided 2026-11-30): "Access point" in the UI, `Door` in code.** What the controller models as an ACR (command 115) is labelled **access point** everywhere in the Web (the SDK's own term in `ap_status`, 9:x); the entity, table and code stay `Door` / `Doors`. Each access point has a display-only **Type** — Door, Gate, Turnstile, Barrier (`Doors.Type`, migration `AddAccessPointType`, existing rows = Door). The type changes wording and drawings only: it is not in the published snapshot and never changes a command. The sensor keeps its standard name **door contact** (SDK door status monitor).
 
 ### 3.5 Rules
 
@@ -235,6 +241,8 @@ Each step is finished across all layers and builds cleanly before the next (code
 | 2 | **Sites & Controllers** ✅ (2026-11-23) in MVC (`Sites`, `Scps` → UI "Controllers"): CRUD, model catalog (`Domain/Catalog/HardwareCatalog`), internal SIO 0 auto-created, connection mode (IP Client: serial required, no IP; IP Server: IP + port 3001), allocation stored per controller (`ScpAllocation`: GMT offset editable at creation only; events / cards / levels display-only at §6.3 defaults until card-size limits are validated), soft delete, a site with controllers cannot be deleted; migration `AddSitesAndScps` applied | controller registry (desired state, not yet applied) | §3.7, §4 |
 | 3 | **SIO panels, inputs/outputs, readers, doors** ✅ (2026-11-23) in MVC — saved only. 3a: external X100/X200/X300 on RS-485, all points from the catalog, input contact / supervision / monitoring, relay pulse (migrations `AddSioPoints`, `DedicatedInputsNotMonitored`). 3b: readers (OSDP address 0-3 / baud / secure channel, or Wiegand + keypad) and doors (entry + optional exit reader, lock relay, door contact, exit button, lock times, held-open, access mode; one door per reader / relay / input) (migration `AddReadersAndDoors`). Plan: `docs/plans/step-3-sio-points-readers-doors.md` | full hardware configuration per controller in the DB | §3.7, §6.4, §7.1–7.3 |
 | 4 | **Publish + provisioning engine**: publish versions, match/adopt controllers, build & apply the command list, record OK/NAK, `AppliedVersion`, re-apply on reconnect; live status page. Plan: `docs/plans/step-4-publish-and-provisioning.md`. **4b-1 ✅ (2026-11-24)**: Publish → immutable `ScpConfigVersions` snapshot, unpublished-changes detection, derived sync status, Commands page (filled by the Gateway from 4b-2), paired exit ACRs (`Doors.ExitAcrNumber`); migration `AddPublishAndProvisioning` applied. **4b-2 ✅ (2026-11-25)**: `ScpConfigurationCompiler` (Infrastructure.Aero) turns each published snapshot into 108 → 109 off → 110 … 115 → 109 on; the Gateway's `ConfigurationCompileService` stores the list + command hash within ~5 s; HID string form is read from the posted structure. **4a ✅ code (2026-11-25), bench pending**: **Available controllers** page (`PendingScps`: unknown IP Client controllers that called in; Create controller from one / Link to existing / Reject / Restore; "linked" derived from a record carrying the serial); Gateway `ControllerProvisioningService` replaces auto-accept (unknown → listed, not accepted; known → 1107 / 1105 / 1116 / 302 with the record's allocation → 318 when the stored ID differs → 303); command **19** at driver start (range 10000–10999), `Scp.MaxScpNumber` 9999; serial locked once matched; `ScpConnectionStates` online / offline; migration `AddPendingScps` applied | the X1100 is configured from the DB | §3.7, §5, §6 |
+| 4c-UX | **Hardware workspace** ✅ code (2026-11-30), bench pending: `/Scps/{id}/Hardware` with views System map · I/O boards · Readers · Doors · Enclosure & power · Inputs & relays · Review & publish · Live status; board / reader / DIP / door-plan drawings generated from `HardwareCatalog` (terminal labels and facts from the install guides, each with its source); point roles derived with the compiler's 113/114/115 rules (`PointRoles`); draft-vs-published diff; non-blocking checks; bulk enclosure monitoring; policy `HardwareConfiguration` on `ScpsController` (allows all until sign-in exists). **Live status:** the Gateway's `HardwareStatusService` sends **404** (SIO: `com_status`, `ct_stat`, `pw_stat`, `ip_stat` / `op_stat` / `rdr_stat`) and **407** (ACR: mode, `door_status`, `ap_status`, `strk_status`) every 30 s to accepted online controllers and after 2:x / 7:x / 9:x transactions → `ScpHardwareStates` (Gateway-written; migration `AddHardwareStatus` applied). Codes read per SDK TypeSioComm / TypeCoS / reader-tamper / TypeCoSDoor tables. Details page now links to the workspace. Note: external boards accept DIP addresses 0-31 (install guides) while `SioPanel.MaxRs485Address` stays 15 until the per-port limit is confirmed. Plan: `docs/plans/step-4c-hardware-workspace-ux.md` | hardware built, reviewed and monitored in one place | §3.7, §8.3 |
+| 4c-fix | **Hardware review against the SDK** ✅ code (2026-11-30), bench pending: compiler clears objects removed since any earlier version (§3.7 rule 3a) and ends the download with 308 per ACR (§6.1); Secure Channel adds "no discover" and the Readers view queues **Link reader** (308 mode 29 / 30) through the new `ControllerCommands` outbox + Gateway `CommandDispatchService` (§7.1); reader terminal rules and OSDP keypad flag (§7.1); door inputs never monitored (§6.4). Migration `AddControllerCommands` applied (recompiles all versions). | removals reach the controller; mode changes take effect; Secure Channel readers can be paired | §3.7, §6, §7.1 |
 | 5 | **Card formats** (+ raw 3:1 capture view to discover VL70LF format) | 1102 | §7.4 |
 | 6 | **Schedules & Holidays** | 1104 / 3103 | §7.5 |
 | 7 | **Access levels** | 2116 | §7.5 |
@@ -269,7 +277,7 @@ MVC (user)                                  DB                                  
                                                                              (318 → SCP ID 1)
                                                                              1107 → 1105 → 1116 → 302 → 108 → 109(off)
                                                                              → 110… → 111… → 112 → 113/114 → 115
-                                                                             → 109(on) → 303
+                                                                             → 109(on) → 308 per ACR → 303
                                         ◄─  per-command OK/NAK, AppliedVersion 1 → InSync
 5. Controller page: Online · In sync (v1) · command log
 ```
@@ -281,6 +289,7 @@ MVC (user)                                  DB                                  
 | 1 | **Explicit publish.** Editing changes the draft only; "Publish configuration" creates an immutable `ConfigVersion` (number, published by, at). The Gateway applies only published versions. |
 | 2 | **Sync status per controller:** `NotPublished` → `Pending` → `Applying` → `InSync` / `Failed` (with the NAK'd command and reason). `PublishedVersion` vs `AppliedVersion` shown in the UI. The status is **derived, not stored**: `Scps.PublishedVersion` is written by users only; `AppliedVersion` and the apply state live in `ScpConnectionStates`, written by the Gateway only, so Gateway updates never cause concurrency conflicts on a user's edit form. |
 | 3 | **Verify, then reload only what is out of sync** (HID SDK §5.13–5.14). On every connect the Gateway sends 1107/1105 (required to accept the connection and to interpret transactions), then reads the **config marker** it stored in the controller's Remote Memory Storage (**1851**) and the structure allocations (**1853**). Marker = applied `ConfigVersion` + hash. Equal to the published version → nothing to download. Different or missing → download the configuration (§6 order), write the new marker (**1852**), save to flash (**211**). Card data later uses its own marker so only changed cardholders are reloaded. |
+| 3a | **Removed objects are cleared, not left behind** (decided 2026-11-30). The controller keeps every object it was given until it is overwritten, and the SDK has no delete for most of them, so a download of only the current objects would leave a removed access point's ACR still reading its reader and driving its relay. Each version is therefore compiled against **every earlier published version of the controller** (it may have missed the ones in between) and clears what they defined and it does not: removed board → **109** `enable` 0; slot that had an OSDP reader and has none now → **112** LED mode 10 (`IDRDR_L_CLR_OSDP`, SDK §6.7) before any new 112; unused monitor / control point → **113 / 114** with SIO −1 ("removes physical link", SDK §7.2–7.3), e.g. a relay that became a door lock loses its control point; unused ACR (removed access point or exit reader) → **115** with every link −1 and default mode 1, then **308** mode 1. Clears are idempotent and part of the version's command hash. |
 | 4 | **Controller matching by serial number; the serial comes from the controller's ID report** (IP Client; decided 2026-11-24). The serial is **optional** on a controller record: empty = pre-registered, awaiting adoption; a user may type it to pre-register a known controller, which is then matched automatically on first connection. Controllers can be created **before** the hardware connects (doors/readers configured in advance) or **from a pending controller** (adopt → new record under a chosen site). Adoption writes the serial from the ID report into the record; once a controller has been matched, its serial changes only through an explicit "Replace controller" / re-adopt action (step 4). An unregistered controller that connects appears as **Pending controller** (serial, model, firmware, MAC from the ID report). It is **not** accepted (no 1107), so the driver detaches it after `provisioning_time`; it retries and stays listed until a user adopts it (links to a record) or rejects it. On adoption the Gateway programs the controller's ID with **318** = the record's SCP number, so the driver assigns that ID on later connections (SDK §14.11 default behaviour). New controllers ship with ID **1**, so the first unconfigured controller may arrive as SCP 1. |
 | 4a | **Allocation changes need a reset.** Changing 1107 (capacities, GMT offset, number of SIOs/points/readers…) or 1105 (card record layout) requires **301 Reset SCP** first (SDK §5.15), which **erases the controller's database and its unreported transactions**. These fields are therefore set once at creation; changing them is a separate, explicitly confirmed "Re-initialize controller" action that first collects pending transactions, then 301, then a full download. |
 | 4b | **Firmware tracking.** The ID report firmware version is stored; a mismatch with the supported version is flagged in the UI (SDK §5.13). |
@@ -288,7 +297,7 @@ MVC (user)                                  DB                                  
 | 6 | **Model catalog** (Domain): per model the SIO model code and I/O/reader counts — X1100 internal 196: 7 in / 4 out / 2 reader ports (4 reader slots); X100 193: 7/4/2; X200 194: 19/2/0; X300 195: 5/12/0. Creating an X1100 auto-creates SIO 0 with its points. |
 | 7 | **Domain validation:** unique SCP number; max 16 SIOs per RS-485 port, unique address per port; point/reader numbers within the model's counts; a door references a reader, lock output, contact and exit inputs on the same controller. |
 | 8 | **User-facing vs derived:** users enter names, types (door contact, exit button, lock, aux…), NO/NC, ports, addresses, reader interface (OSDP/Wiegand, address, secure channel), door timings. SDK fields (`osdp_flags`, `icvt_num`, 115 field list, capacities) are **derived** in Infrastructure.Aero; capacities default to §6.3 and sit in an Advanced section. |
-| 9 | **Operational commands** (unlock, door mode, LED — step 10) are not configuration: they go through the `ControllerCommands` outbox immediately and are not versioned. |
+| 9 | **Operational commands** (unlock, door mode, LED — step 10; OSDP reader linking — 2026-11-30) are not configuration: they go through the `ControllerCommands` outbox immediately and are not versioned. A request not sent within 5 minutes fails instead of running later (an operational action only makes sense while someone is at the hardware). **Exception:** the configuration download ends with **308** per ACR = the door's access mode, because 115 `default_mode` only applies at the controller's next warm start (SDK §8.2 field 33); this 308 is part of the version and its hash. |
 
 **Web access (later):** the MVC will be used only by administrators and authorized technicians, with configuration and publish pages restricted to specific people. The design is deferred; pages are built so a server-side authorization check can be added per controller/action without restructuring.
 
@@ -469,13 +478,16 @@ On `SCPReplyIDReport`, record and log: device ID/model, firmware, serial, MAC, `
 ```
 1107 SCP device spec → 1105 cardholder DB spec → 1116 DST → 302 time
 → 108 MSP1 driver(s) → 109 SIO (enable = OFF) → 110 inputs → 111 outputs → 112 readers
-→ 113 monitor points → 114 control points → 115 ACRs → 109 SIO again (enable = ON)
+→ 113 monitor points → 114 control points → 115 ACRs → 109 SIO again (enable = ON) → 308 ACR mode per ACR
+  (clears of removed objects, §3.7 rule 3a, run inside the same steps: 109 off, 112 OSDP clear, 113/114/115 with SIO −1, 308 mode 1)
 → 1102 card formats → 1104 holidays → 3103 time zones → 2116 access levels → 8304 cards
 → 1852 write config marker (RMS) → 211 save host (4) and card (5) databases to flash
 → 401/403/404/407 status checks → 303 enable transactions (if disabled)
 ```
 
 Sending 109 first with `enable` off and again after 115 with `enable` on avoids spurious change-of-state transactions (SDK spec §5.15).
+
+**308 after 115 (2026-11-30):** 115 `default_mode` is "the mode the ACR is set to under warm start" (SDK §8.2 field 33); the current mode changes only with bit 7 (firmware-dependent) or command 308. Without it, publishing "Card only → Locked" would leave the door in Card only until the controller restarts. The download therefore ends with 308 per ACR (entry and paired exit ACR) = the door's access mode. Side effect: a download resets a temporary mode an operator set with 308 — acceptable, because a download runs only when the published version changes.
 
 ### 6.2 Time
 
@@ -536,6 +548,11 @@ catalog). Defaults: general inputs normally open, Tamper / AC fail / Battery fai
 (→ command 113) is switched on per input once the installer confirms the wiring
 (`docs/plans/tamper-ac-battery-inputs.md`). Relays default to a 1 s pulse (→ command 114 for auxiliary use).
 
+**Door inputs are never monitor points (2026-11-30):** a door contact or exit button is read by its door's ACR (9:x door
+events, 8:x REX). A monitor point on the same input would report every door cycle a second time as 7:x. The domain
+clears *Monitored* when an input becomes a door contact / exit button and refuses to monitor it while a door uses it;
+the compiler skips such inputs (113), matching the workspace's point roles (`PointRoles`).
+
 ---
 
 ## 7. VL70LF reader and door
@@ -552,13 +569,30 @@ catalog). Defaults: general inputs normally open, Tamper / AC fail / Battery fai
 | osdp_flags | bits 0–2 baud, bit 3 no-discover, bit 4 tracing, bits 5–6 address, bit 7 Secure Channel | `0` = defaults (9600 baud, address 0) |
 
 ```
-# VL70LF IN on SIO 0 reader 0, OSDP defaults
-112 0 <scp> 0 0 0 0 7 0
-# VL70LF OUT on SIO 0 reader 1, OSDP, 9600, address 1, Secure Channel → 1 | (1<<5) | 0x80 = 161
-112 0 <scp> 0 1 0 0 7 161
+# VL70LF IN on SIO 0 reader 0, OSDP, 9600, address 0 (what the compiler sends: dt_fmt 1, baud code always explicit)
+112 0 <scp> 0 0 1 0 7 1 0
+# VL70LF OUT on SIO 0 reader 1, OSDP, 9600, address 1, Secure Channel → 1 + (1<<5) + 0x08 + 0x80 = 169
+112 0 <scp> 0 1 1 0 7 169 0
 ```
 
 Target for production: **OSDP Secure Channel ON** (bit 7). For first bring-up use defaults + tracing (bit 4) to diagnose.
+
+**Secure Channel = "no discover" + linking (2026-11-30).** HID's sample `04_four_osdp_readers.ini` sets Secure Channel
+together with **no discover** (0x08; flags 140 / 172) and then puts each ACR into **linking mode** with **308 mode 29**
+(30 aborts; SDK §8.8), which pairs the reader with the controller. The compiler therefore adds 0x08 whenever Secure
+Channel is on, and the Readers view offers **Link reader / Abort linking** for an OSDP Secure Channel reader on an
+access point (published). It is an operational command through the outbox (§3.7 rule 9), sent to the reader's ACR
+(entry ACR or paired exit ACR); "Done" means the controller accepted 308 — linking then ends by itself when the reader
+is linked or the controller's linking time runs out. Link once after publishing and again after replacing a reader.
+Bench: open item 18.
+
+**Reader terminal rules (2026-11-30; open item 14).** Slots 0 / 1 are the READER 1 / READER 2 terminals; slots 2 / 3
+are a second OSDP device on the same terminals. The domain (`ReaderTerminals`) refuses: a Wiegand reader on slot 2 / 3;
+a Wiegand reader sharing a terminal with any other reader; two OSDP readers on one terminal with the same address or
+different speeds (one RS-485 line). The workspace flags older data that breaks these rules.
+
+**Keypad:** *Reader has a keypad* is kept for OSDP readers too. It changes 112 only for Wiegand (`keypad_mode` 2);
+for OSDP it only tells the access point checks that a PIN mode can work there.
 
 **Fallback (Wiegand):** `112 0 <scp> 0 0 1 <keypad> 1 0` (`dt_fmt` 1, LED mode 1 bicolor).
 
@@ -580,7 +614,7 @@ Target for production: **OSDP Secure Channel ON** (bit 7). For first bring-up us
 | **dc_held** | **150–300** | Door-held-open alert 5–10 min (MoM). SDK §8.2: unit is **2 seconds** (1–32767); the UI stores seconds and the compiler sends seconds ÷ 2. |
 | rex0 | SIO 0 input 1 | |
 | cd_format | bitmap of defined formats | |
-| default_mode | 5 card only (POC) | 8 = card or PIN if VL70LF has keypad |
+| default_mode | 5 card only (POC) | 8 = card or PIN if VL70LF has keypad. Mode after a warm start only — the download follows 115 with **308** = same mode (§6.1) |
 | offline_mode | per security decision (§12) | MoM: local activation during outages is open |
 
 ### 7.4 Card formats — Command 1102
@@ -673,7 +707,7 @@ Unknown types are persisted raw and logged, never dropped.
 
 **Development database:** local SQL Server default instance (`localhost`, MSSQLSERVER), Windows Authentication, database **`AccessControl_poc`**. Connection string key `ConnectionStrings:AccessControl`, supplied via user-secrets in Web and Gateway — never committed. (User decision, overrides the standards' "SQL Server in a container" default.)
 
-Minimum tables for the POC: `Sites` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `GatewayDriverStates` ✅ (Gateway-written: driver start values, heartbeat, §5.3), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Schedules`, `Holidays`, `AccessLevels`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` (outbox: intent, status Pending/Sent/Succeeded/Failed, driver tag, NAK reason, attempts). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
+Minimum tables for the POC: `Sites` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `GatewayDriverStates` ✅ (Gateway-written: driver start values, heartbeat, §5.3), `ScpHardwareStates` ✅ (Gateway-written: last 404 / 407 status per SIO, input, relay, reader, door; step 4c), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Schedules`, `Holidays`, `AccessLevels`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` ✅ (outbox: intent = kind + ACR + target name, status Pending/Sent/Succeeded/Failed, session driver ID + tag, failure reason, requested by / at; migration `AddControllerCommands`, which also recompiled every version and un-monitored door inputs; first kind = OSDP reader linking, 2026-11-30). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
 
 ---
 
@@ -722,11 +756,12 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | 6 | Offline mode policy (`offline_mode`) and local activation during outages | SANS Security |
 | 7 | Exact `dc_held` value (5 or 10 min); unit resolved: 2-second units (SDK §8.2) | SANS Security |
 | 8 | IP Client TLS certificate strategy for production (263 / 775 / 1287 mutual TLS, peer certificate) | NERA / SANS IT |
-| 14 | Reader number ↔ board terminal: the application assumes reader 0 = READER 1, reader 1 = READER 2; slots 2-3 (`nReaders = 4`) allowed but their physical meaning (second OSDP device on a terminal?) is unconfirmed. Evidence (2026-11-25): HID's `04_four_osdp_readers.ini` wires reader 0 / 2 to port 1 and 1 / 3 to port 2, at OSDP address 0 / 1 — i.e. slots 2-3 are the second OSDP device on each terminal. Confirm on the bench | NERA on receipt |
+| 14 | Reader number ↔ board terminal: the application assumes reader 0 = READER 1, reader 1 = READER 2; slots 2-3 (`nReaders = 4`) allowed but their physical meaning (second OSDP device on a terminal?) is unconfirmed. Evidence (2026-11-25): HID's `04_four_osdp_readers.ini` wires reader 0 / 2 to port 1 and 1 / 3 to port 2, at OSDP address 0 / 1 — i.e. slots 2-3 are the second OSDP device on each terminal. Since 2026-11-30 the domain enforces this reading (§7.1 terminal rules). Confirm on the bench | NERA on receipt |
 | 15 | ✅ **Resolved 2026-11-24** — door with an exit reader = two **paired ACRs** (SDK §8.1.3; `altrdr_*` is for two read heads on one side, not in/out). See §4 and `docs/plans/step-4-publish-and-provisioning.md` §4.1 | — |
 | 13 | Bench-verify **1116 with no DST**: the Gateway sends one past entry (2000-01-01 → 2000-01-02) because HID requires 1116 before the first 302 on every IP Client connection; confirm the controller returns OK (a NAK is logged and the sequence continues) | NERA on receipt |
 | 12 | Bench-verify the SCP ID flow: after **318** on an adopted controller, does the driver use the new ID only after reconnect (detach 208 → reconnect)? | NERA on receipt |
 | 16 | ✅ **Decided 2026-11-25: option A, implemented in 4a** — 19 sent at driver start (range 10000–10999), `Scp.MaxScpNumber` = 9999, sessions addressed by driver ID and identified by serial; bench: a pending controller should receive an ID from the range (item 17). Background: the driver gives an IP Client controller its programmed ID if free, else the first free ID (SDK §14.11), so a factory-new controller (ID 1) can take an ID equal to a record's SCP number while that controller is offline, and a later **1013** for an IP Server record with that number would conflict. Proposal: send **19** at driver start with default flags and range **10000–10999**; lower `Scp.MaxScpNumber` from 16383 to **9999** (today's domain limit overlaps the range — dev data: SCP 1234, fine); create IP Server SCPs before the listener opens; always address a session by its driver ID and identify by serial (§5.0 rules 3–5). Alternative: flag **No Hw ID** (always assign from the range) — no collisions at all, but driver IDs then never equal record numbers and **318** loses its purpose. | Decision: us (4a); bench: NERA |
+| 18 | Bench-verify the 2026-11-30 SDK-review changes: (a) 308 after 115 changes the current ACR mode (407 mode); (b) a cleared ACR (115 all links −1, 308 mode 1) neither reads nor unlocks; 113 / 114 with SIO −1 stop the point; 109 `enable` 0 stops polling a removed board; (c) 112 LED mode 10 clears an OSDP slot before a Wiegand 112; (d) Secure Channel VL70LF: flags + 0x08, Link reader (308 mode 29) pairs it, reader online with Secure Channel in 407, and how long linking mode stays open | NERA on receipt |
 | 17 | Bench-confirm **mixed mode** (low risk — SDK §5.3.2 shows both channel types in one driver): one IP Client and one IP Server X1100 on the same Gateway at the same time, both accepted and reporting events; a pending controller receives an ID from the cmd 19 range | NERA on receipt |
 
 ---

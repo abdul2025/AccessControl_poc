@@ -11,7 +11,7 @@ namespace AccessControl.Web.Features.Scps;
 public sealed partial class ScpsController
 {
     [HttpPost]
-    public async Task<IActionResult> Publish(Guid id, string? rowVersion, CancellationToken cancellationToken)
+    public async Task<IActionResult> Publish(Guid id, string? rowVersion, string? returnUrl, CancellationToken cancellationToken)
     {
         Result<int> result = TryDecodeRowVersion(rowVersion, out var expected)
             ? await scpService.PublishAsync(id, expected, cancellationToken)
@@ -32,7 +32,8 @@ public sealed partial class ScpsController
                 $"Version {result.Value} published. The Gateway applies it the next time the controller is connected.";
         }
 
-        return RedirectToAction(nameof(Details), new { id });
+        // Back to where Publish was pressed (Details or the workspace's Review view); only local URLs are accepted.
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpGet]

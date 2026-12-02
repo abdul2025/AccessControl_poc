@@ -1,0 +1,166 @@
+@model ScpWorkspaceViewModel
+@{
+    var ws = Model.Workspace;
+    var scp = Model.Scp;
+    var hasReaderBoards = ws.Sios.Any(sio => sio.ReaderSlots > 0);
+}
+
+<div class="ws-view-head">
+    <div>
+        <h2>Readers</h2>
+        <p class="ws-lead">
+            Card readers on the READER 1 / READER 2 terminals of the built-in board or an X100. A reader opens nothing on
+            its own: add it to an access point as the entry or exit reader.
+        </p>
+    </div>
+    @if (hasReaderBoards)
+    {
+        <a class="button button--primary" asp-action="AddReader" asp-route-id="@scp.Id" data-modal>+ Add a reader</a>
+    }
+</div>
+
+@if (ws.Readers.Count == 0)
+{
+    <div class="ws-empty">No readers yet. Add the VL70LF on READER 1 of the built-in board to start.</div>
+}
+else
+{
+    <div class="ws-cards">
+        @foreach (var reader in ws.Readers)
+        {
+            var r = reader.Reader;
+            <article class="ws-card" id="reader-@r.Id">
+                <div style="display: flex; gap: 1rem; align-items: flex-start">
+                    <partial name="_IlluReader" model="reader" />
+                    <div style="min-width: 0; flex: 1">
+                        <div class="ws-card__head" style="margin-bottom: 0.4rem">
+                            <div>
+                                <h3>@r.Name</h3>
+                                <p class="ws-card__sub">@ScpLabels.ToLabel(r.Model) · @reader.Terminal · SIO @r.SioNumber</p>
+                                @if (r.Description is { } description)
+                                {
+                                    <p style="margin: 0.25rem 0 0; font-size: 0.86rem">@description</p>
+                                }
+                            </div>
+                        </div>
+                        <dl class="ws-facts">
+                            <dt>Interface</dt>
+                            <dd>
+                                @ScpLabels.ToLabel(r.Interface)
+                                @if (r.Interface == ReaderInterface.Osdp)
+                                {
+                                    @: · address @r.OsdpAddress · @ScpLabels.ToLabel(r.OsdpBaudRate) baud@(r.SecureChannel ? " · Secure Channel" : "")
+                                }
+                                else if (r.HasKeypad)
+                                {
+                                    @: · keypad
+                                }
+                            </dd>
+                            <dt>Access point</dt>
+                            <dd>
+                                @if (reader.Door is { } door)
+                                {
+                                    <a href="@Model.ViewUrl(Url, WorkspaceViews.Doors)#door-@door.Number">Access point @door.Number · @door.Name</a> <span class="ws-card__sub">(@door.Use.ToLowerInvariant())</span>
+                                }
+                                else
+                                {
+                                    <span class="ws-chip ws-chip--alarm">Not on an access point</span>
+                                }
+                            </dd>
+                            <dt>Status</dt>
+                            <dd>
+                                @if (reader.Status is { } status)
+                                {
+                                    <span class="ws-led ws-led--@WorkspaceLabels.ToCss(status.Tone)" title="Reported @AuditDisplay.Format(status.ReportedAtUtc)">@status.Text</span>
+                                }
+                                else
+                                {
+                                    <span class="ws-led ws-led--none">No report yet</span>
+                                }
+                            </dd>
+                        </dl>
+                        <div class="ws-card__actions" style="margin-top: 0.6rem">
+                            <a asp-action="EditReader" asp-route-id="@scp.Id" asp-route-readerId="@r.Id" data-modal>Edit</a>
+                            <a asp-action="RemoveReader" asp-route-id="@scp.Id" asp-route-readerId="@r.Id" data-modal>Remove</a>
+                        </div>
+                        @if (r.Interface == ReaderInterface.Osdp && r.SecureChannel && reader.Door is not null)
+                        {
+                            @* 308 mode 29 / 30 on the reader's ACR (SDK §8.8; HID sample 04_four_osdp_readers). Operational: sent via the command outbox. *@
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.5rem">
+                                <form method="post" asp-action="LinkReader" asp-route-id="@scp.Id" asp-route-readerId="@r.Id" asp-route-start="true">
+                                    <button type="submit" class="button button--secondary">Link reader</button>
+                                </form>
+                                <form method="post" asp-action="LinkReader" asp-route-id="@scp.Id" asp-route-readerId="@r.Id" asp-route-start="false">
+                                    <button type="submit" class="button button--secondary">Abort linking</button>
+                                </form>
+                                <span class="ws-card__sub">Secure Channel: link once after publishing, and again after replacing the reader.</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+}
+
+@if (Model.Commands.Count > 0)
+{
+    <div class="ws-card" style="margin-top: 1rem">
+        <h3 style="font-size: 1rem; margin: 0 0 0.4rem">Reader linking requests</h3>
+        <p class="ws-card__sub" style="margin: 0 0 0.5rem">
+            "Done" means the controller accepted the command and started (or stopped) linking mode; it ends by itself once the
+            reader is linked or the controller's linking time runs out. Live status shows whether the reader is online.
+        </p>
+        <table class="ws-table">
+            <thead><tr><th>Requested</th><th>Reader</th><th>Action</th><th>Result</th></tr></thead>
+            <tbody>
+                @foreach (var command in Model.Commands)
+                {
+                    <tr>
+                        <td>@AuditDisplay.Format(command.RequestedAtUtc)</td>
+                        <td>@command.TargetName <span class="ws-card__sub">(ACR @command.AcrNumber)</span></td>
+                        <td>@(command.Kind == AccessControl.Domain.Enums.ControllerCommands.ControllerCommandKind.StartReaderLinking ? "Link" : "Abort linking")</td>
+                        <td>
+                            @switch (command.Status)
+                            {
+                                case AccessControl.Domain.Enums.ControllerCommands.ControllerCommandStatus.Pending:
+                                    <span class="ws-led ws-led--none">Waiting for the controller</span>
+                                    break;
+                                case AccessControl.Domain.Enums.ControllerCommands.ControllerCommandStatus.Sent:
+                                    <span class="ws-led ws-led--none">Sent, waiting for the answer</span>
+                                    break;
+                                case AccessControl.Domain.Enums.ControllerCommands.ControllerCommandStatus.Succeeded:
+                                    <span class="ws-led ws-led--ok">Done</span>
+                                    break;
+                                default:
+                                    <span class="ws-led ws-led--fault" title="@command.FailureReason">Failed</span> <span class="ws-card__sub">@command.FailureReason</span>
+                                    break;
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<div class="ws-grid-2" style="margin-top: 1rem">
+    <div class="ws-card">
+        <h3 style="font-size: 1rem; margin: 0 0 0.4rem">Wiring an OSDP reader</h3>
+        <ul style="margin: 0; padding-left: 1.1rem; font-size: 0.9rem">
+            <li>Two 2-conductor cables: one for power (18 AWG), one for RS-485 data (24 AWG, shielded twisted pair).</li>
+            <li>Over 200 ft (61 m) or with interference: a 120 Ω resistor across the RS-485 ends.</li>
+            <li>Wiegand cable can be reused for OSDP, but may not meet RS-485 twisted-pair needs — best on short runs.</li>
+            <li>A second OSDP reader on the same terminal uses a different OSDP address (HID's four-reader sample: 0 and 1).</li>
+        </ul>
+        <p class="ws-source" style="margin-top: 0.5rem">Source: X1100 installation guide PLT-04233 §4; reader slots 2-3 per HID sample 04_four_osdp_readers (spec open item 14).</p>
+    </div>
+    <div class="ws-card">
+        <h3 style="font-size: 1rem; margin: 0 0 0.4rem">VL70LF</h3>
+        <p style="margin: 0; font-size: 0.9rem">
+            The HID Aero documents do not describe the VL70LF. Its interface, OSDP address and baud, Secure Channel and
+            keypad support come from its datasheet (spec open item 1). Live status shows whether the controller sees it
+            online once the configuration is applied.
+        </p>
+    </div>
+</div>

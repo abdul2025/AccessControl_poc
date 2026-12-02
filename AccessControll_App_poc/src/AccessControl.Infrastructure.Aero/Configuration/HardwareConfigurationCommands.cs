@@ -95,6 +95,15 @@ internal static class HardwareConfigurationCommands
         device_id = 0,
     };
 
+    /// <summary>
+    /// Command 112 with LED drive mode 10 (IDRDR_L_CLR_OSDP, SDK §6.7): removes the OSDP configuration of a reader slot
+    /// that no longer has an OSDP reader, so the controller stops polling it.
+    /// </summary>
+    public static CC_RDR ClearOsdpReader(short scpNumber, short sioNumber, short readerNumber) =>
+        Reader(scpNumber, sioNumber, readerNumber, dataFormat: 0, keypadMode: 0, ledDriveMode: ClearOsdpLedDriveMode, osdpFlags: 0);
+
+    private const short ClearOsdpLedDriveMode = 10;
+
     public static CC_MP MonitorPoint(short scpNumber, short monitorPointNumber, short sioNumber, short inputNumber) => new()
     {
         lastModified = 0,
@@ -117,4 +126,30 @@ internal static class HardwareConfigurationCommands
         op_number = outputNumber,
         dflt_pulse = pulseSeconds,
     };
+
+    /// <summary>Command 113 with SIO −1: "removes physical link to input point" (SDK §7.2) — the monitor point stops reporting.</summary>
+    public static CC_MP ClearMonitorPoint(short scpNumber, short monitorPointNumber) => MonitorPoint(scpNumber, monitorPointNumber, NotUsed, 0);
+
+    /// <summary>Command 114 with SIO −1: "removes physical link to output point" (SDK §7.3) — the host can no longer drive that relay through it.</summary>
+    public static CC_CP ClearControlPoint(short scpNumber, short controlPointNumber) => ControlPoint(scpNumber, controlPointNumber, NotUsed, 0, 1);
+
+    /// <summary>
+    /// Command 308 (SDK §8.8): sets the ACR's current mode. 115 <c>default_mode</c> applies only at the controller's
+    /// next warm start, so a changed access mode takes effect only with 308. Also used for OSDP linking (29 / 30).
+    /// </summary>
+    public static CC_ACRMODE AcrMode(short scpNumber, short acrNumber, short mode) => new()
+    {
+        scp_number = scpNumber,
+        acr_number = acrNumber,
+        acr_mode = mode,
+        nAuthModFlags = 0,
+        nExtFeatureType = 0,
+    };
+
+    /// <summary>308 acr_mode 1: disable the ACR, no REX (SDK §8.8) — used for ACR numbers no longer in the configuration.</summary>
+    public const short AcrModeDisabled = 1;
+
+    /// <summary>308 acr_mode 29 / 30: start / abort OSDP linking mode (SDK §8.8; HID sample 04_four_osdp_readers).</summary>
+    public const short AcrModeStartLinking = 29;
+    public const short AcrModeAbortLinking = 30;
 }

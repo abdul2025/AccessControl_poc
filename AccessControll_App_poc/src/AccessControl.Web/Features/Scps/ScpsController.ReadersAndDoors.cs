@@ -62,6 +62,7 @@ public sealed partial class ScpsController
             OsdpBaudRate = reader.OsdpBaudRate,
             SecureChannel = reader.SecureChannel,
             HasKeypad = reader.HasKeypad,
+            Description = reader.Description,
             RowVersion = Convert.ToBase64String(scp.Value.RowVersion),
         };
         FillReaderForm(form, scp.Value, "Edit reader");
@@ -116,10 +117,10 @@ public sealed partial class ScpsController
         var form = new DoorFormViewModel
         {
             Number = dto.NextFreeDoorNumber,
-            Name = dto.NextFreeDoorNumber is { } number ? $"Door {number}" : string.Empty,
+            Name = dto.NextFreeDoorNumber is { } number ? $"Access point {number}" : string.Empty,
             RowVersion = Convert.ToBase64String(dto.RowVersion),
         };
-        FillDoorForm(form, dto, "Add door", editingDoorId: null);
+        FillDoorForm(form, dto, "Add access point", editingDoorId: null);
         return FormView(nameof(AddDoor), form);
     }
 
@@ -129,12 +130,12 @@ public sealed partial class ScpsController
         var rowVersion = ReadRowVersion(form.RowVersion);
         if (!ModelState.IsValid)
         {
-            return await DoorFormAsync(id, nameof(AddDoor), "Add door", null, form, StatusCodes.Status422UnprocessableEntity, cancellationToken);
+            return await DoorFormAsync(id, nameof(AddDoor), "Add access point", null, form, StatusCodes.Status422UnprocessableEntity, cancellationToken);
         }
 
         var result = await scpService.AddDoorAsync(id, ToDto(form, rowVersion), cancellationToken);
-        return await ChildResultAsync(id, result, "Door added.", "doors",
-            () => DoorFormAsync(id, nameof(AddDoor), "Add door", null, form, StatusFor(result.ErrorCode!), cancellationToken));
+        return await ChildResultAsync(id, result, "Access point added.", "doors",
+            () => DoorFormAsync(id, nameof(AddDoor), "Add access point", null, form, StatusFor(result.ErrorCode!), cancellationToken));
     }
 
     [HttpGet]
@@ -159,9 +160,10 @@ public sealed partial class ScpsController
             StrikeMaxSeconds = door.StrikeMaxSeconds,
             HeldOpenSeconds = door.HeldOpenSeconds,
             AccessMode = door.AccessMode,
+            Type = door.Type,
             RowVersion = Convert.ToBase64String(scp.Value.RowVersion),
         };
-        FillDoorForm(form, scp.Value, "Edit door", doorId);
+        FillDoorForm(form, scp.Value, "Edit access point", doorId);
         return FormView(nameof(EditDoor), form);
     }
 
@@ -171,12 +173,12 @@ public sealed partial class ScpsController
         var rowVersion = ReadRowVersion(form.RowVersion);
         if (!ModelState.IsValid)
         {
-            return await DoorFormAsync(id, nameof(EditDoor), "Edit door", doorId, form, StatusCodes.Status422UnprocessableEntity, cancellationToken);
+            return await DoorFormAsync(id, nameof(EditDoor), "Edit access point", doorId, form, StatusCodes.Status422UnprocessableEntity, cancellationToken);
         }
 
         var result = await scpService.UpdateDoorAsync(id, doorId, ToDto(form, rowVersion), cancellationToken);
-        return await ChildResultAsync(id, result, "Door updated.", "doors",
-            () => DoorFormAsync(id, nameof(EditDoor), "Edit door", doorId, form, StatusFor(result.ErrorCode!), cancellationToken));
+        return await ChildResultAsync(id, result, "Access point updated.", "doors",
+            () => DoorFormAsync(id, nameof(EditDoor), "Edit access point", doorId, form, StatusFor(result.ErrorCode!), cancellationToken));
     }
 
     [HttpGet]
@@ -194,7 +196,7 @@ public sealed partial class ScpsController
             ? await scpService.RemoveDoorAsync(id, doorId, expected, cancellationToken)
             : Result.Failure(ScpErrors.ConcurrencyConflict, ScpErrors.ConcurrencyConflictMessage);
 
-        return await RemoveResultAsync(id, result, "Door removed.", "doors", nameof(RemoveDoor),
+        return await RemoveResultAsync(id, result, "Access point removed.", "doors", nameof(RemoveDoor),
             () => LoadRemoveDoorAsync(id, doorId, cancellationToken), new { id, doorId });
     }
 
@@ -210,6 +212,7 @@ public sealed partial class ScpsController
         form.OsdpBaudRate ?? OsdpBaudRate.Baud9600,
         form.SecureChannel,
         form.HasKeypad,
+        form.Description,
         rowVersion);
 
     private static DoorWriteDto ToDto(DoorFormViewModel form, byte[] rowVersion) => new(
@@ -224,6 +227,7 @@ public sealed partial class ScpsController
         form.StrikeMaxSeconds!.Value,
         form.HeldOpenSeconds!.Value,
         form.AccessMode!.Value,
+        form.Type ?? AccessPointType.Door,
         rowVersion);
 
     private static void FillReaderForm(ReaderFormViewModel form, ScpDto scp, string title)
@@ -356,7 +360,7 @@ public sealed partial class ScpsController
             DisplayName(scp.Value),
             $"Remove reader {reader.Name}?",
             $"SIO {reader.SioNumber}, reader {reader.Number} · {ScpLabels.ToLabel(reader.Model)} · {ScpLabels.ToLabel(reader.Interface)}",
-            door is null ? null : $"Door {door.Number} — {door.Name} uses this reader. Remove the door or choose another reader first.",
+            door is null ? null : $"Access point {door.Number} — {door.Name} uses this reader. Remove the access point or choose another reader first.",
             Convert.ToBase64String(scp.Value.RowVersion));
     }
 
@@ -371,8 +375,8 @@ public sealed partial class ScpsController
         return new RemoveItemViewModel(
             id,
             DisplayName(scp.Value),
-            $"Remove door {door.Number} — {door.Name}?",
-            $"Reader {door.EntryReaderName} · lock {door.LockOutputName}. Its reader and points become free for other doors.",
+            $"Remove access point {door.Number} — {door.Name}?",
+            $"Reader {door.EntryReaderName} · lock {door.LockOutputName}. Its reader and points become free for other access points.",
             null,
             Convert.ToBase64String(scp.Value.RowVersion));
     }

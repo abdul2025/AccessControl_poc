@@ -58,7 +58,9 @@ internal sealed partial class ConfigurationCompileService(
         CompiledConfiguration compiled;
         try
         {
-            compiled = ScpConfigurationCompiler.Compile(ScpSnapshotBuilder.FromJson(version.SnapshotJson));
+            compiled = ScpConfigurationCompiler.Compile(
+                ScpSnapshotBuilder.FromJson(version.SnapshotJson),
+                version.EarlierSnapshotsJson.Select(ScpSnapshotBuilder.FromJson).ToList());
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

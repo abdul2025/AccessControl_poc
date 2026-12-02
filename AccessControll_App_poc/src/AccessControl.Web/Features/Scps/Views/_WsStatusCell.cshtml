@@ -1,0 +1,9 @@
+@model ElementStatusDto?
+@if (Model is { } status)
+{
+    <span class="ws-led ws-led--@WorkspaceLabels.ToCss(status.Tone)" title="Reported @AuditDisplay.Format(status.ReportedAtUtc)">@status.Text</span>
+}
+else
+{
+    <span class="ws-led ws-led--none">No report</span>
+}

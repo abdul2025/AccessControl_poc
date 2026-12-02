@@ -31,6 +31,12 @@ public interface IScpService
 
     // Hardware layout (SIO panels and their points) — changed only through the controller aggregate.
 
+    /// <summary>The hardware workspace: draft with roles and checks, changes since the last version, live state.</summary>
+    Task<Result<ScpWorkspaceDto>> GetWorkspaceAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Monitor (or stop monitoring) the TAMPER / AC FAIL / BATT FAIL inputs of one SIO in one step.</summary>
+    Task<Result> SetEnclosureMonitoringAsync(Guid scpId, Guid sioId, bool monitored, byte[] rowVersion, CancellationToken cancellationToken);
+
     Task<Result> AddSioAsync(Guid scpId, AddSioDto dto, CancellationToken cancellationToken);
 
     Task<Result> UpdateSioAsync(Guid scpId, Guid sioId, UpdateSioDto dto, CancellationToken cancellationToken);

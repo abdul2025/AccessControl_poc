@@ -230,7 +230,20 @@ public sealed partial class ScpsController
     private static string HardwareSummary(SioPanelDto panel) =>
         $"{ScpLabels.ToLabel(panel.Model)} · {ScpLabels.ToLabel(panel.Port)} · address {panel.Address}";
 
-    private string DetailsUrl(Guid id, string anchor) => $"{Url.Action(nameof(Details), new { id })}#{anchor}";
+    /// <summary>
+    /// After a save: back to the page the modal was opened from (a workspace view), or — full-page fallback — the
+    /// workspace view for that part of the hardware.
+    /// </summary>
+    private string DetailsUrl(Guid id, string anchor) => ModalReturnUrl ?? Url.Action(nameof(Workspace), new
+    {
+        id,
+        view = anchor switch
+        {
+            "readers" => WorkspaceViews.Readers,
+            "doors" => WorkspaceViews.Doors,
+            _ => WorkspaceViews.Boards,
+        },
+    })!;
 
     /// <summary>A missing or malformed row version is reported as a concurrency problem (the form was not loaded properly).</summary>
     private byte[] ReadRowVersion(string? value)

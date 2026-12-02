@@ -1,0 +1,8 @@
+@model (string Label, int Used, int Total)
+@{
+    var percent = Model.Total > 0 ? Math.Round(100.0 * Model.Used / Model.Total) : 0;
+}
+<div class="ws-meter">
+    <div class="ws-meter__top"><span>@Model.Label</span><b>@(Model.Total > 0 ? $"{Model.Used}/{Model.Total}" : "—")</b></div>
+    <div class="ws-meter__bar" role="presentation"><i style="width: @(percent.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
+</div>

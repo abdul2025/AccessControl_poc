@@ -1,0 +1,82 @@
+@model DoorPlanModel
+@*
+    Plan view of an access point with the parts the controller uses: entry reader outside, exit reader or exit button
+    inside, lock relay and contact on the frame. The opening is drawn by type (door, gate, turnstile, barrier) — a
+    display choice only. A part that is not chosen is drawn dashed. data-part / data-type attributes let
+    hardware-workspace.js update the same drawing live inside the access point form.
+*@
+@{
+    var colour = $"var(--d{Model.ColorIndex % 6})";
+    string Fill(string? value) => value is null ? "transparent" : colour;
+    string Stroke(string? value) => value is null ? "var(--ws-line-strong)" : colour;
+    string Dash(string? value) => value is null ? "3 3" : "0";
+    string Text(string? value) => value is null ? "var(--ws-faint)" : "var(--ws-text)";
+    string? Hidden(AccessPointType type) => Model.Type == type ? null : "display:none";
+}
+<svg class="illus" viewBox="-80 0 440 170" role="img" aria-label="@ScpLabels.ToLabel(Model.Type) plan: entry reader @(Model.EntryReader ?? "not chosen"), lock @(Model.Lock ?? "not chosen"), contact @(Model.Contact ?? "none"), @(Model.ExitReader is not null ? $"exit reader {Model.ExitReader}" : $"exit button {Model.ExitButton ?? "none"}")" data-door-plan data-colour="@colour">
+    <text x="-70" y="18" fill="var(--ws-faint)" font-size="9" font-weight="700" letter-spacing="1.5">OUTSIDE</text>
+    <text x="-70" y="162" fill="var(--ws-faint)" font-size="9" font-weight="700" letter-spacing="1.5">INSIDE</text>
+    @* Wall (or kerb) with an opening. *@
+    <rect x="-80" y="80" width="218" height="9" fill="#d0d5da" />
+    <rect x="222" y="80" width="138" height="9" fill="#d0d5da" />
+
+    @* Door: one leaf swinging inwards. *@
+    <g data-type="Door" style="@Hidden(AccessPointType.Door)">
+        <line x1="140" y1="85" x2="196" y2="141" stroke="var(--ws-text)" stroke-width="4" stroke-linecap="round" />
+        <path d="M220 85 A80 80 0 0 1 196 141" fill="none" stroke="var(--ws-line-strong)" stroke-dasharray="3 3" />
+    </g>
+    @* Gate: two leaves swinging inwards. *@
+    <g data-type="Gate" style="@Hidden(AccessPointType.Gate)">
+        <line x1="140" y1="85" x2="168" y2="123" stroke="var(--ws-text)" stroke-width="4" stroke-linecap="round" />
+        <line x1="220" y1="85" x2="192" y2="123" stroke="var(--ws-text)" stroke-width="4" stroke-linecap="round" />
+        <path d="M180 85 A40 40 0 0 1 168 123 M180 85 A40 40 0 0 0 192 123" fill="none" stroke="var(--ws-line-strong)" stroke-dasharray="3 3" />
+        @for (var bar = 0; bar < 4; bar++)
+        {
+            <line x1="@(147 + bar * 6)" y1="@(95 + bar * 8)" x2="@(151 + bar * 6)" y2="@(92 + bar * 8)" stroke="var(--ws-text)" stroke-width="1.4" />
+        }
+    </g>
+    @* Turnstile: a cabinet each side and a three-arm rotor in the lane. *@
+    <g data-type="Turnstile" style="@Hidden(AccessPointType.Turnstile)">
+        <rect x="140" y="66" width="12" height="38" rx="3" fill="#aab3bc" />
+        <rect x="208" y="66" width="12" height="38" rx="3" fill="#aab3bc" />
+        <circle cx="180" cy="85" r="20" fill="none" stroke="var(--ws-line-strong)" stroke-dasharray="3 3" />
+        <circle cx="180" cy="85" r="4" fill="var(--ws-text)" />
+        <path d="M180 85 L180 65 M180 85 L197 95 M180 85 L163 95" stroke="var(--ws-text)" stroke-width="3.5" stroke-linecap="round" />
+    </g>
+    @* Barrier: a post and a striped boom across the lane. *@
+    <g data-type="Barrier" style="@Hidden(AccessPointType.Barrier)">
+        <rect x="132" y="72" width="16" height="26" rx="3" fill="#aab3bc" />
+        <rect x="146" y="81" width="74" height="7" rx="3.5" fill="#ffffff" stroke="var(--ws-text)" stroke-width="1.2" />
+        @for (var stripe = 0; stripe < 5; stripe++)
+        {
+            <rect x="@(152 + stripe * 14)" y="81" width="7" height="7" fill="#cf222e" />
+        }
+        <path d="M148 84 A72 72 0 0 0 214 50" fill="none" stroke="var(--ws-line-strong)" stroke-dasharray="3 3" />
+    </g>
+
+    <g data-part="entry">
+        <rect x="110" y="40" width="16" height="26" rx="4" fill="@Fill(Model.EntryReader)" stroke="@Stroke(Model.EntryReader)" stroke-width="1.6" stroke-dasharray="@Dash(Model.EntryReader)" />
+        <text x="102" y="50" text-anchor="end" font-size="10" font-weight="600" fill="@Text(Model.EntryReader)">Entry reader</text>
+        <text x="102" y="63" text-anchor="end" font-size="9" fill="@Text(Model.EntryReader)" data-label>@(Model.EntryReader ?? "not chosen")</text>
+    </g>
+    <g data-part="lock">
+        <rect x="224" y="62" width="11" height="17" rx="2" fill="@Fill(Model.Lock)" stroke="@Stroke(Model.Lock)" stroke-width="1.6" stroke-dasharray="@Dash(Model.Lock)" />
+        <text x="244" y="62" font-size="10" font-weight="600" fill="@Text(Model.Lock)">Lock</text>
+        <text x="244" y="75" font-size="9" fill="@Text(Model.Lock)" data-label>@(Model.Lock ?? "not chosen")</text>
+    </g>
+    <g data-part="contact">
+        <rect x="224" y="91" width="11" height="11" rx="2" fill="@Fill(Model.Contact)" stroke="@Stroke(Model.Contact)" stroke-width="1.6" stroke-dasharray="@Dash(Model.Contact)" />
+        <text x="244" y="99" font-size="10" font-weight="600" fill="@Text(Model.Contact)">Contact</text>
+        <text x="244" y="112" font-size="9" fill="@Text(Model.Contact)" data-label>@(Model.Contact ?? "none")</text>
+    </g>
+    <g data-part="exit" style="@(Model.ExitReader is null ? "display:none" : null)">
+        <rect x="110" y="104" width="16" height="26" rx="4" fill="@Fill(Model.ExitReader)" stroke="@Stroke(Model.ExitReader)" stroke-width="1.6" stroke-dasharray="@Dash(Model.ExitReader)" />
+        <text x="102" y="114" text-anchor="end" font-size="10" font-weight="600" fill="@Text(Model.ExitReader)">Exit reader</text>
+        <text x="102" y="127" text-anchor="end" font-size="9" fill="@Text(Model.ExitReader)" data-label>@(Model.ExitReader ?? "not chosen")</text>
+    </g>
+    <g data-part="button" style="@(Model.ExitReader is not null && Model.ExitButton is null ? "display:none" : null)">
+        <circle cx="270" cy="140" r="8" fill="@Fill(Model.ExitButton)" stroke="@Stroke(Model.ExitButton)" stroke-width="1.6" stroke-dasharray="@Dash(Model.ExitButton)" />
+        <text x="284" y="137" font-size="10" font-weight="600" fill="@Text(Model.ExitButton)">Exit button</text>
+        <text x="284" y="150" font-size="9" fill="@Text(Model.ExitButton)" data-label>@(Model.ExitButton ?? "none")</text>
+    </g>
+</svg>

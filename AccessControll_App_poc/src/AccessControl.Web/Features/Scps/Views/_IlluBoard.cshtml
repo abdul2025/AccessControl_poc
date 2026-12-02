@@ -1,0 +1,372 @@
+@using System.Globalization
+@model WorkspaceSioDto
+@*
+    Top view of an HID Aero board, drawn from HID's board drawing in the Aero Getting Started guide
+    (aero x1100 all.jpg) and the installation guides: every terminal block sits on the same edge, in the same order,
+    with the same printed labels (BoardLayouts). Callouts outside the board say what the configuration wires to each
+    terminal group, in its role colour; LEDs and status dots show the last status the Gateway reported (they are not
+    the board's own LEDs). No HID logo is reproduced.
+*@
+@functions {
+    private const double P = 13;      // terminal pitch
+    private const double D = 20;      // terminal block depth
+    private const double GG = 9;      // gap between blocks
+    private const double CL = 230;    // callout area, left
+    private const double CR = 230;    // callout area, right
+    private const double CT = 92;     // callout area, top
+    private const double CB = 58;     // callout area, bottom
+    private const double FW = 540;    // board face width
+    private const double SideStart = 84;
+    private const string Mono = "ui-monospace, SFMono-Regular, Consolas, monospace";
+    private const string Sans = "system-ui, -apple-system, Segoe UI, sans-serif";
+    private const string Off = "#9aa3ad";
+
+    private static string F(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string Clip(string text, int max) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
+
+    private static double Length(IReadOnlyList<PinGroup> groups) =>
+        groups.Sum(group => group.Pins.Count) * P + Math.Max(0, groups.Count - 1) * GG;
+
+    private static string RoleColour(WorkspacePointDto? point) => point?.Role switch
+    {
+        PointRole.DoorContact or PointRole.ExitButton or PointRole.DoorLock when point.Door is { } door => $"var(--d{door.ColorIndex})",
+        PointRole.AlarmInput => "var(--role-alarm)",
+        PointRole.EnclosurePower => "var(--role-power)",
+        PointRole.AuxiliaryRelay => "var(--role-aux)",
+        _ => "#8b95a1",
+    };
+
+    private static string StatusColour(ElementStatusDto? status) => status is null ? Off : $"var(--st-{WorkspaceLabels.ToCss(status.Tone)})";
+
+    /// <summary>A callout: first line (terminal + role), second line (what is wired), colour, status.</summary>
+    private sealed record Callout(string Title, string? Detail, string Colour, ElementStatusDto? Status, bool Active);
+}
+@{
+    var sio = Model;
+    var layout = BoardLayouts.For(sio.Panel.Model);
+    var id = $"b{sio.Panel.Number}";
+
+    var leftLength = Length(layout.Left);
+    var rightLength = Length(layout.Right);
+    var FH = SideStart + Math.Max(leftLength, rightLength) + 74;
+    var FX = CL + D;
+    var FY = CT + D;
+    var W = FX + FW + D + CR;
+    var H = FY + FH + D + CB;
+    var cx = FX + FW / 2;
+
+    WorkspacePointDto? InputAt(int index) => sio.Inputs.FirstOrDefault(point => point.Number == index);
+    WorkspacePointDto? Dedicated(DedicatedInput kind) => sio.Inputs.FirstOrDefault(point => point.Dedicated == kind);
+    WorkspacePointDto? RelayAt(int index) => sio.Outputs.FirstOrDefault(point => point.Number == index);
+    List<WorkspaceReaderDto> ReadersOn(int terminal) => sio.Readers.Where(reader => reader.Reader.Number % 2 == terminal).OrderBy(reader => reader.Reader.Number).ToList();
+
+    Callout? CalloutFor(PinGroup group)
+    {
+        switch (group.Kind)
+        {
+            case PinGroupKind.Reader:
+                var readers = ReadersOn(group.Index);
+                if (readers.Count == 0)
+                {
+                    return new Callout($"{group.Name} · free", null, "#8b95a1", null, false);
+                }
+
+                var door = readers.Select(reader => reader.Door).FirstOrDefault(item => item is not null);
+                var detail = string.Join("\n", readers.Select(reader => reader.Reader.Interface == ReaderInterface.Osdp
+                    ? $"{reader.Reader.Name} (OSDP {reader.Reader.OsdpAddress})" : reader.Reader.Name));
+                return new Callout(group.Name, detail, door is null ? "#64748b" : $"var(--d{door.ColorIndex})",
+                    readers.Select(reader => reader.Status).FirstOrDefault(status => status is not null), true);
+
+            case PinGroupKind.Input or PinGroupKind.Relay or PinGroupKind.DedicatedInput:
+                var point = group.Kind switch
+                {
+                    PinGroupKind.Input => InputAt(group.Index),
+                    PinGroupKind.Relay => RelayAt(group.Index),
+                    _ => Dedicated(group.Dedicated),
+                };
+                if (point is null)
+                {
+                    return null;
+                }
+
+                var used = point.Role is not (PointRole.Unused or PointRole.EnclosurePowerNotMonitored);
+                var wired = point.Door is { } pointDoor ? pointDoor.Name : point.IsNamed ? point.Name : null;
+                return new Callout($"{group.Name} · {WorkspaceLabels.ToShortLabel(point.Role)}", wired, RoleColour(point), point.Status, used || point.IsNamed);
+
+            default:
+                return null;
+        }
+    }
+
+    // LED colour by its printed label: the reported state of the matching input, reader or board.
+    string LedColour(string label)
+    {
+        if (label == "ONLINE")
+        {
+            return sio.Status?.Tone == StatusTone.Ok ? "var(--st-ok)" : Off;
+        }
+
+        if (label.StartsWith("IN ", StringComparison.Ordinal) && int.TryParse(label[3..], out var input))
+        {
+            return StatusColour(InputAt(input - 1)?.Status);
+        }
+
+        if (label.StartsWith("READER ", StringComparison.Ordinal) && int.TryParse(label[7..], out var terminal))
+        {
+            return StatusColour(ReadersOn(terminal - 1).Select(reader => reader.Status).FirstOrDefault(status => status is not null));
+        }
+
+        return label switch
+        {
+            "TAMPER" => StatusColour(Dedicated(DedicatedInput.Tamper)?.Status),
+            "AC FAIL" => StatusColour(Dedicated(DedicatedInput.AcFail)?.Status),
+            "BATT FAIL" => StatusColour(Dedicated(DedicatedInput.BatteryFail)?.Status),
+            _ => Off,
+        };
+    }
+
+    var topLength = Length(layout.Top);
+    var topX = cx - topLength / 2;
+    var bottomLength = Length(layout.Bottom);
+    var bottomX = cx - bottomLength / 2 + (sio.Panel.IsInternal ? 60 : 0);
+}
+<svg class="illus" viewBox="0 0 @F(W) @F(H)" role="img"
+     aria-label="Top view of the @layout.Printed (SIO @sio.Panel.Number): terminals as printed by HID, with what is wired to each">
+    <defs>
+        <linearGradient id="@id-face" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f7f8fa" />
+            <stop offset="1" stop-color="#e3e7eb" />
+        </linearGradient>
+        <filter id="@id-shadow" x="-10%" y="-10%" width="120%" height="125%">
+            <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity=".22" />
+        </filter>
+    </defs>
+
+    @* Backplate and face *@
+    <rect x="@F(FX - 16)" y="@F(FY - 12)" width="@F(FW + 32)" height="@F(FH + 24)" rx="18" fill="#2b3036" filter="url(#@id-shadow)" />
+    <rect x="@F(FX)" y="@F(FY)" width="@F(FW)" height="@F(FH)" rx="10" fill="url(#@id-face)" stroke="#b9c0c8" />
+    @foreach (var (sx, sy) in new[] { (FX + 16, FY + 16), (FX + FW - 16, FY + 16), (FX + 16, FY + FH - 16), (FX + FW - 16, FY + FH - 16) })
+    {
+        <circle cx="@F(sx)" cy="@F(sy)" r="7" fill="#d7dce1" stroke="#8a939d" />
+        <path d="M@(F(sx - 4)) @F(sy - 4)L@(F(sx + 4)) @F(sy + 4)M@(F(sx + 4)) @F(sy - 4)L@(F(sx - 4)) @F(sy + 4)" stroke="#6b7480" stroke-width="1.4" />
+    }
+
+    @* ── Relay modules beside the relay terminals (X1100, X100) ── *@
+    @if (layout.HasRelayModules)
+    {
+        foreach (var (groups, isLeft) in new[] { (layout.Left, true), (layout.Right, false) })
+        {
+            var ry = FY + SideStart;
+            foreach (var group in groups)
+            {
+                var length = group.Pins.Count * P;
+                if (group.Kind == PinGroupKind.Relay)
+                {
+                    var rx = isLeft ? FX + 50 : FX + FW - 50 - 58;
+                    <rect x="@F(rx)" y="@F(ry + 1)" width="58" height="@F(length - 2)" rx="3" fill="#1f2328" />
+                    <rect x="@F(rx + 4)" y="@F(ry + 5)" width="50" height="@F(length - 10)" rx="2" fill="none" stroke="#3b424b" />
+                }
+
+                ry += length + GG;
+            }
+        }
+    }
+
+    @* ── Left and right edges: terminal blocks, printed labels, relay LEDs and callouts ── *@
+    @foreach (var (groups, isLeft) in new[] { (layout.Left, true), (layout.Right, false) })
+    {
+        var y = FY + SideStart;
+        foreach (var group in groups)
+        {
+            var length = group.Pins.Count * P;
+            var mid = y + length / 2;
+            var blockX = isLeft ? FX - D : FX + FW - 4;
+            var callout = CalloutFor(group);
+            var colour = callout?.Colour ?? "#8b95a1";
+            <g>
+                <title>@group.Name@(callout?.Detail is { } title ? $" · {title}" : "")@(callout?.Status is { } st ? $" · {st.Text}" : "")</title>
+                <rect x="@F(blockX)" y="@F(y - 1)" width="@F(D + 4)" height="@F(length + 2)" rx="3" fill="#24292f" />
+                @if (callout is { Active: true })
+                {
+                    <rect x="@F(isLeft ? blockX - 4 : blockX + D + 5)" y="@F(y)" width="3" height="@F(length)" rx="1.5" fill="@colour" />
+                }
+                @for (var pin = 0; pin < group.Pins.Count; pin++)
+                {
+                    var py = y + pin * P + P / 2;
+                    var px = isLeft ? FX - D / 2 + 1 : FX + FW + D / 2 - 3;
+                    <circle cx="@F(px)" cy="@F(py)" r="4.4" fill="#d5dade" />
+                    <path d="M@(F(px - 2.6)) @F(py)h5.2" stroke="#717b86" stroke-width="1.2" />
+                    <g><text x="@F(isLeft ? FX + 10 : FX + FW - 10)" y="@F(py + 2.6)" text-anchor="@(isLeft ? "start" : "end")" font-size="7.2" fill="#4b5563" font-family="@Sans">@group.Pins[pin]</text></g>
+                }
+
+                @* Group name as printed: bracket + name on its side for readers and relays, beside the pins for inputs. *@
+                @if (group.Kind is PinGroupKind.Reader or PinGroupKind.Relay)
+                {
+                    var offset = group.Kind == PinGroupKind.Reader ? 84 : 30;
+                    var lineX = isLeft ? FX + offset : FX + FW - offset;
+                    <path d="M@(F(lineX)) @F(y + 2)V@(F(y + length - 2))" stroke="#9aa3ad" />
+                    <g><text transform="translate(@F(lineX + (isLeft ? 9 : -4)),@F(mid)) rotate(90)" text-anchor="middle" font-size="7.4" font-weight="700" fill="#374151" font-family="@Sans">@group.Name</text></g>
+                }
+                else if (group.Kind == PinGroupKind.Input)
+                {
+                    <g><text x="@F(isLeft ? FX + 22 : FX + FW - 22)" y="@F(mid + 2.8)" text-anchor="@(isLeft ? "start" : "end")" font-size="7.6" font-weight="700" fill="#374151" font-family="@Sans">@group.Name</text></g>
+                }
+
+                @if (group.Kind == PinGroupKind.Relay)
+                {
+                    var ledX = isLeft ? FX + (layout.HasRelayModules ? 116 : 104) : FX + FW - (layout.HasRelayModules ? 116 : 104) - 7;
+                    <rect x="@F(ledX)" y="@F(mid - 3.5)" width="7" height="7" rx="1.5" fill="@StatusColour(RelayAt(group.Index)?.Status)" />
+                    <g><text x="@F(isLeft ? ledX + 11 : ledX - 4)" y="@F(mid + 2.6)" text-anchor="@(isLeft ? "start" : "end")" font-size="7" fill="#374151" font-family="@Sans">@group.Name</text></g>
+                }
+
+                @if (callout is not null)
+                {
+                    var edge = isLeft ? blockX - 6 : blockX + D + 10;
+                    var textX = isLeft ? FX - D - 30 : FX + FW + D + 30;
+                    var anchor = isLeft ? "end" : "start";
+                    var lineColour = callout.Active ? colour : "#c3c9d0";
+                    <path d="M@(F(edge)) @F(mid)H@(F(isLeft ? textX + 8 : textX - 8))" stroke="@lineColour" stroke-width="1.4" />
+                    <circle cx="@F(isLeft ? textX + 8 : textX - 8)" cy="@F(mid)" r="3.6" fill="@StatusColour(callout.Status)" stroke="#ffffff" stroke-width="1.2" />
+                    var detailLines = callout.Detail?.Split('\n') ?? [];
+                    var firstY = mid + 3.5 - detailLines.Length * 6.5;
+                    <g><text x="@F(textX)" y="@F(firstY)" text-anchor="@anchor" font-size="10" font-weight="700" fill="@(callout.Active ? "#1f2328" : "#8b95a1")" font-family="@Mono">@callout.Title</text></g>
+                    @for (var line = 0; line < detailLines.Length; line++)
+                    {
+                        <g><text x="@F(textX)" y="@F(firstY + 13 * (line + 1))" text-anchor="@anchor" font-size="10" fill="@colour" font-weight="600" font-family="@Sans">@Clip(detailLines[line], 34)</text></g>
+                    }
+                }
+            </g>
+            y += length + GG;
+        }
+    }
+
+    @* ── Top edge: TAMPER, AC FAIL, BATT FAIL, 12-24 VDC; callouts stacked above-left, as in HID's drawing ── *@
+    @{
+        var tx = topX;
+        var dedicatedRow = 0;
+    }
+    @foreach (var group in layout.Top)
+    {
+        var length = group.Pins.Count * P;
+        var gx = tx;
+        var callout = CalloutFor(group);
+        var nameLines = group.Name.Split(' ', 2);
+        <g>
+            <title>@group.Name@(callout?.Status is { } st ? $" · {st.Text}" : "")</title>
+            <rect x="@F(gx - 1)" y="@F(FY - D)" width="@F(length + 2)" height="@F(D + 4)" rx="3" fill="#24292f" />
+            @for (var pin = 0; pin < group.Pins.Count; pin++)
+            {
+                var px = gx + pin * P + P / 2;
+                <circle cx="@F(px)" cy="@F(FY - D / 2 + 1)" r="4.4" fill="#d5dade" />
+                <path d="M@(F(px)) @F(FY - D / 2 - 1.6)v5.2" stroke="#717b86" stroke-width="1.2" />
+                <g><text x="@F(px)" y="@F(FY + 14)" text-anchor="middle" font-size="7.4" fill="#4b5563" font-family="@Sans">@group.Pins[pin]</text></g>
+            }
+            @* Printed on two lines, as on the board: AC / FAIL, BATT / FAIL, 12-24 / VDC. *@
+            @for (var line = 0; line < nameLines.Length; line++)
+            {
+                <g><text x="@F(gx + length / 2)" y="@F(FY + 25 + line * 8)" text-anchor="middle" font-size="6.8" font-weight="700" fill="#374151" font-family="@Sans">@nameLines[line]</text></g>
+            }
+            @if (callout is not null)
+            {
+                var row = FY - D - 14 - dedicatedRow * 18;
+                var pinX = gx + length / 2;
+                var colour = callout.Active ? callout.Colour : "#c3c9d0";
+                <path d="M@(F(pinX)) @F(FY - D - 3)V@(F(row))H@(F(topX - 26))" fill="none" stroke="@colour" stroke-width="1.4" />
+                <circle cx="@F(topX - 26)" cy="@F(row)" r="3.6" fill="@StatusColour(callout.Status)" stroke="#ffffff" stroke-width="1.2" />
+                <g><text x="@F(topX - 36)" y="@F(row + 3.5)" text-anchor="end" font-size="10" font-weight="700" fill="@(callout.Active ? "#1f2328" : "#8b95a1")" font-family="@Mono">@callout.Title</text></g>
+                dedicatedRow++;
+            }
+        </g>
+        tx += length + GG;
+    }
+
+    @* ── Bottom edge: IO MODULE (RS-485) and, on external boards, 12-24 VDC ── *@
+    @{
+        var bx = bottomX;
+    }
+    <g><text x="@F(bottomX + bottomLength / 2)" y="@F(FY + FH - 38)" text-anchor="middle" font-size="7.4" font-weight="700" fill="#374151" font-family="@Sans">@layout.BottomTitle</text></g>
+    @foreach (var group in layout.Bottom)
+    {
+        var length = group.Pins.Count * P;
+        var gx = bx;
+        <g>
+            <title>@layout.BottomTitle @group.Name</title>
+            <rect x="@F(gx - 1)" y="@F(FY + FH - 4)" width="@F(length + 2)" height="@F(D + 4)" rx="3" fill="#24292f" />
+            @for (var pin = 0; pin < group.Pins.Count; pin++)
+            {
+                var px = gx + pin * P + P / 2;
+                <circle cx="@F(px)" cy="@F(FY + FH + D / 2 - 1)" r="4.4" fill="#d5dade" />
+                <path d="M@(F(px)) @F(FY + FH + D / 2 - 3.6)v5.2" stroke="#717b86" stroke-width="1.2" />
+                <g><text x="@F(px)" y="@F(FY + FH - 10)" text-anchor="middle" font-size="7" fill="#4b5563" font-family="@Sans">@group.Pins[pin]</text></g>
+            }
+            <g><text x="@F(gx + length / 2)" y="@F(FY + FH - 24)" text-anchor="middle" font-size="7" font-weight="700" fill="#374151" font-family="@Sans">@group.Name</text></g>
+            @if (group.Kind == PinGroupKind.IoModule && sio.Panel.IsInternal && group.Index > 0)
+            {
+                var boards = group.Index == 1 ? sio.BoardsOnPort1 : sio.BoardsOnPort2;
+                var colour = boards > 0 ? "#475569" : "#c3c9d0";
+                <path d="M@(F(gx + length / 2)) @F(FY + FH + D + 2)v14" stroke="@colour" stroke-width="1.4" />
+                <g><text x="@F(gx + length / 2)" y="@F(FY + FH + D + 30)" text-anchor="middle" font-size="9.5" font-weight="600" fill="@(boards > 0 ? "#1f2328" : "#8b95a1")" font-family="@Sans">@(boards > 0 ? $"{boards} board{(boards == 1 ? "" : "s")}" : "unused")</text></g>
+            }
+        </g>
+        bx += length + GG;
+    }
+    @if (!sio.Panel.IsInternal)
+    {
+        <path d="M@(F(bottomX + 1.5 * P)) @F(FY + FH + D + 2)v14" stroke="#475569" stroke-width="1.4" />
+        <g><text x="@F(bottomX + 1.5 * P)" y="@F(FY + FH + D + 30)" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1f2328" font-family="@Sans">@ScpLabels.ToLabel(sio.Panel.Port) · address @sio.Panel.Address</text></g>
+        <g><text x="@F(bottomX - 30)" y="@F(FY + FH - 24)" text-anchor="middle" font-size="7" font-weight="700" fill="#374151" font-family="@Sans">TERM</text></g>
+        <g><text x="@F(bottomX - 30)" y="@F(FY + FH - 12)" text-anchor="middle" font-size="6.6" fill="#4b5563" font-family="@Sans">IN · OUT</text></g>
+    }
+
+    @* ── Status LED column(s), labels as printed ── *@
+    @{
+        var ledTop = FY + SideStart + 8;
+        var ledColumnX = layout.LedsRight.Count > 0 ? cx - 40 : cx + 20;
+    }
+    @for (var i = 0; i < layout.LedsLeft.Count; i++)
+    {
+        var ly = ledTop + i * 12.5;
+        <rect x="@F(ledColumnX)" y="@F(ly - 3.5)" width="7" height="7" rx="1.5" fill="@LedColour(layout.LedsLeft[i])" />
+        <g><text x="@F(ledColumnX - 5)" y="@F(ly + 2.6)" text-anchor="end" font-size="7" fill="#374151" font-family="@Sans">@layout.LedsLeft[i]</text></g>
+    }
+    @for (var i = 0; i < layout.LedsRight.Count; i++)
+    {
+        var ly = ledTop + (layout.LedsLeft.Count - layout.LedsRight.Count + i) * 12.5;
+        <rect x="@F(cx + 60)" y="@F(ly - 3.5)" width="7" height="7" rx="1.5" fill="@LedColour(layout.LedsRight[i])" />
+        <g><text x="@F(cx + 71)" y="@F(ly + 2.6)" text-anchor="start" font-size="7" fill="#374151" font-family="@Sans">@layout.LedsRight[i]</text></g>
+    }
+
+    @* ── Printed details: model, DIP switch, RESET, connectors ── *@
+    <g><text x="@F(FX + 30)" y="@F(FY + FH - 10)" font-size="8" font-weight="700" fill="#374151" letter-spacing=".6" font-family="@Sans">@layout.Printed</text></g>
+    <g><text x="@F(cx)" y="@F(FY + 58)" text-anchor="middle" font-size="9" font-weight="700" fill="#0b4fa8" letter-spacing="1.5" font-family="@Sans">SIO @sio.Panel.Number</text></g>
+    @if (layout.DipTopLeft)
+    {
+        var dx = topX - 70;
+        <g><text x="@F(dx + 15)" y="@F(FY + 12)" text-anchor="middle" font-size="6.4" fill="#4b5563" font-family="@Sans">4 3 2 1</text></g>
+        @for (var s = 0; s < layout.DipSwitches; s++)
+        {
+            <rect x="@F(dx + s * 8)" y="@F(FY + 15)" width="6" height="11" rx="1" fill="#ffffff" stroke="#9aa3ad" />
+            <rect x="@F(dx + s * 8 + 1)" y="@F(FY + 20)" width="4" height="5" rx="0.6" fill="#374151" />
+        }
+        <g><text x="@F(dx + 15)" y="@F(FY + 35)" text-anchor="middle" font-size="6.4" font-weight="700" fill="#374151" font-family="@Sans">DIP SWITCH</text></g>
+        <g><text x="@F(topX + topLength + 52)" y="@F(FY + 20)" text-anchor="middle" font-size="7" font-weight="700" fill="#374151" font-family="@Sans">RESET</text></g>
+        <g><text x="@F(bottomX - 110)" y="@F(FY + FH - 10)" text-anchor="middle" font-size="7" font-weight="700" fill="#374151" font-family="@Sans">USB</text></g>
+        <g><text x="@F(bottomX - 40)" y="@F(FY + FH - 20)" text-anchor="middle" font-size="7" font-weight="700" fill="#374151" font-family="@Sans">TCP/IP</text></g>
+        <g><text x="@F(bottomX - 40)" y="@F(FY + FH - 10)" text-anchor="middle" font-size="7" font-weight="700" fill="#374151" font-family="@Sans">ETHERNET</text></g>
+    }
+    else
+    {
+        @* 8-way DIP: switches 1-5 = RS-485 address (binary), 6-7 = baud, 8 unused (install guides). *@
+        var dx = bottomX + bottomLength + 26;
+        <g><text x="@F(dx + 31)" y="@F(FY + FH - 36)" text-anchor="middle" font-size="6.6" font-weight="700" fill="#374151" font-family="@Sans">DIP SWITCH</text></g>
+        @for (var s = 1; s <= layout.DipSwitches; s++)
+        {
+            var on = s <= 5 && WorkspaceLabels.DipOn(sio.Panel.Address, s);
+            var sx = dx + (s - 1) * 8;
+            <rect x="@F(sx)" y="@F(FY + FH - 31)" width="6" height="12" rx="1" fill="#ffffff" stroke="#9aa3ad" />
+            <rect x="@F(sx + 1)" y="@F(FY + FH - (on ? 30 : 25))" width="4" height="5" rx="0.6" fill="@(s <= 5 ? "#0b4fa8" : "#9aa3ad")" />
+            <g><text x="@F(sx + 3)" y="@F(FY + FH - 12)" text-anchor="middle" font-size="5.8" fill="#4b5563" font-family="@Sans">@s</text></g>
+        }
+    }
+</svg>

@@ -1,0 +1,218 @@
+/* Hardware workspace (step 4c). Tokens on :root so the shared modal (outside .ws) can use them too. */
+:root {
+  --ws-bg: #f6f7f9;
+  --ws-surface: #ffffff;
+  --ws-line: #e3e6ea;
+  --ws-line-strong: #c9ced4;
+  --ws-text: #1f2328;
+  --ws-muted: #5f6b76;
+  --ws-faint: #8a949e;
+  --ws-accent: #0b62d6;
+  --ws-accent-soft: #e8f1fd;
+
+  /* Board illustration */
+  --pcb: #1d5c4a;
+  --pcb-edge: #123d31;
+  --pcb-side: #0e3027;
+  --silk: #e9f2ee;
+  --silk-dim: #a9c6bb;
+  --term: #2f8f5b;
+  --term-top: #45b07a;
+  --term-unused: #6c7a72;
+  --term-unused-top: #8b998f;
+  --screw: #d9dee1;
+
+  /* Roles */
+  --role-alarm: #c77700;
+  --role-power: #6f42c1;
+  --role-aux: #0f8a8a;
+  --role-unused: #9aa4ad;
+
+  /* Status */
+  --st-ok: #1a7f37;
+  --st-active: #0b62d6;
+  --st-warning: #b7791f;
+  --st-fault: #cf222e;
+  --st-offline: #6e7781;
+  --st-unknown: #9aa4ad;
+
+  /* Doors (stable colour per door number) */
+  --d0: #0b62d6;
+  --d1: #c2410c;
+  --d2: #7c3aed;
+  --d3: #0f766e;
+  --d4: #be185d;
+  --d5: #4d7c0f;
+}
+
+.ws {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  color: var(--ws-text);
+}
+
+.ws-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin: 0.5rem 0 1.25rem; }
+.ws-head h1 { margin: 0; font-size: 1.6rem; font-weight: 650; letter-spacing: -0.01em; }
+.ws-head__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.35rem; color: var(--ws-muted); font-size: 0.9rem; }
+.ws-head__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* Rail */
+.ws-rail { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.ws-nav { display: flex; flex-direction: column; gap: 2px; padding: 0.5rem; margin: 0; list-style: none; background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: 0.75rem; }
+.ws-nav a { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.65rem; color: var(--ws-text); text-decoration: none; border-radius: 0.5rem; font-weight: 500; }
+.ws-nav a:hover { background: var(--ws-bg); }
+.ws-nav a:focus-visible { outline: 2px solid var(--ws-accent); outline-offset: 1px; }
+.ws-nav a[aria-current="page"] { background: var(--ws-accent-soft); color: var(--ws-accent); font-weight: 600; }
+.ws-nav svg { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ws-nav__count { margin-left: auto; padding: 0 0.45rem; font-size: 0.75rem; font-weight: 600; color: var(--ws-muted); background: var(--ws-bg); border-radius: 999px; font-variant-numeric: tabular-nums; }
+.ws-nav__count--warn { color: #7a4b00; background: #fff1d6; }
+.ws-draft { padding: 0.9rem 1rem; background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: 0.75rem; font-size: 0.88rem; }
+.ws-draft b { display: block; margin-bottom: 0.2rem; }
+.ws-draft p { margin: 0 0 0.6rem; color: var(--ws-muted); }
+
+/* Views */
+.ws-main { min-width: 0; }
+.ws-view-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+.ws-view-head h2 { margin: 0; font-size: 1.3rem; font-weight: 650; }
+.ws-lead { margin: 0.2rem 0 0; max-width: 46rem; color: var(--ws-muted); }
+.ws-card { padding: 1.1rem 1.25rem; margin-bottom: 1rem; background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: 0.85rem; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); }
+.ws-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.ws-card__head h3 { margin: 0; font-size: 1.05rem; font-weight: 650; }
+.ws-card__sub { margin: 0.15rem 0 0; font-size: 0.88rem; color: var(--ws-muted); }
+.ws-card__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.9rem; }
+.ws-source { font-size: 0.78rem; color: var(--ws-faint); }
+.ws-grid-2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.ws-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; }
+.ws-cards > .ws-card { margin: 0; }
+
+.ws-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.ws-stat { padding: 0.75rem 0.9rem; background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: 0.75rem; }
+.ws-stat__k { display: block; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ws-muted); }
+.ws-stat__v { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ws-stat__v small { font-size: 0.85rem; font-weight: 500; color: var(--ws-faint); }
+
+.ws-meter { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--ws-muted); }
+.ws-meter__top { display: flex; justify-content: space-between; }
+.ws-meter__top b { color: var(--ws-text); font-variant-numeric: tabular-nums; }
+.ws-meter__bar { height: 0.35rem; background: var(--ws-bg); border-radius: 999px; overflow: hidden; }
+.ws-meter__bar i { display: block; height: 100%; background: var(--ws-accent); border-radius: inherit; }
+.ws-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+
+.ws-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0; font-size: 0.9rem; }
+.ws-facts dt { color: var(--ws-muted); font-weight: 500; }
+.ws-facts dd { margin: 0; }
+
+.ws-note { display: flex; gap: 0.6rem; padding: 0.7rem 0.85rem; margin: 0.75rem 0 0; font-size: 0.86rem; color: #24426b; background: #eef5ff; border: 1px solid #d5e5fb; border-radius: 0.6rem; }
+.ws-note--warn { color: #6b4500; background: #fff7e6; border-color: #fde3ad; }
+.ws-note svg { width: 1.1rem; height: 1.1rem; flex: none; margin-top: 0.1rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
+
+.ws-empty { padding: 1.5rem; text-align: center; color: var(--ws-muted); border: 1px dashed var(--ws-line-strong); border-radius: 0.85rem; }
+
+/* Chips */
+.ws-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.55rem; font-size: 0.78rem; font-weight: 600; border-radius: 999px; background: var(--ws-bg); color: var(--ws-muted); white-space: nowrap; }
+.ws-chip::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; opacity: 0.85; }
+.ws-chip--door { color: var(--ws-accent); background: var(--ws-accent-soft); }
+.ws-chip--alarm { color: #8a5300; background: #fff1d6; }
+.ws-chip--power { color: #5b34a6; background: #f1ebfd; }
+.ws-chip--aux { color: #0b6b6b; background: #e3f6f6; }
+.ws-chip--unused { color: var(--ws-muted); }
+.ws-chip--plain::before { display: none; }
+
+/* Live status */
+.ws-led { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+.ws-led::before { content: ""; width: 0.6rem; height: 0.6rem; flex: none; border-radius: 50%; background: var(--st-unknown); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.04); }
+.ws-led--ok::before { background: var(--st-ok); }
+.ws-led--active::before { background: var(--st-active); }
+.ws-led--warning::before { background: var(--st-warning); }
+.ws-led--fault::before { background: var(--st-fault); }
+.ws-led--offline::before { background: var(--st-offline); }
+.ws-led--none { color: var(--ws-faint); }
+
+/* Tables */
+.ws-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.ws-table th, .ws-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--ws-line); text-align: left; vertical-align: middle; }
+.ws-table thead th { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ws-muted); background: var(--ws-bg); }
+.ws-table tbody tr:last-child td, .ws-table tbody tr:last-child th { border-bottom: 0; }
+.ws-table .term { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.8rem; color: var(--ws-muted); white-space: nowrap; }
+.ws-table-wrap { overflow-x: auto; border: 1px solid var(--ws-line); border-radius: 0.65rem; }
+
+/* Illustrations */
+.illus { display: block; width: 100%; height: auto; }
+/* Default font for drawings; text that sets its own font-family attribute (board labels) keeps it. */
+.illus text:not([font-family]) { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.illus-frame { padding: 0.75rem; background: linear-gradient(180deg, #f9fafb, #eef1f4); border: 1px solid var(--ws-line); border-radius: 0.75rem; }
+
+/* System map */
+.ws-map { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr); column-gap: clamp(4rem, 9vw, 7.5rem); row-gap: 1rem; padding: 1.25rem; background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: 0.85rem; }
+.ws-map__wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.ws-map__wires path { fill: none; stroke-width: 2; stroke-linecap: round; opacity: 0.75; transition: opacity 0.15s, stroke-width 0.15s; }
+.ws-map__wires circle { opacity: 0.9; transition: opacity 0.15s; }
+.ws-map.is-focus .ws-map__wires circle { opacity: 0.1; }
+.ws-map.is-focus .ws-map__wires circle.is-on { opacity: 1; }
+.ws-map.is-focus .ws-map__wires path { opacity: 0.1; }
+.ws-map.is-focus .ws-map__wires path.is-on { opacity: 1; stroke-width: 3; }
+.ws-map__col { position: relative; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.ws-map__title { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ws-muted); }
+.ws-node { position: relative; display: block; padding: 0.75rem 0.85rem; color: inherit; text-decoration: none; background: var(--ws-surface); border: 1px solid var(--ws-line-strong); border-radius: 0.7rem; transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s; }
+a.ws-node:hover, a.ws-node:focus-visible { border-color: var(--ws-accent); box-shadow: 0 0 0 3px var(--ws-accent-soft); outline: none; }
+.ws-map.is-focus .ws-node:not(.is-on) { opacity: 0.45; }
+.ws-node h4 { margin: 0; font-size: 0.95rem; font-weight: 650; }
+.ws-node__sub { font-size: 0.8rem; color: var(--ws-muted); }
+.ws-node__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.5rem; }
+.ws-node--door { border-left: 4px solid var(--c); }
+.ws-node__port { display: flex; justify-content: space-between; padding: 0.3rem 0; font-size: 0.82rem; border-top: 1px dashed var(--ws-line); }
+.ws-node__port span:last-child { color: var(--ws-muted); font-variant-numeric: tabular-nums; }
+.ws-add { display: grid; place-items: center; gap: 0.1rem; min-height: 4.5rem; padding: 0.75rem; color: var(--ws-muted); text-align: center; text-decoration: none; border: 1.5px dashed var(--ws-line-strong); border-radius: 0.7rem; }
+.ws-add:hover, .ws-add:focus-visible { color: var(--ws-accent); border-color: var(--ws-accent); outline: none; }
+.ws-add b { color: inherit; }
+
+/* Door */
+.ws-door { border-top: 4px solid var(--c); }
+.ws-timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; margin: 0.75rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+.ws-timeline li { position: relative; padding: 0.5rem 0.55rem; font-size: 0.78rem; background: var(--ws-bg); border-radius: 0.5rem; }
+.ws-timeline li b { display: block; font-size: 0.82rem; }
+.ws-timeline li span { color: var(--ws-muted); }
+.ws-timeline li.is-alarm { background: #fdecee; }
+.ws-timeline li.is-off { opacity: 0.55; }
+
+.ws-checks { display: grid; gap: 0.4rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.ws-checks li { display: flex; gap: 0.5rem; padding: 0.5rem 0.65rem; font-size: 0.86rem; border-radius: 0.5rem; background: var(--ws-bg); }
+.ws-checks li.is-warning { background: #fff7e6; }
+.ws-checks__sev { flex: none; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ws-muted); padding-top: 0.1rem; }
+.ws-checks li.is-warning .ws-checks__sev { color: #8a5300; }
+
+/* Review */
+.ws-changes { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.ws-changes li { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid var(--ws-line); font-size: 0.9rem; }
+.ws-changes li:last-child { border-bottom: 0; }
+
+/* Door plan inside the door form (modal) */
+.door-plan-preview { margin-top: 1rem; }
+
+@media (max-width: 991.98px) {
+  .ws { grid-template-columns: minmax(0, 1fr); }
+  .ws-rail { position: static; }
+  .ws-nav { flex-direction: row; overflow-x: auto; }
+  .ws-nav a { white-space: nowrap; }
+  .ws-draft { display: none; }
+  .ws-grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .ws-map { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .ws-map__wires { display: none; }
+}
+
+@media (max-width: 575.98px) {
+  .ws-meters { grid-template-columns: minmax(0, 1fr); }
+  .ws-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ws-facts { grid-template-columns: minmax(0, 1fr); }
+  .ws-facts dt { margin-top: 0.35rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-map__wires path, .ws-node { transition: none; }
+}
+
+/* ACRs of an access point on the system map: number badge + side + reader terminal and board. */
+.ws-acrs { display: grid; gap: 0.2rem; margin: 0 0 0.45rem; padding: 0; list-style: none; font-size: 0.78rem; color: var(--ws-muted); }
+.ws-acr { display: inline-block; min-width: 3.6rem; margin-right: 0.35rem; padding: 0 0.4rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ws-text); background: var(--ws-bg); border: 1px solid var(--ws-line); border-radius: 0.35rem; text-align: center; }

@@ -11,6 +11,7 @@
             <h1 id="details-title">@Model.DisplayName</h1>
         </div>
         <div class="form-actions">
+            <a class="button button--primary" asp-action="Workspace" asp-route-id="@scp.Id">Hardware workspace</a>
             <a class="button button--secondary" asp-action="Edit" asp-route-id="@scp.Id" data-modal>Edit</a>
             <a class="button button--secondary" asp-action="Delete" asp-route-id="@scp.Id" data-modal>Delete</a>
         </div>
@@ -21,8 +22,7 @@
 
     <partial name="_ScpConfiguration" model="Model" />
 
-    <partial name="_SioPanels" model="Model" />
-    <partial name="_ReadersAndDoors" model="Model" />
+    <partial name="_ScpHardwareSummary" model="Model" />
 
     <section aria-labelledby="scp-allocation-title">
         <h2 id="scp-allocation-title">Advanced — memory allocation</h2>

@@ -268,7 +268,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
 
         if (IsSioInUse(panel))
         {
-            return Result.Failure(SioInUseErrorCode, "A reader or door uses this SIO. Remove or change them first.");
+            return Result.Failure(SioInUseErrorCode, "A reader or access point uses this SIO. Remove or change them first.");
         }
 
         _sioPanels.Remove(panel);
@@ -278,9 +278,18 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
     public Result UpdateInput(Guid inputId, string name, InputContact contact, bool supervised, bool monitored)
     {
         var input = _sioPanels.SelectMany(panel => panel.Inputs).FirstOrDefault(point => point.Id == inputId);
-        return input is null
-            ? Result.Failure(PointNotFoundErrorCode, "The input was not found on this controller.")
-            : input.Update(name, contact, supervised, monitored);
+        if (input is null)
+        {
+            return Result.Failure(PointNotFoundErrorCode, "The input was not found on this controller.");
+        }
+
+        if (monitored && IsDoorInput(inputId))
+        {
+            return Result.Failure(DoorInputMonitoredErrorCode,
+                "An access point uses this input as its door contact or exit button; the access point already reports it, so it cannot also be monitored.");
+        }
+
+        return input.Update(name, contact, supervised, monitored);
     }
 
     public Result UpdateOutput(Guid outputId, string name, short pulseSeconds)

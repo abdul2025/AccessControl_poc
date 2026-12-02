@@ -1,16 +1,20 @@
 using AccessControl.Application.Common.Paging;
+using AccessControl.Application.Features.ControllerCommands.Interfaces;
 using AccessControl.Application.Features.Scps;
 using AccessControl.Application.Features.Scps.DTOs;
 using AccessControl.Application.Features.Scps.Interfaces;
 using AccessControl.Domain.Common.Results;
+using AccessControl.Web.Authorization;
 using AccessControl.Web.Controllers;
+using Microsoft.AspNetCore.Authorization;
 using AccessControl.Web.Features.Scps.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AccessControl.Web.Features.Scps;
 
 /// <summary>Controllers (HID SCPs): the desired configuration only — nothing is sent to hardware from here.</summary>
-public sealed partial class ScpsController(IScpService scpService) : ModalFormController
+[Authorize(Policy = AuthorizationPolicies.HardwareConfiguration)]
+public sealed partial class ScpsController(IScpService scpService, IControllerCommandService commandService) : ModalFormController
 {
     [HttpGet]
     public async Task<IActionResult> Index(
@@ -246,7 +250,8 @@ public sealed partial class ScpsController(IScpService scpService) : ModalFormCo
             or ScpErrors.SioLimit or ScpErrors.InternalSio or ScpErrors.SioInUse
             or ScpErrors.DuplicateReaderNumber or ScpErrors.DuplicateReaderName
             or ScpErrors.DuplicateDoorNumber or ScpErrors.DuplicateDoorName
-            or ScpErrors.ReaderInUse or ScpErrors.PointInUse or ScpErrors.DoorLimit => StatusCodes.Status409Conflict,
+            or ScpErrors.ReaderInUse or ScpErrors.PointInUse or ScpErrors.DoorLimit
+            or ScpErrors.ReaderTerminal or ScpErrors.DoorInputMonitored => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status422UnprocessableEntity,
     };
 
@@ -262,7 +267,7 @@ public sealed partial class ScpsController(IScpService scpService) : ModalFormCo
             ScpErrors.DuplicateSioNumber => nameof(AddSioFormViewModel.Number),
             ScpErrors.DuplicateSioAddress => nameof(AddSioFormViewModel.Address),
             ScpErrors.DuplicateSioName => nameof(AddSioFormViewModel.Name),
-            ScpErrors.DuplicateReaderNumber => nameof(ReaderFormViewModel.Number),
+            ScpErrors.DuplicateReaderNumber or ScpErrors.ReaderTerminal => nameof(ReaderFormViewModel.Number),
             ScpErrors.DuplicateReaderName => nameof(ReaderFormViewModel.Name),
             ScpErrors.DuplicateDoorNumber => nameof(DoorFormViewModel.Number),
             ScpErrors.DuplicateDoorName => nameof(DoorFormViewModel.Name),

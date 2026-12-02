@@ -1,0 +1,102 @@
+@model ScpWorkspaceViewModel
+@{
+    var ws = Model.Workspace;
+    var scp = Model.Scp;
+    var latest = scp.LatestVersion;
+    var returnUrl = Model.ViewUrl(Url, WorkspaceViews.Review);
+}
+
+<div class="ws-view-head">
+    <div>
+        <h2>Review &amp; publish</h2>
+        <p class="ws-lead">
+            Edits change the draft only. Publishing freezes the draft as a new version; the Gateway turns it into SDK
+            commands and applies it the next time the controller is connected. Nothing below is sent until you publish.
+        </p>
+    </div>
+</div>
+
+<div class="ws-stats">
+    <div class="ws-stat"><span class="ws-stat__k">Published</span><span class="ws-stat__v">@(latest is null ? "—" : $"v{latest.Version}")</span></div>
+    <div class="ws-stat"><span class="ws-stat__k">Applied on controller</span><span class="ws-stat__v">@(scp.AppliedVersion is { } applied ? $"v{applied}" : "—")</span></div>
+    <div class="ws-stat"><span class="ws-stat__k">Changes in draft</span><span class="ws-stat__v">@(latest is null || scp.HasUnpublishedChanges ? ws.Changes.Count : 0)</span></div>
+    <div class="ws-stat"><span class="ws-stat__k">To check</span><span class="ws-stat__v">@ws.WarningCount</span></div>
+</div>
+
+<div class="ws-grid-2">
+    <section class="ws-card" aria-labelledby="review-changes">
+        <h3 id="review-changes" style="font-size: 1rem; margin: 0 0 0.6rem">
+            @(latest is null ? "What version 1 will contain" : $"Changes since version {latest.Version}")
+        </h3>
+        @if (latest is not null && !scp.HasUnpublishedChanges)
+        {
+            <p class="ws-card__sub" style="margin: 0">No changes. The draft is the same as version @latest.Version.</p>
+        }
+        else if (ws.Changes.Count == 0)
+        {
+            <p class="ws-card__sub" style="margin: 0">No differences found item by item.</p>
+        }
+        else
+        {
+            <ul class="ws-changes">
+                @foreach (var change in ws.Changes)
+                {
+                    <li>
+                        <span class="status-badge status-badge--@WorkspaceLabels.ToCss(change.Kind)">@WorkspaceLabels.ToLabel(change.Kind)</span>
+                        <span><a href="@Model.ViewUrl(Url, WorkspaceLabels.AreaView(change.Area))">@WorkspaceLabels.AreaLabel(change.Area)</a> · @change.Text</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="ws-card" aria-labelledby="review-publish">
+        <h3 id="review-publish" style="font-size: 1rem; margin: 0 0 0.6rem">Publish</h3>
+        @if (ws.Checks.Count > 0)
+        {
+            <ul class="ws-checks" style="margin: 0 0 0.75rem">
+                @foreach (var check in ws.Checks)
+                {
+                    <li class="@(check.Severity == CheckSeverity.Warning ? "is-warning" : "")">
+                        <span class="ws-checks__sev">@(check.Severity == CheckSeverity.Warning ? "Check" : "Note")</span>
+                        <span><a href="@Model.ViewUrl(Url, WorkspaceLabels.AreaView(check.Area))">@WorkspaceLabels.AreaLabel(check.Area)</a> · @check.Text</span>
+                    </li>
+                }
+            </ul>
+            <p class="ws-card__sub" style="margin: 0 0 0.75rem">Checks never block publishing; rules that must hold are enforced when you save.</p>
+        }
+        else
+        {
+            <p class="ws-card__sub" style="margin: 0 0 0.75rem">Nothing to check.</p>
+        }
+
+        <form method="post" asp-action="Publish" asp-route-id="@scp.Id">
+            <input type="hidden" name="rowVersion" value="@Model.RowVersion" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <button type="submit" class="button @(Model.CanPublish ? "button--primary" : "button--secondary")"
+                    title="@(Model.CanPublish ? "Freeze the draft as a new version for the Gateway" : "No changes — publishing again makes the Gateway re-apply it")">
+                @Model.PublishLabel
+            </button>
+        </form>
+
+        @if (latest is not null)
+        {
+            <dl class="ws-facts" style="margin-top: 1rem">
+                <dt>Version @latest.Version</dt>
+                <dd>@AuditDisplay.Format(latest.PublishedAtUtc) by @AuditDisplay.User(latest.PublishedBy)</dd>
+                <dt>Commands</dt>
+                <dd>
+                    <a asp-action="Commands" asp-route-id="@scp.Id" asp-route-version="@latest.Version">
+                        @(latest.CompiledAtUtc is null ? "not compiled by the Gateway yet" : $"{latest.CommandCount} configuration commands")
+                    </a>
+                </dd>
+                <dt>Sync</dt>
+                <dd><partial name="_ScpSyncStatusBadge" model="scp.SyncStatus" /></dd>
+            </dl>
+            @if (latest.CompileError is { } compileError)
+            {
+                <p class="notice notice--danger" role="alert" style="margin-top: 0.75rem">The Gateway could not compile version @latest.Version: @compileError</p>
+            }
+        }
+    </section>
+</div>

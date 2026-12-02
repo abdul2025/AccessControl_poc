@@ -24,8 +24,11 @@ public sealed record ScpMatchDto(Guid ScpId, short ScpNumber, string Name, Conne
 
 public sealed record IdentifyResultDto(IdentifyOutcome Outcome, ScpMatchDto? Match);
 
-/// <summary>A published version the Gateway has not compiled yet.</summary>
-public sealed record UncompiledVersionDto(Guid VersionId, short ScpNumber, int Version, string SnapshotJson);
+/// <summary>
+/// A published version the Gateway has not compiled yet, with every earlier version of the same controller (oldest
+/// first): what those defined and this one no longer has is cleared on the controller (spec §3.7 rule 3a).
+/// </summary>
+public sealed record UncompiledVersionDto(Guid VersionId, short ScpNumber, int Version, string SnapshotJson, IReadOnlyList<string> EarlierSnapshotsJson);
 
 /// <summary>One compiled SDK command, in send order; the order is assigned when the list is stored.</summary>
 public sealed record CompiledCommandDto(ScpCommandPhase Phase, short CommandNumber, string Target, string Text);

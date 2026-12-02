@@ -21,7 +21,13 @@ public enum AeroCommand : short
     DualPortControl = 211,
     TimeSet = 302,
     SetTransactionLogIndex = 303,
+    AcrMode = 308,
     SetScpId = 318,
+
+    // Status requests (spec §8.3; step 4c live status).
+    SioStatusRequest = 404,
+    AcrStatusRequest = 407,
+
     AccessDatabaseSpecification = 1105,
     ScpDeviceSpecification = 1107,
     DaylightSavingTimeConfiguration = 1116,

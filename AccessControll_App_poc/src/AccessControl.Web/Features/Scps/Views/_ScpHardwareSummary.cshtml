@@ -1,0 +1,33 @@
+@model ScpDetailsViewModel
+@{
+    var scp = Model.Scp;
+    var workspace = Url.Action("Workspace", new { id = scp.Id });
+}
+
+<section id="hardware" aria-labelledby="scp-hardware-title">
+    <div class="section-heading">
+        <div>
+            <h2 id="scp-hardware-title">Hardware</h2>
+            <p class="field-hint">
+                Boards, readers, access points, enclosure &amp; power inputs and relays are built in the hardware workspace, with a
+                drawing of each board, checks before publishing and the live status the Gateway reports.
+            </p>
+        </div>
+        <a class="button button--primary" href="@workspace">Open hardware workspace</a>
+    </div>
+
+    <dl class="tile-grid">
+        <div class="tile"><dt>I/O boards</dt><dd><a href="@workspace?view=boards">@scp.SioPanels.Count</a></dd></div>
+        <div class="tile"><dt>Readers</dt><dd><a href="@workspace?view=readers">@scp.Readers.Count</a></dd></div>
+        <div class="tile"><dt>Access points</dt><dd><a href="@workspace?view=doors">@scp.Doors.Count</a></dd></div>
+        <div class="tile">
+            <dt>Enclosure &amp; power monitored</dt>
+            <dd>
+                <a href="@workspace?view=power">
+                    @scp.SioPanels.Count(panel => panel.Inputs.Where(point => point.Dedicated != DedicatedInput.None).All(point => point.Monitored)) / @scp.SioPanels.Count
+                </a>
+                <span class="tile__sub">boards</span>
+            </dd>
+        </div>
+    </dl>
+</section>

@@ -23,7 +23,7 @@
             <div class="form-field">
                 <label asp-for="PulseSeconds"></label>
                 <input asp-for="PulseSeconds" type="number" min="1" max="@OutputPoint.MaxPulseSeconds" />
-                <span class="field-hint">How long a momentary activation keeps the relay on (auxiliary use). Door locks use the door's own lock times.</span>
+                <span class="field-hint">How long a momentary activation keeps the relay on (auxiliary use). Lock relays of access points use the access point's own unlock times.</span>
                 <span asp-validation-for="PulseSeconds" class="field-error"></span>
             </div>
         </div>

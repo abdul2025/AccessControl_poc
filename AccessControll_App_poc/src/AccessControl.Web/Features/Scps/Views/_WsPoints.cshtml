@@ -1,0 +1,118 @@
+@model ScpWorkspaceViewModel
+@{
+    var ws = Model.Workspace;
+    var scp = Model.Scp;
+    var roles = new[] { PointRole.DoorContact, PointRole.ExitButton, PointRole.DoorLock, PointRole.AlarmInput, PointRole.EnclosurePower, PointRole.AuxiliaryRelay, PointRole.Unused };
+}
+
+<div class="ws-view-head">
+    <div>
+        <h2>Inputs &amp; relays</h2>
+        <p class="ws-lead">
+            Every input and relay on every board. Their role is worked out from the configuration — the same rules that
+            build the controller commands — so what you see here is what the controller gets.
+        </p>
+    </div>
+</div>
+
+<details class="ws-card" style="padding: 0.75rem 1rem">
+    <summary style="font-weight: 600; cursor: pointer">What the roles mean</summary>
+    <dl class="ws-facts" style="margin-top: 0.75rem">
+        @foreach (var role in roles)
+        {
+            <dt><span class="ws-chip ws-chip--@WorkspaceLabels.ToCss(role)">@WorkspaceLabels.ToLabel(role)</span></dt>
+            <dd>@WorkspaceLabels.ToDescription(role)</dd>
+        }
+    </dl>
+</details>
+
+@foreach (var sio in ws.Sios)
+{
+    <article class="ws-card" id="points-sio-@sio.Panel.Number">
+        <div class="ws-card__head">
+            <div>
+                <h3>SIO @sio.Panel.Number · @sio.Panel.Name</h3>
+                <p class="ws-card__sub">@sio.Title · @sio.Inputs.Count inputs · @sio.Outputs.Count relays</p>
+            </div>
+        </div>
+
+        <div class="ws-grid-2">
+            <div class="ws-table-wrap">
+                <table class="ws-table">
+                    <caption class="visually-hidden">Inputs of SIO @sio.Panel.Number</caption>
+                    <thead><tr><th scope="col">Input</th><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var point in sio.Inputs)
+                        {
+                            <tr>
+                                <td class="term">@point.Terminal</td>
+                                <th scope="row" style="font-weight: 500">
+                                    @point.Name
+                                    <div class="ws-card__sub" style="font-size: 0.78rem">@ScpLabels.ToShortLabel(point.Contact!.Value)@(point.Supervised ? " · supervised" : "")@(point.Monitored ? " · monitored" : "")</div>
+                                </th>
+                                <td>
+                                    <span class="ws-chip ws-chip--@WorkspaceLabels.ToCss(point.Role)" title="@WorkspaceLabels.ToDescription(point.Role)">@WorkspaceLabels.ToLabel(point.Role)</span>
+                                    @if (point.Door is { } door)
+                                    {
+                                        <div class="ws-card__sub" style="font-size: 0.78rem">Access point @door.Number · @door.Name</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (point.Status is { } status)
+                                    {
+                                        <span class="ws-led ws-led--@WorkspaceLabels.ToCss(status.Tone)">@status.Text</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="ws-led ws-led--none">—</span>
+                                    }
+                                </td>
+                                <td class="actions-cell"><a asp-action="EditInput" asp-route-id="@scp.Id" asp-route-inputId="@point.Id" data-modal aria-label="Edit input @point.Name">Edit</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="ws-table-wrap">
+                <table class="ws-table">
+                    <caption class="visually-hidden">Relays of SIO @sio.Panel.Number</caption>
+                    <thead><tr><th scope="col">Relay</th><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var point in sio.Outputs)
+                        {
+                            <tr>
+                                <td class="term">@point.Terminal</td>
+                                <th scope="row" style="font-weight: 500">
+                                    @point.Name
+                                    @if (point.Role == PointRole.AuxiliaryRelay)
+                                    {
+                                        <div class="ws-card__sub" style="font-size: 0.78rem">pulse @point.PulseSeconds s</div>
+                                    }
+                                </th>
+                                <td>
+                                    <span class="ws-chip ws-chip--@WorkspaceLabels.ToCss(point.Role)" title="@WorkspaceLabels.ToDescription(point.Role)">@WorkspaceLabels.ToLabel(point.Role)</span>
+                                    @if (point.Door is { } door)
+                                    {
+                                        <div class="ws-card__sub" style="font-size: 0.78rem">Access point @door.Number · @door.Name</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (point.Status is { } status)
+                                    {
+                                        <span class="ws-led ws-led--@WorkspaceLabels.ToCss(status.Tone)">@status.Text</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="ws-led ws-led--none">—</span>
+                                    }
+                                </td>
+                                <td class="actions-cell"><a asp-action="EditOutput" asp-route-id="@scp.Id" asp-route-outputId="@point.Id" data-modal aria-label="Edit relay @point.Name">Edit</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </article>
+}

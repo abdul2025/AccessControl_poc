@@ -25,6 +25,16 @@ builder.Services.AddSingleton<ControllerProvisioningService>();
 builder.Services.AddHostedService<DriverLifetimeService>();
 builder.Services.AddHostedService<ReplyProcessingService>();
 
+// Live hardware state for the Web's controller workspace: 404 / 407 every 30 s and after change-of-state events (step 4c).
+// One instance serves both as hosted service (polling) and as the reply handler ReplyProcessingService calls.
+builder.Services.AddSingleton<HardwareStatusService>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<HardwareStatusService>());
+
+// Command outbox (spec §3.3): posts operational commands queued in the Web (e.g. OSDP reader linking, 308 mode 29) to
+// online controllers and completes them from the command status. Same singleton-plus-hosted-service pattern.
+builder.Services.AddSingleton<CommandDispatchService>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<CommandDispatchService>());
+
 // Shows the driver's start values (appsettings.json "Aero") on the Web's Gateway driver page, plus a heartbeat.
 builder.Services.AddHostedService<DriverStateReportingService>();
 

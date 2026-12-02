@@ -1,0 +1,83 @@
+@model ScpWorkspaceViewModel
+@{
+    var ws = Model.Workspace;
+    var scp = Model.Scp;
+}
+
+<div class="ws-view-head">
+    <div>
+        <h2>I/O boards (SIO)</h2>
+        <p class="ws-lead">
+            The X1100's built-in board plus any X100 / X200 / X300 on its RS-485 ports. The drawing shows each board's
+            terminals as printed on it, coloured by what they are used for.
+        </p>
+    </div>
+    @if (scp.NextFreeSioNumber is not null)
+    {
+        <a class="button button--primary" asp-action="AddSio" asp-route-id="@scp.Id" data-modal>+ Add a board</a>
+    }
+</div>
+
+<partial name="_WsRoleLegend" />
+
+@foreach (var sio in ws.Sios)
+{
+    <article class="ws-card" id="sio-@sio.Panel.Number" aria-labelledby="sio-@sio.Panel.Number-title">
+        <div class="ws-card__head">
+            <div>
+                <h3 id="sio-@sio.Panel.Number-title">SIO @sio.Panel.Number · @sio.Panel.Name</h3>
+                <p class="ws-card__sub">@sio.Title · @ScpLabels.ToLabel(sio.Panel.Port)@(sio.Panel.IsInternal ? "" : $" · address {sio.Panel.Address}")</p>
+            </div>
+            <div class="ws-card__actions">
+                @if (sio.Status is { } status)
+                {
+                    <span class="ws-led ws-led--@WorkspaceLabels.ToCss(status.Tone)" title="Reported @AuditDisplay.Format(status.ReportedAtUtc)">@status.Text</span>
+                }
+                <a asp-action="EditSio" asp-route-id="@scp.Id" asp-route-sioId="@sio.Panel.Id" data-modal>Rename</a>
+                @if (!sio.Panel.IsInternal)
+                {
+                    <a asp-action="RemoveSio" asp-route-id="@scp.Id" asp-route-sioId="@sio.Panel.Id" data-modal>Remove</a>
+                }
+            </div>
+        </div>
+
+        <div class="illus-frame"><partial name="_IlluBoard" model="sio" /></div>
+
+        <div class="ws-grid-2" style="margin-top: 1rem">
+            <div>
+                <p style="margin: 0 0 0.5rem">@sio.Summary</p>
+                <div class="ws-meters">
+                    <partial name="_WsMeter" model="@(("Reader slots", sio.Readers.Count, sio.ReaderSlots))" />
+                    <partial name="_WsMeter" model="@(("Inputs in use", sio.InputsInUse, sio.Inputs.Count))" />
+                    <partial name="_WsMeter" model="@(("Relays in use", sio.RelaysInUse, sio.Outputs.Count))" />
+                </div>
+                <p class="ws-source" style="margin-top: 0.5rem">Source: @sio.Source</p>
+                <p style="margin: 0.5rem 0 0; font-size: 0.9rem">
+                    <a href="@Model.ViewUrl(Url, WorkspaceViews.Points)#points-sio-@sio.Panel.Number">Inputs &amp; relays of this board</a> ·
+                    <a href="@Model.ViewUrl(Url, WorkspaceViews.Power)#power-sio-@sio.Panel.Number">Enclosure &amp; power</a>
+                </p>
+            </div>
+            <div>
+                @if (sio.Panel.IsInternal)
+                {
+                    <dl class="ws-facts">
+                        <dt>Connected</dt><dd>Inside the controller (internal SIO driver, port 3)</dd>
+                        <dt>Readers</dt><dd>READERS 1-2 terminals; OSDP or Wiegand, 12 V DC up to 500 mA each</dd>
+                        <dt>Relays</dt><dd>Form-C dry contacts: strike on NO + C, maglock on NC + C</dd>
+                        <dt>Inputs</dt><dd>NO or NC, unsupervised or supervised (two 1 kΩ, 1 % resistors)</dd>
+                    </dl>
+                    <p class="ws-source">Source: X1100 installation guide PLT-04233 §4, §5, §7 and specifications.</p>
+                }
+                else
+                {
+                    <p style="margin: 0 0 0.35rem; font-weight: 600">Set the board's DIP switches to address @sio.Panel.Address</p>
+                    <partial name="_IlluDip" model="sio.Panel.Address" />
+                    <p class="ws-source">
+                        Switches 1-5 = address (binary), 6-7 = baud rate, 8 not used. Source: @sio.Source. The boards accept
+                        addresses 0-31; this application allows 0-@AccessControl.Domain.Entities.SioPanel.MaxRs485Address per port until the per-port limit is confirmed.
+                    </p>
+                }
+            </div>
+        </div>
+    </article>
+}

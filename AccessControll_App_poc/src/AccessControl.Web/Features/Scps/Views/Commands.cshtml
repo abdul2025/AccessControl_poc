@@ -55,9 +55,94 @@
 
         @foreach (var phase in Model.Commands.GroupBy(command => command.Phase).OrderBy(group => group.Key))
         {
-            var (title, explanation) = PhaseText(phase.Key);
+            var (title, lead, explanation) = PhaseText(phase.Key);
             <h2>@title <span class="field-hint">(@phase.Count() @(phase.Count() == 1 ? "command" : "commands"))</span></h2>
-            <p class="field-hint">@explanation</p>
+            <p class="field-hint">@if (lead.Length > 0) { <strong class="phase-lead">@lead</strong> } @explanation</p>
+            @if (phase.Key == ScpCommandPhase.Configuration)
+            {
+                var groups = ScpCommandGroups.Build(phase);
+                var clears = groups.Sum(group => group.ClearCount);
+                <nav class="cmd-toc" aria-label="Configuration command groups">
+                    @foreach (var (group, index) in groups.Select((group, index) => (group, index)))
+                    {
+                        <a href="#@group.Anchor" class="cmd-toc__item">
+                            <span class="cmd-toc__step">3.@(index + 1)</span>
+                            <code>@group.CommandNumber</code> @group.Title
+                            <span class="cmd-toc__count">@group.Rows.Count</span>
+                        </a>
+                    }
+                </nav>
+                @if (clears > 0)
+                {
+                    <p class="field-hint">
+                        <span class="status-badge status-badge--warning">Clears</span>
+                        @clears @(clears == 1 ? "command removes" : "commands remove") an object an earlier version put on the
+                        controller and this one no longer has (spec §3.7 rule 3a).
+                    </p>
+                }
+                <div class="cmd-toc__actions">
+                    <button type="button" class="button button--secondary" data-cmd-toggle="open">Expand all</button>
+                    <button type="button" class="button button--secondary" data-cmd-toggle="close">Collapse all</button>
+                </div>
+
+                @foreach (var (group, index) in groups.Select((group, index) => (group, index)))
+                {
+                    <details class="cmd-group" id="@group.Anchor" open>
+                        <summary class="cmd-group__summary">
+                            <span class="cmd-group__step">3.@(index + 1)</span>
+                            <span class="cmd-group__title"><code>@group.CommandNumber</code> @group.Title</span>
+                            <span class="cmd-group__meta">
+                                @group.Rows.Count @(group.Rows.Count == 1 ? "command" : "commands")
+                                @if (group.ClearCount > 0)
+                                {
+                                    <span class="status-badge status-badge--warning">@group.ClearCount clear@(group.ClearCount == 1 ? "s" : "")</span>
+                                }
+                            </span>
+                        </summary>
+                        <p class="field-hint cmd-group__lead">
+                            @group.Explanation
+                            @if (group.SdkReference.Length > 0)
+                            {
+                                <span class="cmd-group__ref">@group.SdkReference</span>
+                            }
+                        </p>
+                        <div class="table-card">
+                            <table class="data-table data-table--compact">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">#</th>
+                                        <th scope="col">Command</th>
+                                        <th scope="col">What it does</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @{ short? currentSio = short.MinValue; }
+                                    @foreach (var row in group.Rows)
+                                    {
+                                        if (group.ShowSioHeadings && row.Sio != currentSio)
+                                        {
+                                            currentSio = row.Sio;
+                                            <tr class="cmd-group__sio"><th scope="rowgroup" colspan="3">SIO @row.Sio</th></tr>
+                                        }
+                                        <tr class="@(row.Clears ? "cmd-row--clear" : null)">
+                                            <td>@row.Command.Order</td>
+                                            <td><code>@row.Command.Text</code></td>
+                                            <td>
+                                                @if (row.Clears)
+                                                {
+                                                    <span class="status-badge status-badge--warning">Clears</span>
+                                                }
+                                                @row.Command.Target
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                }
+                continue;
+            }
             <div class="table-card">
                 <table class="data-table data-table--compact">
                     <thead>
@@ -94,17 +179,18 @@
 </section>
 
 @functions {
-    private static (string Title, string Explanation) PhaseText(ScpCommandPhase phase) => phase switch
+    private static (string Title, string Lead, string Explanation) PhaseText(ScpCommandPhase phase) => phase switch
     {
         ScpCommandPhase.Connection => ("1. Connection",
-            "Sent on every connection to accept the controller: 1107 within about 15 seconds, 1105 right after it."),
-        ScpCommandPhase.Check => ("2. Check",
+            "Sent on every connection to accept the controller:",
+            "1107 within about 15 seconds, 1105 right after it."),
+        ScpCommandPhase.Check => ("2. Check", string.Empty,
             "Reads what the controller already holds. If its marker equals this version, step 3 is skipped."),
-        ScpCommandPhase.Configuration => ("3. Configuration — this version",
+        ScpCommandPhase.Configuration => ("3. Configuration — this version", string.Empty,
             "Sent one at a time only when the controller is out of date; the first NAK stops the run."),
-        ScpCommandPhase.Finish => ("4. Finish",
+        ScpCommandPhase.Finish => ("4. Finish", string.Empty,
             "Marker and flash save only after every configuration command was OK; event reporting (303) always."),
-        _ => (phase.ToString(), string.Empty),
+        _ => (phase.ToString(), string.Empty, string.Empty),
     };
 }
 
@@ -114,6 +200,25 @@
         document.addEventListener("change", (event) => {
             if (event.target.matches("[data-auto-submit]")) {
                 event.target.form.requestSubmit();
+            }
+        });
+
+        // Expand / collapse every configuration group at once.
+        document.addEventListener("click", (event) => {
+            const button = event.target.closest("[data-cmd-toggle]");
+            if (!button) {
+                return;
+            }
+            const open = button.dataset.cmdToggle === "open";
+            document.querySelectorAll("details.cmd-group").forEach((group) => { group.open = open; });
+        });
+
+        // A contents link opens its group before jumping to it.
+        document.addEventListener("click", (event) => {
+            const link = event.target.closest(".cmd-toc__item");
+            const target = link && document.querySelector(link.getAttribute("href"));
+            if (target) {
+                target.open = true;
             }
         });
     </script>

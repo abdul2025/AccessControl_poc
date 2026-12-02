@@ -1,0 +1,93 @@
+@model ScpWorkspaceViewModel
+@{
+    var scp = Model.Scp;
+    var connection = scp.Connection;
+    ViewData["Title"] = $"Hardware · {Model.DisplayName}";
+}
+@functions {
+    private static readonly Dictionary<string, string> Icons = new()
+    {
+        ["map"] = "<path d='M3 5l5-2 4 2 5-2v12l-5 2-4-2-5 2zM8 3v12M12 5v12'/>",
+        ["board"] = "<rect x='3' y='4' width='14' height='12' rx='2'/><path d='M6 8h2M6 12h2M11 8h3M11 12h3'/>",
+        ["reader"] = "<rect x='6' y='2.5' width='8' height='15' rx='2'/><circle cx='10' cy='7' r='1.5'/><path d='M8 12h4M8 14.5h4'/>",
+        ["door"] = "<path d='M5 17V3h9v14M3 17h14'/><circle cx='11.5' cy='10' r='.8'/>",
+        ["power"] = "<path d='M11 2L5 11h4l-1 7 6-9h-4z'/>",
+        ["points"] = "<circle cx='5' cy='6' r='2'/><circle cx='5' cy='14' r='2'/><path d='M7 6h10M7 14h10M14 4v4M11 12v4'/>",
+        ["check"] = "<path d='M4 10.5l4 4 8-9'/>",
+        ["pulse"] = "<path d='M2 10h4l2-5 4 10 2-5h4'/>",
+    };
+
+    private static Microsoft.AspNetCore.Html.IHtmlContent Icon(string name) =>
+        new Microsoft.AspNetCore.Html.HtmlString($"<svg viewBox='0 0 20 20' aria-hidden='true'>{Icons[name]}</svg>");
+}
+
+<div class="ws-head">
+    <div>
+        <p class="eyebrow">
+            <a asp-controller="Sites" asp-action="Details" asp-route-id="@scp.SiteId">@scp.SiteCode</a> ·
+            <a asp-action="Details" asp-route-id="@scp.Id">@Model.DisplayName</a> · Hardware
+        </p>
+        <h1>@scp.Name</h1>
+        <div class="ws-head__meta">
+            <span>@ScpLabels.ToLabel(scp.Model) · SCP @scp.ScpNumber · @ScpLabels.ToLabel(scp.ConnectionMode)</span>
+            <span class="ws-led ws-led--@(Model.IsOnline ? "ok" : connection is null ? "none" : "offline")">
+                @(connection is null ? "Never connected" : Model.IsOnline ? "Online" : $"Offline since {AuditDisplay.Format(connection.LastSeenAtUtc)}")
+            </span>
+            <partial name="_ScpSyncStatusBadge" model="scp.SyncStatus" />
+            @if (scp.HasUnpublishedChanges)
+            {
+                <span class="status-badge status-badge--warning">Unpublished changes</span>
+            }
+        </div>
+    </div>
+    <div class="ws-head__actions">
+        <a class="button button--secondary" asp-action="Details" asp-route-id="@scp.Id">Controller details</a>
+        <a class="button @(Model.CanPublish ? "button--primary" : "button--secondary")" href="@Model.ViewUrl(Url, WorkspaceViews.Review)">Review &amp; publish</a>
+    </div>
+</div>
+
+<div class="ws">
+    <aside class="ws-rail" aria-label="Hardware workspace">
+        <nav>
+            <ul class="ws-nav">
+                @foreach (var (id, label, icon) in WorkspaceViews.All)
+                {
+                    var count = Model.CountFor(id);
+                    <li>
+                        <a href="@Model.ViewUrl(Url, id)" aria-current="@(Model.View == id ? "page" : null)">
+                            @Icon(icon)<span>@label</span>
+                            @if (count is not null)
+                            {
+                                <span class="ws-nav__count @(Model.CountIsWarning(id) ? "ws-nav__count--warn" : "")">@count</span>
+                            }
+                        </a>
+                    </li>
+                }
+            </ul>
+        </nav>
+        <div class="ws-draft">
+            @if (scp.LatestVersion is null)
+            {
+                <b>Draft — never published</b>
+                <p>Nothing reaches the controller until you publish version 1.</p>
+            }
+            else if (scp.HasUnpublishedChanges)
+            {
+                <b>Draft ahead of v@(scp.LatestVersion.Version)</b>
+                <p>@Model.Workspace.Changes.Count change@(Model.Workspace.Changes.Count == 1 ? "" : "s") not on the controller yet.</p>
+            }
+            else
+            {
+                <b>Up to date · v@(scp.LatestVersion.Version)</b>
+                <p>Applied: @(scp.AppliedVersion is { } applied ? $"v{applied}" : "not yet")</p>
+            }
+            <a class="button button--primary" href="@Model.ViewUrl(Url, WorkspaceViews.Review)">Review &amp; publish</a>
+        </div>
+    </aside>
+
+    <section class="ws-main" id="ws-view" aria-live="polite"
+             data-view="@Model.View"
+             data-refresh-url="@(Model.View == WorkspaceViews.Status ? Url.Action("WorkspaceView", new { id = scp.Id, view = Model.View }) : null)">
+        <partial name="@Model.PartialName" model="Model" />
+    </section>
+</div>

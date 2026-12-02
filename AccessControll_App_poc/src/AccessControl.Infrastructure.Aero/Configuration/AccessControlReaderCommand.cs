@@ -29,6 +29,59 @@ internal static class AccessControlReaderCommand
     public static CC_ACR Exit(short scpNumber, SnapshotDoor door, short exitAcrNumber, SnapshotPointRef exitReader) =>
         Build(scpNumber, door, exitAcrNumber, PairedSecondary, door.Number, exitReader, controlsDoor: false);
 
+    /// <summary>
+    /// An ACR number that is no longer in the configuration: every link −1 ("not used", SDK §8.2), so it drives no relay
+    /// and reads no reader, and default mode 1 (disabled). The compiler follows it with 308 mode 1 so it is disabled now,
+    /// not only after the next warm start.
+    /// </summary>
+    public static CC_ACR Cleared(short scpNumber, short acrNumber)
+    {
+        var acr = new CC_ACR
+        {
+            lastModified = 0,
+            scp_number = scpNumber,
+            acr_number = acrNumber,
+            access_cfg = SingleReader,
+            pair_acr_number = -1,
+            rdr_sio = NotUsed,
+            rdr_number = -1,
+            strk_sio = NotUsed,
+            strk_number = -1,
+            strike_t_min = 1,
+            strike_t_max = 1,
+            strike_mode = StrikeOffWhenDoorOpens,
+            door_sio = NotUsed,
+            door_number = -1,
+            dc_held = 1,
+            rex0_sio = NotUsed,
+            rex0_number = -1,
+            rex1_sio = NotUsed,
+            rex1_number = -1,
+            altrdr_sio = NotUsed,
+            altrdr_number = -1,
+            altrdr_spec = 0,
+            cd_format = NoCardFormats,
+            apb_mode = 0,
+            apb_in = 0,
+            apb_to = 0,
+            spare = 0,
+            actl_flags = FilterFlag,
+            offline_mode = OfflineMode,
+            default_mode = AcrModeDisabled,
+            default_led_mode = DefaultLedMode,
+            pre_alarm = 0,
+            apb_delay = 0,
+            strk_t2 = 0,
+            dc_held2 = 0,
+            strk_follow_pulse = 0,
+            strk_follow_delay = 0,
+            nAuthModFlags = 0,
+        };
+        acr.rex_tzmask[0] = 0;
+        acr.rex_tzmask[1] = 0;
+        return acr;
+    }
+
     /// <summary>SDK §8.2: <c>dc_held</c> is in 2-second units (1–32767); the door stores seconds.</summary>
     public static short HeldOpenUnits(short heldOpenSeconds) => (short)Math.Max(1, (heldOpenSeconds + 1) / 2);
 

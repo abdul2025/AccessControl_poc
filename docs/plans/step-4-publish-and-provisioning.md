@@ -275,7 +275,9 @@ Resolved by this plan: exit reader mapping (§4.1, spec open item 15) and the `d
 - **Interrupted apply** — the next connection starts again from verify; 303 −2 resumes events from the last reported
   one (spec §5.6), so no event is lost.
 - **MP / CP renumbering** — removing a middle SIO shifts monitor / control point numbers; the new version recompiles
-  everything, the marker changes, a full download follows. Acceptable.
+  everything, the marker changes, a full download follows. A full download alone does **not** remove what earlier
+  versions defined (the controller keeps it), so since 2026-11-30 the compiler also clears every board, OSDP slot,
+  monitor / control point and ACR number that an earlier version used and this one does not (spec §3.7 rule 3a).
 - **Exit ACR numbers** — stored per door (§4.1) so they stay stable for events and access levels; reassigned only when
   the exit reader is removed and re-added.
 - **Wrapper 4.8.1.3** may change `CC_` field sets (spec open item 5); the spec records are the only code that touches

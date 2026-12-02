@@ -1,0 +1,29 @@
+@model WorkspaceReaderDto
+@*
+    A generic wall reader (the HID documents show no VL70LF drawing, so no model-specific look is invented). The badge
+    shows the interface; the LED is the last reported reader status (404 rdr_stat).
+*@
+@{
+    var reader = Model.Reader;
+    var colour = Model.Door is { } door ? $"var(--d{door.ColorIndex})" : "var(--role-unused)";
+    var led = Model.Status is { } status ? $"var(--st-{WorkspaceLabels.ToCss(status.Tone)})" : "#c9ced4";
+}
+<svg class="illus" viewBox="0 0 96 132" role="img" aria-label="@ScpLabels.ToLabel(reader.Model) reader, @ScpLabels.ToLabel(reader.Interface)" style="max-width: 86px">
+    <rect x="25" y="9" width="54" height="112" rx="12" fill="#c9ced4" />
+    <rect x="20" y="4" width="54" height="112" rx="12" fill="#2b3036" />
+    <rect x="25" y="9" width="44" height="102" rx="9" fill="#3a4047" />
+    <path d="M38 46 a12 12 0 0 1 18 0 M33 40 a19 19 0 0 1 28 0 M43 52 a5 5 0 0 1 8 0" fill="none" stroke="#8fd3ff" stroke-width="2.4" stroke-linecap="round" />
+    @if (reader.HasKeypad)
+    {
+        @for (var row = 0; row < 3; row++)
+        {
+            @for (var col = 0; col < 3; col++)
+            {
+                <rect x="@(33 + col * 10)" y="@(66 + row * 10)" width="7" height="7" rx="1.5" fill="#59616a" />
+            }
+        }
+    }
+    <circle cx="47" cy="102" r="4" fill="@led" />
+    <rect x="4" y="112" width="44" height="16" rx="8" fill="@colour" />
+    <text x="26" y="123" text-anchor="middle" fill="#fff" font-size="8.5" font-weight="700">@(reader.Interface == ReaderInterface.Osdp ? "OSDP" : "WIEG")</text>
+</svg>

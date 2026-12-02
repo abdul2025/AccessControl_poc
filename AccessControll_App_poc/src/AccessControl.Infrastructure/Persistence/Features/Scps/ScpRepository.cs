@@ -6,6 +6,7 @@ using AccessControl.Domain.Catalog;
 using AccessControl.Domain.Common.Results;
 using AccessControl.Domain.Entities;
 using AccessControl.Domain.Enums.Scps;
+using AccessControl.Infrastructure.Persistence.Features.ScpHardwareStatus;
 using AccessControl.Infrastructure.Persistence.Features.ScpProvisioning;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -119,6 +120,7 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                         reader.OsdpBaudRate,
                         reader.SecureChannel,
                         reader.HasKeypad,
+                        reader.Description,
                     })
                     .ToList(),
                 Doors = scp.Doors.OrderBy(door => door.Number).ToList(),
@@ -162,7 +164,8 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 reader.OsdpAddress,
                 reader.OsdpBaudRate,
                 reader.SecureChannel,
-                reader.HasKeypad))
+                reader.HasKeypad,
+                reader.Description))
             .OrderBy(reader => reader.SioNumber)
             .ThenBy(reader => reader.Number)
             .ToList();
@@ -194,7 +197,8 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 door.StrikeMinSeconds,
                 door.StrikeMaxSeconds,
                 door.HeldOpenSeconds,
-                door.AccessMode))
+                door.AccessMode,
+                door.Type))
             .ToList();
 
         var latestVersion = await GetLatestVersionAsync(id, cancellationToken);
@@ -364,6 +368,22 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
 
         return new ScpApplyRunDto(run.Version, run.StartedAtUtc, run.FinishedAtUtc, run.Outcome, run.Reason, results);
     }
+
+    public Task<string?> GetLatestSnapshotJsonAsync(Guid scpId, CancellationToken cancellationToken) =>
+        dbContext.Set<ScpConfigVersion>()
+            .AsNoTracking()
+            .Where(version => version.ScpId == scpId)
+            .OrderByDescending(version => version.Version)
+            .Select(version => version.SnapshotJson)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<HardwareStateDto>> ListHardwareStatesAsync(Guid scpId, CancellationToken cancellationToken) =>
+        await dbContext.Set<ScpHardwareStateRecord>()
+            .AsNoTracking()
+            .Where(state => state.ScpId == scpId)
+            .Select(state => new HardwareStateDto(
+                state.Kind, state.Sio, state.Number, state.Status, state.Detail1, state.Detail2, state.Detail3, state.ReportedAtUtc))
+            .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<SiteOptionDto>> ListSiteOptionsAsync(CancellationToken cancellationToken) =>
         await dbContext.Sites

@@ -1,7 +1,11 @@
+using AccessControl.Application.Features.ControllerCommands;
+using AccessControl.Application.Features.ControllerCommands.Interfaces;
 using AccessControl.Application.Features.DriverSettings;
 using AccessControl.Application.Features.DriverSettings.Interfaces;
 using AccessControl.Application.Features.PendingScps;
 using AccessControl.Application.Features.PendingScps.Interfaces;
+using AccessControl.Application.Features.ScpHardwareStatus;
+using AccessControl.Application.Features.ScpHardwareStatus.Interfaces;
 using AccessControl.Application.Features.ScpProvisioning;
 using AccessControl.Application.Features.ScpProvisioning.Interfaces;
 using AccessControl.Application.Features.Scps;
@@ -24,6 +28,9 @@ public static class DependencyInjection
         services.AddScoped<IScpProvisioningService, ScpProvisioningService>();
         services.AddScoped<IPendingScpService, PendingScpService>();
         services.AddScoped<IDriverSettingsService, DriverSettingsService>();
+        services.AddScoped<IScpHardwareStatusService, ScpHardwareStatusService>();
+        services.AddScoped<IControllerCommandService, ControllerCommandService>();
+        services.AddScoped<IControllerCommandDispatchService, ControllerCommandDispatchService>();
 
         return services;
     }

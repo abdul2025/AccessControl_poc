@@ -17,6 +17,8 @@ public sealed partial class Scp
     public const string PointInUseErrorCode = "Scp.PointInUse";
     public const string SioInUseErrorCode = "Scp.SioInUse";
     public const string DoorLimitErrorCode = "Scp.DoorLimit";
+    public const string ReaderTerminalErrorCode = "Scp.ReaderTerminal";
+    public const string DoorInputMonitoredErrorCode = "Scp.DoorInputMonitored";
 
     private readonly List<Reader> _readers = [];
     private readonly List<Door> _doors = [];
@@ -56,7 +58,8 @@ public sealed partial class Scp
         short osdpAddress,
         OsdpBaudRate osdpBaudRate,
         bool secureChannel,
-        bool hasKeypad)
+        bool hasKeypad,
+        string? description = null)
     {
         var placement = CheckReaderPlacement(sioPanelId, number, name, excludeReaderId: null);
         if (placement.IsFailure)
@@ -64,7 +67,13 @@ public sealed partial class Scp
             return placement;
         }
 
-        var created = Reader.Create(sioPanelId, number, name, model, readerInterface, osdpAddress, osdpBaudRate, secureChannel, hasKeypad);
+        var terminal = CheckReaderTerminal(sioPanelId, number, name, readerInterface, osdpAddress, osdpBaudRate, excludeReaderId: null);
+        if (terminal.IsFailure)
+        {
+            return terminal;
+        }
+
+        var created = Reader.Create(sioPanelId, number, name, model, readerInterface, osdpAddress, osdpBaudRate, secureChannel, hasKeypad, description);
         if (created.IsFailure)
         {
             return Result.Failure(created.ErrorCode!, created.ErrorMessage!);
@@ -84,7 +93,8 @@ public sealed partial class Scp
         short osdpAddress,
         OsdpBaudRate osdpBaudRate,
         bool secureChannel,
-        bool hasKeypad)
+        bool hasKeypad,
+        string? description = null)
     {
         if (_readers.FirstOrDefault(reader => reader.Id == readerId) is not { } existing)
         {
@@ -92,9 +102,15 @@ public sealed partial class Scp
         }
 
         var placement = CheckReaderPlacement(sioPanelId, number, name, excludeReaderId: readerId);
-        return placement.IsFailure
-            ? placement
-            : existing.Apply(sioPanelId, number, name, model, readerInterface, osdpAddress, osdpBaudRate, secureChannel, hasKeypad);
+        if (placement.IsFailure)
+        {
+            return placement;
+        }
+
+        var terminal = CheckReaderTerminal(sioPanelId, number, name, readerInterface, osdpAddress, osdpBaudRate, excludeReaderId: readerId);
+        return terminal.IsFailure
+            ? terminal
+            : existing.Apply(sioPanelId, number, name, model, readerInterface, osdpAddress, osdpBaudRate, secureChannel, hasKeypad, description);
     }
 
     public Result RemoveReader(Guid readerId)
@@ -106,7 +122,7 @@ public sealed partial class Scp
 
         if (_doors.Any(door => door.UsedReaderIds().Contains(readerId)))
         {
-            return Result.Failure(ReaderInUseErrorCode, "A door uses this reader. Remove the door or choose another reader first.");
+            return Result.Failure(ReaderInUseErrorCode, "An access point uses this reader. Remove the access point or choose another reader first.");
         }
 
         _readers.Remove(reader);
@@ -126,17 +142,18 @@ public sealed partial class Scp
         short strikeMinSeconds,
         short strikeMaxSeconds,
         short heldOpenSeconds,
-        DoorAccessMode accessMode)
+        DoorAccessMode accessMode,
+        AccessPointType type)
     {
         if (_doors.Sum(door => door.UsedAcrNumbers().Count()) >= HardwareCatalog.MaxDoorsPerScp)
         {
             return Result.Failure(DoorLimitErrorCode,
-                $"A controller has {HardwareCatalog.MaxDoorsPerScp} ACRs; doors and exit readers use them all.");
+                $"A controller has {HardwareCatalog.MaxDoorsPerScp} ACRs; access points and exit readers use them all.");
         }
 
         var door = Door.CreateEmpty();
         var applied = ApplyDoor(door, isNew: true, number, name, entryReaderId, exitReaderId, lockOutputId,
-            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode);
+            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, type);
 
         if (applied.IsSuccess)
         {
@@ -158,22 +175,23 @@ public sealed partial class Scp
         short strikeMinSeconds,
         short strikeMaxSeconds,
         short heldOpenSeconds,
-        DoorAccessMode accessMode)
+        DoorAccessMode accessMode,
+        AccessPointType type)
     {
         if (_doors.FirstOrDefault(door => door.Id == doorId) is not { } existing)
         {
-            return Result.Failure(DoorNotFoundErrorCode, "The door was not found on this controller.");
+            return Result.Failure(DoorNotFoundErrorCode, "The access point was not found on this controller.");
         }
 
         return ApplyDoor(existing, isNew: false, number, name, entryReaderId, exitReaderId, lockOutputId,
-            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode);
+            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, type);
     }
 
     public Result RemoveDoor(Guid doorId)
     {
         if (_doors.FirstOrDefault(door => door.Id == doorId) is not { } door)
         {
-            return Result.Failure(DoorNotFoundErrorCode, "The door was not found on this controller.");
+            return Result.Failure(DoorNotFoundErrorCode, "The access point was not found on this controller.");
         }
 
         _doors.Remove(door);
@@ -220,8 +238,28 @@ public sealed partial class Scp
 
         var trimmed = Reader.NormalizeName(name);
         return _readers.Any(reader => reader.Id != excludeReaderId && string.Equals(reader.Name, trimmed, StringComparison.OrdinalIgnoreCase))
-            ? Result.Failure(DuplicateReaderNameErrorCode, "Another reader on this controller already uses this name.")
+            ? Result.Failure(DuplicateReaderNameErrorCode, "Another reader on this controller already uses this short name.")
             : Result.Success();
+    }
+
+    /// <summary>Terminal sharing rules (<see cref="ReaderTerminals"/>); call after <see cref="CheckReaderPlacement"/>.</summary>
+    private Result CheckReaderTerminal(
+        Guid sioPanelId,
+        short number,
+        string name,
+        ReaderInterface readerInterface,
+        short osdpAddress,
+        OsdpBaudRate osdpBaudRate,
+        Guid? excludeReaderId)
+    {
+        var readerPorts = HardwareCatalog.For(FindSio(sioPanelId)!.Model).ReaderPorts;
+        var others = _readers
+            .Where(reader => reader.Id != excludeReaderId && reader.SioPanelId == sioPanelId)
+            .Select(reader => new ReaderTerminalUse(reader.Number, reader.Name, reader.Interface, reader.OsdpAddress, reader.OsdpBaudRate));
+        var problem = ReaderTerminals.Check(
+            new ReaderTerminalUse(number, Reader.NormalizeName(name), readerInterface, osdpAddress, osdpBaudRate), others, readerPorts);
+
+        return problem is null ? Result.Success() : Result.Failure(ReaderTerminalErrorCode, problem);
     }
 
     private Result ApplyDoor(
@@ -237,18 +275,19 @@ public sealed partial class Scp
         short strikeMinSeconds,
         short strikeMaxSeconds,
         short heldOpenSeconds,
-        DoorAccessMode accessMode)
+        DoorAccessMode accessMode,
+        AccessPointType type)
     {
         if (number < 0 || number >= HardwareCatalog.MaxDoorsPerScp)
         {
-            return Result.Failure(ValidationErrorCode, $"Door number must be between 0 and {HardwareCatalog.MaxDoorsPerScp - 1}.");
+            return Result.Failure(ValidationErrorCode, $"Access point number must be between 0 and {HardwareCatalog.MaxDoorsPerScp - 1}.");
         }
 
         var otherDoors = _doors.Where(other => isNew || other.Id != door.Id).ToList();
 
         if (otherDoors.Any(other => other.Number == number))
         {
-            return Result.Failure(DuplicateDoorNumberErrorCode, "Another door on this controller already uses this number.");
+            return Result.Failure(DuplicateDoorNumberErrorCode, "Another access point on this controller already uses this number.");
         }
 
         // Exit readers occupy ACR numbers too (paired ACRs), so a door number must not collide with one.
@@ -256,13 +295,13 @@ public sealed partial class Scp
         if (otherDoors.FirstOrDefault(other => other.ExitAcrNumber == number) is { } pairedDoor)
         {
             return Result.Failure(DuplicateDoorNumberErrorCode,
-                $"ACR {number} is used by the exit reader of door {pairedDoor.Number} \"{pairedDoor.Name}\". Choose another number.");
+                $"ACR {number} is used by the exit reader of access point {pairedDoor.Number} \"{pairedDoor.Name}\". Choose another number.");
         }
 
         var trimmed = Door.NormalizeName(name);
         if (otherDoors.Any(other => string.Equals(other.Name, trimmed, StringComparison.OrdinalIgnoreCase)))
         {
-            return Result.Failure(DuplicateDoorNameErrorCode, "Another door on this controller already uses this name.");
+            return Result.Failure(DuplicateDoorNameErrorCode, "Another access point on this controller already uses this name.");
         }
 
         // Readers: on this controller, entry and exit different, not used by another door.
@@ -287,7 +326,7 @@ public sealed partial class Scp
         var readersOfOtherDoors = otherDoors.SelectMany(other => other.UsedReaderIds()).ToHashSet();
         if (readersOfOtherDoors.Contains(entryReaderId) || (exitReaderId is { } exitId && readersOfOtherDoors.Contains(exitId)))
         {
-            return Result.Failure(ReaderInUseErrorCode, "Another door already uses this reader.");
+            return Result.Failure(ReaderInUseErrorCode, "Another access point already uses this reader.");
         }
 
         // Lock relay: on this controller and not another door's lock.
@@ -298,7 +337,7 @@ public sealed partial class Scp
 
         if (otherDoors.Any(other => other.LockOutputId == lockOutputId))
         {
-            return Result.Failure(PointInUseErrorCode, "Another door already uses this relay as its lock.");
+            return Result.Failure(PointInUseErrorCode, "Another access point already uses this relay as its lock.");
         }
 
         // Inputs: on this controller, general purpose (not Tamper / AC / Battery), different, not used by another door.
@@ -323,7 +362,7 @@ public sealed partial class Scp
 
             if (inputsOfOtherDoors.Contains(id))
             {
-                return Result.Failure(PointInUseErrorCode, $"Another door already uses {input.Name}.");
+                return Result.Failure(PointInUseErrorCode, $"Another access point already uses {input.Name}.");
             }
         }
 
@@ -347,7 +386,23 @@ public sealed partial class Scp
             }
         }
 
-        return door.Apply(number, name, entryReaderId, exitReaderId, exitAcrNumber, lockOutputId, doorContactInputId,
-            exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode);
+        var applied = door.Apply(number, name, entryReaderId, exitReaderId, exitAcrNumber, lockOutputId, doorContactInputId,
+            exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, type);
+        if (applied.IsFailure)
+        {
+            return applied;
+        }
+
+        // The door's ACR reads its contact and exit button itself (9:x / 8:x events). A monitor point on the same input
+        // would report every door cycle a second time as 7:x, so a door input is never monitored (spec §6.4).
+        foreach (var inputId in door.UsedInputIds())
+        {
+            inputs[inputId].StopMonitoring();
+        }
+
+        return applied;
     }
+
+    /// <summary>True when an access point uses the input as its door contact or exit button.</summary>
+    private bool IsDoorInput(Guid inputId) => _doors.Any(door => door.UsedInputIds().Contains(inputId));
 }

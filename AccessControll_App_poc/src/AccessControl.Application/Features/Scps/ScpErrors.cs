@@ -32,6 +32,8 @@ public static class ScpErrors
     public const string ReaderInUse = ScpEntity.ReaderInUseErrorCode;
     public const string PointInUse = ScpEntity.PointInUseErrorCode;
     public const string DoorLimit = ScpEntity.DoorLimitErrorCode;
+    public const string ReaderTerminal = ScpEntity.ReaderTerminalErrorCode;
+    public const string DoorInputMonitored = ScpEntity.DoorInputMonitoredErrorCode;
 
     public const string VersionNotFound = "Scp.VersionNotFound";
 

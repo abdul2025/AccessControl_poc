@@ -22,7 +22,13 @@ public sealed class ReaderFormViewModel
 
     [Required]
     [StringLength(Reader.NameMaxLength)]
+    [Display(Name = "Short name")]
     public string Name { get; set; } = string.Empty;
+
+    [StringLength(Reader.DescriptionMaxLength)]
+    [DataType(DataType.MultilineText)]
+    [Display(Name = "Description (optional)")]
+    public string? Description { get; set; }
 
     [Required(ErrorMessage = "Choose the reader model.")]
     [Display(Name = "Model")]
@@ -64,12 +70,16 @@ public sealed class DoorFormViewModel : IValidatableObject
 {
     [Required]
     [Range(0, 63)]
-    [Display(Name = "Door number")]
+    [Display(Name = "Access point number")]
     public short? Number { get; set; }
 
     [Required]
     [StringLength(Door.NameMaxLength)]
     public string Name { get; set; } = string.Empty;
+
+    [Required]
+    [Display(Name = "Type")]
+    public AccessPointType? Type { get; set; } = AccessPointType.Door;
 
     [Required]
     [Display(Name = "Entry reader")]
@@ -113,7 +123,7 @@ public sealed class DoorFormViewModel : IValidatableObject
     public string ScpDisplayName { get; set; } = string.Empty;
 
     [BindNever]
-    public string Title { get; set; } = "Add door";
+    public string Title { get; set; } = "Add access point";
 
     [BindNever]
     public IReadOnlyList<OptionItem> ReaderOptions { get; set; } = [];

@@ -11,16 +11,42 @@ internal sealed class ScpProvisioningRepository(AccessControlDbContext dbContext
     public async Task<IReadOnlyList<UncompiledVersionDto>> ListUncompiledVersionsAsync(
         IReadOnlyCollection<Guid> excludedVersionIds,
         int maxCount,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken)
+    {
         // Joined to Scps so versions of deleted controllers (soft-delete filter) are not compiled.
-        await dbContext.Set<ScpConfigVersion>()
+        var batch = await dbContext.Set<ScpConfigVersion>()
             .AsNoTracking()
             .Where(version => version.CompiledAtUtc == null && !excludedVersionIds.Contains(version.Id))
             .Join(dbContext.Scps, version => version.ScpId, scp => scp.Id, (version, scp) => new { version, scp.ScpNumber })
             .OrderBy(item => item.version.PublishedAtUtc)
             .Take(maxCount)
-            .Select(item => new UncompiledVersionDto(item.version.Id, item.ScpNumber, item.version.Version, item.version.SnapshotJson))
+            .Select(item => new { item.version.Id, item.version.ScpId, item.ScpNumber, item.version.Version, item.version.SnapshotJson })
             .ToListAsync(cancellationToken);
+
+        if (batch.Count == 0)
+        {
+            return [];
+        }
+
+        // Every published version of these controllers: the compiler clears what earlier versions defined (spec §3.7 rule 3a).
+        var scpIds = batch.Select(item => item.ScpId).Distinct().ToList();
+        var history = (await dbContext.Set<ScpConfigVersion>()
+                .AsNoTracking()
+                .Where(version => scpIds.Contains(version.ScpId))
+                .Select(version => new { version.ScpId, version.Version, version.SnapshotJson })
+                .ToListAsync(cancellationToken))
+            .ToLookup(version => version.ScpId);
+
+        return batch
+            .Select(item => new UncompiledVersionDto(
+                item.Id,
+                item.ScpNumber,
+                item.Version,
+                item.SnapshotJson,
+                history[item.ScpId].Where(version => version.Version < item.Version).OrderBy(version => version.Version)
+                    .Select(version => version.SnapshotJson).ToList()))
+            .ToList();
+    }
 
     public Task<ScpConfigVersion?> GetVersionForUpdateAsync(Guid versionId, CancellationToken cancellationToken) =>
         dbContext.Set<ScpConfigVersion>().SingleOrDefaultAsync(version => version.Id == versionId, cancellationToken);

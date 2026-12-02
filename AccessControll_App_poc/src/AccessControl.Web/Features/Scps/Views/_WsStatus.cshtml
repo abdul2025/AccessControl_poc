@@ -1,0 +1,129 @@
+@model ScpWorkspaceViewModel
+@{
+    var ws = Model.Workspace;
+    var scp = Model.Scp;
+    var connection = scp.Connection;
+    var hasReport = ws.StatusReportedAtUtc is not null;
+    var faults = ws.Sios.SelectMany(sio => sio.Inputs.Concat(sio.Outputs))
+        .Where(point => point.Status is { Tone: StatusTone.Fault or StatusTone.Offline })
+        .ToList();
+}
+
+<div class="ws-view-head">
+    <div>
+        <h2>Live status</h2>
+        <p class="ws-lead">
+            What the controller last reported. The Gateway asks every accepted, online controller for board status
+            (command 404) and access point status (command 407) every 30 seconds, and again right after a change-of-state event.
+            This page refreshes every 5 seconds.
+        </p>
+    </div>
+    <span class="ws-card__sub" data-refreshed>@(hasReport ? $"Last report {AuditDisplay.Format(ws.StatusReportedAtUtc)}" : "No report yet")</span>
+</div>
+
+<div class="ws-stats">
+    <div class="ws-stat">
+        <span class="ws-stat__k">Controller</span>
+        <span class="ws-led ws-led--@(Model.IsOnline ? "ok" : connection is null ? "none" : "offline")" style="font-size: 1.05rem; font-weight: 600">
+            @(connection is null ? "Never connected" : Model.IsOnline ? "Online" : "Offline")
+        </span>
+        <span class="ws-card__sub">@(connection is null ? "" : $"last seen {AuditDisplay.Format(connection.LastSeenAtUtc)}")</span>
+    </div>
+    <div class="ws-stat">
+        <span class="ws-stat__k">Boards online</span>
+        <span class="ws-stat__v">@ws.Sios.Count(sio => sio.Status?.Tone == StatusTone.Ok)<small> / @ws.Sios.Count</small></span>
+    </div>
+    <div class="ws-stat">
+        <span class="ws-stat__k">Readers online</span>
+        <span class="ws-stat__v">@ws.Readers.Count(reader => reader.Status?.Tone is StatusTone.Ok or StatusTone.Warning)<small> / @ws.Readers.Count</small></span>
+    </div>
+    <div class="ws-stat">
+        <span class="ws-stat__k">Access point alarms</span>
+        <span class="ws-stat__v">@ws.Doors.Count(door => door.Status?.Tone == StatusTone.Fault)</span>
+    </div>
+    <div class="ws-stat">
+        <span class="ws-stat__k">Point faults</span>
+        <span class="ws-stat__v">@faults.Count</span>
+    </div>
+</div>
+
+@if (!Model.IsOnline)
+{
+    <p class="ws-note ws-note--warn">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 6v5M10 13.8v.1" /></svg>
+        <span>The controller is not online, so nothing new is reported. @(hasReport ? "The values below are the last ones received." : "")</span>
+    </p>
+}
+else if (!hasReport)
+{
+    <p class="ws-note">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 9v5M10 6.2v.1" /></svg>
+        <span>Online, waiting for the first status report (within 30 seconds). Boards, readers and access points report only what has been applied to the controller.</span>
+    </p>
+}
+
+<div class="ws-grid-2" style="margin-top: 1rem">
+    <section class="ws-card">
+        <h3 style="font-size: 1rem; margin: 0 0 0.6rem">Boards &amp; readers</h3>
+        <div class="ws-table-wrap">
+            <table class="ws-table">
+                <thead><tr><th scope="col">Part</th><th scope="col">Where</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                    @foreach (var sio in ws.Sios)
+                    {
+                        <tr>
+                            <th scope="row" style="font-weight: 600">SIO @sio.Panel.Number · @sio.Panel.Name</th>
+                            <td class="term">@(sio.Panel.IsInternal ? "built-in" : $"{ScpLabels.ToLabel(sio.Panel.Port)} · addr {sio.Panel.Address}")</td>
+                            <td><partial name="_WsStatusCell" model="sio.Status" /></td>
+                        </tr>
+                        @foreach (var reader in sio.Readers)
+                        {
+                            <tr>
+                                <th scope="row" style="font-weight: 500; padding-left: 1.4rem">@reader.Reader.Name</th>
+                                <td class="term">@reader.Terminal</td>
+                                <td><partial name="_WsStatusCell" model="reader.Status" /></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="ws-source" style="margin-top: 0.5rem">Codes per HID SDK Specification: SIO communication status (TypeSioComm), reader tamper status.</p>
+    </section>
+
+    <section class="ws-card">
+        <h3 style="font-size: 1rem; margin: 0 0 0.6rem">Access points</h3>
+        @if (ws.Doors.Count == 0)
+        {
+            <p class="ws-card__sub" style="margin: 0">No access points configured.</p>
+        }
+        else
+        {
+            <div class="ws-table-wrap">
+                <table class="ws-table">
+                    <thead><tr><th scope="col">Access point</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var door in ws.Doors)
+                        {
+                            <tr>
+                                <th scope="row" style="font-weight: 600; border-left: 4px solid var(--d@(door.ColorIndex))">@ScpLabels.ToLabel(door.Door.Type) @door.Door.Number · @door.Door.Name</th>
+                                <td><partial name="_WsStatusCell" model="door.Status" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <p class="ws-source" style="margin-top: 0.5rem">ACR mode (command 308 values), access-point flags and door-contact status per HID SDK Specification (TypeCoSDoor, TypeCoS).</p>
+    </section>
+</div>
+
+<section class="ws-card">
+    <h3 style="font-size: 1rem; margin: 0 0 0.6rem">Boards with live terminals</h3>
+    <p class="ws-card__sub" style="margin: -0.3rem 0 0.75rem">The LED above each terminal is its last reported state (inputs: normal / active / fault; relays: on / off).</p>
+    @foreach (var sio in ws.Sios)
+    {
+        <h4 style="font-size: 0.9rem; margin: 0.75rem 0 0.4rem">SIO @sio.Panel.Number · @sio.Panel.Name</h4>
+        <div class="illus-frame"><partial name="_IlluBoard" model="sio" /></div>
+    }
+</section>

@@ -13,7 +13,8 @@ public sealed record ReaderDto(
     short OsdpAddress,
     OsdpBaudRate OsdpBaudRate,
     bool SecureChannel,
-    bool HasKeypad);
+    bool HasKeypad,
+    string? Description);
 
 /// <summary>A door with the names of the reader(s) and points it uses, for display.</summary>
 public sealed record DoorDto(
@@ -34,7 +35,8 @@ public sealed record DoorDto(
     short StrikeMinSeconds,
     short StrikeMaxSeconds,
     short HeldOpenSeconds,
-    DoorAccessMode AccessMode);
+    DoorAccessMode AccessMode,
+    AccessPointType Type);
 
 /// <summary>Add or change a reader; carries the controller's row version (code-style pattern 1).</summary>
 public sealed record ReaderWriteDto(
@@ -47,6 +49,7 @@ public sealed record ReaderWriteDto(
     OsdpBaudRate OsdpBaudRate,
     bool SecureChannel,
     bool HasKeypad,
+    string? Description,
     byte[] RowVersion);
 
 /// <summary>Add or change a door; carries the controller's row version (code-style pattern 1).</summary>
@@ -62,4 +65,5 @@ public sealed record DoorWriteDto(
     short StrikeMaxSeconds,
     short HeldOpenSeconds,
     DoorAccessMode AccessMode,
+    AccessPointType Type,
     byte[] RowVersion);

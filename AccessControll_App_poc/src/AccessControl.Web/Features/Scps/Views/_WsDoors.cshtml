@@ -1,0 +1,92 @@
+@model ScpWorkspaceViewModel
+@{
+    var ws = Model.Workspace;
+    var scp = Model.Scp;
+}
+
+<div class="ws-view-head">
+    <div>
+        <h2>Access points</h2>
+        <p class="ws-lead">
+            An access point — door, gate, turnstile or barrier — ties a reader to a lock relay, with an optional contact and exit button (or an exit reader). On the
+            controller every type is the same object, an access control reader (ACR, command 115); one with an exit reader gets a second,
+            paired ACR.
+        </p>
+    </div>
+    @if (scp.NextFreeDoorNumber is not null)
+    {
+        <a class="button button--primary" asp-action="AddDoor" asp-route-id="@scp.Id" data-modal>+ Add access point</a>
+    }
+</div>
+
+@if (ws.Doors.Count == 0)
+{
+    <div class="ws-empty">No access points yet. One needs a free reader and a free relay — add a reader first.</div>
+}
+
+@foreach (var item in ws.Doors)
+{
+    var door = item.Door;
+    var heldMinutes = door.HeldOpenSeconds / 60.0;
+    <article class="ws-card ws-door" id="door-@door.Number" style="--c: var(--d@(item.ColorIndex))" aria-labelledby="door-@door.Number-title">
+        <div class="ws-card__head">
+            <div>
+                <h3 id="door-@door.Number-title">@door.Name</h3>
+                <p class="ws-card__sub">
+                    @ScpLabels.ToLabel(door.Type) · entry ACR @door.Number@(door.ExitAcrNumber is { } exitAcr ? $" · exit ACR {exitAcr} (paired)" : "") · @ScpLabels.ToLabel(door.AccessMode)
+                </p>
+            </div>
+            <div class="ws-card__actions">
+                @if (item.Status is { } status)
+                {
+                    <span class="ws-led ws-led--@WorkspaceLabels.ToCss(status.Tone)" title="Reported @AuditDisplay.Format(status.ReportedAtUtc)">@status.Text</span>
+                }
+                <a asp-action="EditDoor" asp-route-id="@scp.Id" asp-route-doorId="@door.Id" data-modal>Edit</a>
+                <a asp-action="RemoveDoor" asp-route-id="@scp.Id" asp-route-doorId="@door.Id" data-modal>Remove</a>
+            </div>
+        </div>
+
+        <div class="ws-grid-2">
+            <div class="illus-frame"><partial name="_IlluDoorPlan" model="DoorPlanModel.From(item)" /></div>
+            <dl class="ws-facts">
+                <dt>@(door.ExitReaderId is null ? "Reader" : "Entry reader")</dt><dd>@door.EntryReaderName <span class="ws-card__sub">· @item.EntryReaderAt</span></dd>
+                @if (door.ExitReaderId is not null)
+                {
+                    <dt>Exit reader</dt><dd>@door.ExitReaderName <span class="ws-card__sub">· @item.ExitReaderAt</span></dd>
+                }
+                <dt>Lock relay</dt><dd>@door.LockOutputName <span class="ws-card__sub">· @item.LockAt</span></dd>
+                <dt>Door contact</dt><dd>@(door.DoorContactInputName ?? "—") @if (item.ContactAt is not null) { <span class="ws-card__sub">· @item.ContactAt</span> }</dd>
+                <dt>Exit button</dt><dd>@(door.ExitButtonInputName ?? "—") @if (item.ExitButtonAt is not null) { <span class="ws-card__sub">· @item.ExitButtonAt</span> }</dd>
+                <dt>Unlock time</dt><dd>@door.StrikeMinSeconds–@door.StrikeMaxSeconds s</dd>
+                <dt>Held-open alarm</dt><dd>after @door.HeldOpenSeconds s@(door.HeldOpenSeconds >= 60 ? $" ({heldMinutes:0.#} min)" : "")</dd>
+            </dl>
+        </div>
+
+        <ol class="ws-timeline" aria-label="What happens at this access point">
+            <li><b>1 · Badge</b><span>@ScpLabels.ToLabel(door.AccessMode)</span></li>
+            <li><b>2 · Lock released</b><span>at least @door.StrikeMinSeconds s, at most @door.StrikeMaxSeconds s</span></li>
+            <li class="@(door.DoorContactInputId is null ? "is-off" : "")"><b>3 · Opens</b><span>@(door.DoorContactInputId is null ? $"not detected — the lock relocks after {door.StrikeMaxSeconds} s" : "the contact sees it and the lock relocks (strike off on open)")</span></li>
+            <li class="@(door.DoorContactInputId is null ? "is-off" : "is-alarm")"><b>4 · Alarms</b><span>@(door.DoorContactInputId is null ? "none without a contact" : $"held open > {door.HeldOpenSeconds} s · forced open")</span></li>
+        </ol>
+
+        @if (item.Checks.Count > 0)
+        {
+            <ul class="ws-checks">
+                @foreach (var check in item.Checks)
+                {
+                    <li class="@(check.Severity == CheckSeverity.Warning ? "is-warning" : "")"><span class="ws-checks__sev">@(check.Severity == CheckSeverity.Warning ? "Check" : "Note")</span><span>@check.Text</span></li>
+                }
+            </ul>
+        }
+    </article>
+}
+
+<div class="ws-card">
+    <h3 style="font-size: 1rem; margin: 0 0 0.4rem">Wiring the lock relay</h3>
+    <p style="margin: 0; font-size: 0.9rem">
+        A strike that needs power to open uses the relay's <b>NO</b> and <b>C</b> poles; a magnetic lock that releases when
+        power is removed uses <b>NC</b> and <b>C</b>. Put a diode across a DC lock (current rating 1 × the lock current,
+        breakdown voltage 4 × the lock voltage; 1N4002 for 12 / 24 V DC) to protect the relay.
+    </p>
+    <p class="ws-source" style="margin-top: 0.4rem">Source: X1100 installation guide PLT-04233 §5. Held-open time is sent in 2-second units (SDK §8.2, spec §7.3).</p>
+</div>

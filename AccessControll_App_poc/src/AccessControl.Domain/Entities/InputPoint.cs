@@ -42,6 +42,9 @@ public sealed class InputPoint : BaseEntity
         Monitored = false,
     };
 
+    /// <summary>The input became a door contact or exit button: the door's ACR reports it, not a monitor point.</summary>
+    internal void StopMonitoring() => Monitored = false;
+
     internal Result Update(string name, InputContact contact, bool supervised, bool monitored)
     {
         var trimmedName = (name ?? string.Empty).Trim();

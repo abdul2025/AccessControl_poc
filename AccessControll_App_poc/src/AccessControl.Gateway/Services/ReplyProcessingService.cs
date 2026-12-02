@@ -15,6 +15,8 @@ internal sealed partial class ReplyProcessingService(
     AeroMessagePump pump,
     ControllerSessionTracker sessions,
     ControllerProvisioningService provisioning,
+    HardwareStatusService hardwareStatus,
+    CommandDispatchService commandDispatch,
     PendingCommandRegistry pendingCommands,
     IOptions<AeroOptions> options,
     TimeProvider timeProvider,
@@ -52,6 +54,8 @@ internal sealed partial class ReplyProcessingService(
                 if (!status.IsOnline)
                 {
                     provisioning.OnConnectionLost(status.ScpNumber);
+                    hardwareStatus.OnConnectionLost(status.ScpNumber);
+                    commandDispatch.OnConnectionLost(status.ScpNumber);
                 }
 
                 break;
@@ -81,6 +85,7 @@ internal sealed partial class ReplyProcessingService(
                     LogCommandNotOk(logger, commandStatus.ScpNumber, commandName, commandStatus.Tag, AeroCodes.CommandStatus(commandStatus.Status));
                 }
 
+                commandDispatch.OnCommandStatus(commandStatus);
                 break;
 
             case NakReply nak:
@@ -90,6 +95,15 @@ internal sealed partial class ReplyProcessingService(
             case TransactionReply transaction:
                 LogTransaction(logger, transaction.ScpNumber, transaction.SerialNumber, transaction.TransactionType,
                     transaction.TransactionCode, transaction.SourceType, transaction.SourceNumber, transaction.OccurredAtUtc);
+                hardwareStatus.OnTransaction(transaction);
+                break;
+
+            case SioStatusReply sioStatus:
+                hardwareStatus.OnSioStatus(sioStatus);
+                break;
+
+            case AcrStatusReply acrStatus:
+                hardwareStatus.OnAcrStatus(acrStatus);
                 break;
 
             case OtherReply other:
@@ -109,6 +123,7 @@ internal sealed partial class ReplyProcessingService(
                 foreach (var command in pendingCommands.RemoveExpired(timeProvider.GetUtcNow(), timeout))
                 {
                     LogCommandUnanswered(logger, command.ScpNumber, command.Command.Describe(), command.Tag, timeout.TotalSeconds);
+                    commandDispatch.OnCommandUnanswered(command.ScpNumber, command.Tag);
                 }
             }
         }

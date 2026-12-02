@@ -26,6 +26,12 @@ public interface IScpRepository
     /// <returns>The compiled commands of the given version (latest when <c>null</c>), or <c>null</c> when it does not exist.</returns>
     Task<ScpCommandListDto?> GetCommandsAsync(Guid scpId, int? version, CancellationToken cancellationToken);
 
+    /// <returns>The snapshot JSON of the latest published version, or <c>null</c> when nothing was published.</returns>
+    Task<string?> GetLatestSnapshotJsonAsync(Guid scpId, CancellationToken cancellationToken);
+
+    /// <summary>The live state rows the Gateway last stored for this controller (status replies 404 / 407).</summary>
+    Task<IReadOnlyList<HardwareStateDto>> ListHardwareStatesAsync(Guid scpId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<SiteOptionDto>> ListSiteOptionsAsync(CancellationToken cancellationToken);
 
     Task<bool> SiteExistsAsync(Guid siteId, CancellationToken cancellationToken);
