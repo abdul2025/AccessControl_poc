@@ -19,6 +19,26 @@
     <p class="notice notice--info" role="status">An access point needs a free reader and a free relay. Add a reader first, or free one from another access point.</p>
 }
 
+@if (Model.IsStandardLayout)
+{
+    <div class="notice notice--info" role="status">
+        <p>
+            <strong>Standard door</strong> — pre-filled with HID's X1100 layout: the next free reader, the relay and the two
+            inputs that go with its terminal (reader on READER 1 → Relay 1, contact IN 1, exit button IN 2; READER 2 → Relay 3,
+            IN 3, IN 4). Relays 2 and 4 stay free for other uses. Check every field before saving.
+        </p>
+        @if (Model.StandardLayoutNotes.Count > 0)
+        {
+            <ul>
+                @foreach (var note in Model.StandardLayoutNotes)
+                {
+                    <li>@note</li>
+                }
+            </ul>
+        }
+    </div>
+}
+
 <div class="form-grid">
     <div class="form-field">
         <label asp-for="Number"></label>
@@ -75,21 +95,49 @@
         <span asp-validation-for="LockOutputId" class="field-error"></span>
     </div>
 
-    <div class="form-field">
-        <label asp-for="DoorContactInputId"></label>
-        <select asp-for="DoorContactInputId" asp-items="DoorFormViewModel.Items(Model.InputOptions)">
-            <option value="">None</option>
-        </select>
-        <span class="field-hint">Senses the door or gate position, so the controller can report forced / held open. Usually normally closed.</span>
-        <span asp-validation-for="DoorContactInputId" class="field-error"></span>
-    </div>
-    <div class="form-field">
-        <label asp-for="ExitButtonInputId"></label>
-        <select asp-for="ExitButtonInputId" asp-items="DoorFormViewModel.Items(Model.InputOptions)">
-            <option value="">None</option>
-        </select>
-        <span class="field-hint">Request-to-exit button. Usually normally open.</span>
-        <span asp-validation-for="ExitButtonInputId" class="field-error"></span>
+    @* One group per door input: which input it is wired to, then how that sensor is wired (saved on the input). *@
+    <div class="form-field form-field--full door-input-groups">
+        <fieldset class="door-input-group">
+            <legend>Door contact <span class="door-input-group__optional">(optional)</span></legend>
+            <p class="field-hint">Senses the door or gate position, so the controller can report forced / held open.</p>
+            <label asp-for="DoorContactInputId"></label>
+            <select asp-for="DoorContactInputId" asp-items="DoorFormViewModel.Items(Model.InputOptions)" data-wiring-toggle="contact">
+                <option value="">None</option>
+            </select>
+            <span asp-validation-for="DoorContactInputId" class="field-error"></span>
+            <div class="door-input-wiring" data-wiring="contact" hidden="@(Model.DoorContactInputId is null)">
+                <label asp-for="DoorContactType"></label>
+                <select asp-for="DoorContactType" asp-items="ScpLabels.ContactOptions()"></select>
+                <label class="checkbox-field"><input asp-for="DoorContactSupervised" /> @Html.DisplayNameFor(model => model.DoorContactSupervised)</label>
+                <span class="field-hint">
+                    Usually <strong>normally closed</strong>: the contact is closed while the door is shut. If this is wrong the
+                    controller reports the door open when it is shut. Supervised = 1k + 1k resistors fitted at the contact, so a
+                    cut or shorted cable is reported too. Saved on the chosen input (also shown under Inputs &amp; relays).
+                </span>
+                <span asp-validation-for="DoorContactType" class="field-error"></span>
+            </div>
+        </fieldset>
+
+        <fieldset class="door-input-group">
+            <legend>Exit button <span class="door-input-group__optional">(optional)</span></legend>
+            <p class="field-hint">Request-to-exit button on the inside.</p>
+            <label asp-for="ExitButtonInputId"></label>
+            <select asp-for="ExitButtonInputId" asp-items="DoorFormViewModel.Items(Model.InputOptions)" data-wiring-toggle="button">
+                <option value="">None</option>
+            </select>
+            <span asp-validation-for="ExitButtonInputId" class="field-error"></span>
+            <div class="door-input-wiring" data-wiring="button" hidden="@(Model.ExitButtonInputId is null)">
+                <label asp-for="ExitButtonType"></label>
+                <select asp-for="ExitButtonType" asp-items="ScpLabels.ContactOptions()"></select>
+                <label class="checkbox-field"><input asp-for="ExitButtonSupervised" /> @Html.DisplayNameFor(model => model.ExitButtonSupervised)</label>
+                <span class="field-hint">
+                    Usually <strong>normally open</strong>: the contact closes only while the button is pressed. If this is wrong
+                    the controller sees the button as pressed while nobody presses it. Saved on the chosen input (also shown
+                    under Inputs &amp; relays).
+                </span>
+                <span asp-validation-for="ExitButtonType" class="field-error"></span>
+            </div>
+        </fieldset>
     </div>
 
     <div class="form-field">

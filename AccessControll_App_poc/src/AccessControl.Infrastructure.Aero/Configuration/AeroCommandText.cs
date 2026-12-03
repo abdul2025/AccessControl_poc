@@ -34,6 +34,12 @@ internal static class AeroCommandText
         [AeroCommand.ControlPoint] = nameof(CC_CP.dflt_pulse),
         [AeroCommand.AccessControlReader] = nameof(CC_ACR.nAuthModFlags),
         [AeroCommand.AcrMode] = nameof(CC_ACRMODE.acr_mode),  // HID: "308 <scp> <acr> <mode>"
+        // 1102: then the Wiegand block of the arg union (SDK §8.7.1) — see Format.
+        [AeroCommand.CardFormatter] = nameof(CC_SCP_CFMT.function_id),
+        // Verify / finish (SDK §14.7, §14.9, §5.7): "1851 <scp> 0 1", "1853 <scp> 3 6 7 8" (only the listed IDs), "211 <scp> 0 4".
+        [AeroCommand.MemoryRead] = nameof(CC_READ.nCount),
+        [AeroCommand.StructureStatusRequest] = nameof(CC_STRSRQ.nListLength),
+        [AeroCommand.DualPortControl] = nameof(CC_DUALPORTCONTROL.command),
     };
 
     private static readonly ConcurrentDictionary<(Type, AeroCommand), FieldInfo[]> FieldCache = new();
@@ -46,6 +52,19 @@ internal static class AeroCommandText
         foreach (var field in fields)
         {
             Append(values, field.GetValue(payload));
+        }
+
+        // 1102 arg is a union (Wiegand and magnetic stripe share the same bytes): only the Wiegand fields are written, as
+        // in HID's examples ("1102 0 1234 4 01 0 1 0 26 13 0 13 13 8 1 16 9 0 0").
+        if (payload is CC_SCP_CFMT cardFormat)
+        {
+            Append(values, cardFormat.arg.sensor);
+        }
+
+        // 1853 lists only the requested structure IDs, not the whole 32-entry array.
+        if (payload is CC_STRSRQ request && request.nStructId is { } ids)
+        {
+            Append(values, ids[..Math.Clamp((int)request.nListLength, 0, ids.Length)]);
         }
 
         return string.Join(' ', values);

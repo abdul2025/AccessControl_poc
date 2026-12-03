@@ -17,6 +17,9 @@ public enum AeroCommand : short
     ControlPoint = 114,
     AccessControlReader = 115,
 
+    // Access control configuration, after the hardware (spec §6.1; Getting Started ch. 05).
+    CardFormatter = 1102,
+
     Shutdown = 203,
     DualPortControl = 211,
     TimeSet = 302,

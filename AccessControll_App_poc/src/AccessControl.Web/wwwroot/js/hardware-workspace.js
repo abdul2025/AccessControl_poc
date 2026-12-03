@@ -220,6 +220,12 @@
       return;
     }
 
+    // Contact type / supervision belong to the chosen input: shown only once an input is chosen.
+    const toggle = event.target.dataset.wiringToggle;
+    if (toggle) {
+      form.querySelector(`[data-wiring='${toggle}']`)?.toggleAttribute("hidden", event.target.value === "");
+    }
+
     if (event.target.matches("[data-access-point-type]")) {
       updateType(form, event.target.value);
     } else if (parts[event.target.name]) {

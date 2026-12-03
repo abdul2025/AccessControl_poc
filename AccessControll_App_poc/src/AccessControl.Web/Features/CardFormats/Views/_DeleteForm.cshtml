@@ -1,0 +1,23 @@
+@model CardFormatDeleteViewModel
+
+<form asp-action="Delete" asp-route-id="@Model.Format.Id" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Card formats</p>
+            <h2 class="modal-title" id="format-form-title">Remove card format @Model.Format.Number · @Model.Format.Name?</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <input type="hidden" name="rowVersion" value="@Model.RowVersion" />
+        <partial name="_StatusMessages" />
+        <p>
+            When you next publish a controller, format @Model.Format.Number is disabled there and its access points stop
+            accepting it: cards that only this format reads come back as raw bits (3:1) and are denied.
+        </p>
+    </div>
+    <div class="modal-footer">
+        <a class="button button--secondary" asp-action="Index" data-bs-dismiss="@(ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true ? "modal" : null)">Cancel</a>
+        <button type="submit" class="button button--danger">Remove</button>
+    </div>
+</form>

@@ -104,22 +104,31 @@ every X1100 commissioned with Host IP = this laptop connects by itself and appea
 
 3. **Firewall** — allow inbound TCP 3001 (section 4).
 
-4. **Run the Gateway** in Development (auto-accept is on only there):
+4. **Run the Gateway** (the controller is accepted only when its serial is on a controller record — otherwise it
+   appears under **Available controllers** in the Web app, where you create or link the record):
 
    ```powershell
    cd C:\Users\Abdul\projects\AccessControll_poc\AccessControll_App_poc
    dotnet run --project src/AccessControl.Gateway
    ```
 
-5. **Expected log** within a few seconds after the controller reboots:
+5. **Expected log** within a few seconds after the controller reboots (milestone 4c apply engine):
 
    ```
    SCP 1 comm status: Communication OK (...), channel 44, ..., new session True.
    SCP 1 ID report: serial 2001843, device 4 v27, firmware 2.5, MAC 00:18:9E:..., programmed SCP ID 1, ...
-   SCP 1 (serial 2001843): accepting connection — posting 1107, 1105, 1116, 302, 303.
-   SCP 1: 1107 ScpDeviceSpecification (tag ...) OK.
-   ... 1105, 1116, 302, 303 ... OK.
+   SCP 1: serial 2001843 is SCP 1 'Bench X1100' — accepting.
+   SCP 1: posted 1107 ScpDeviceSpecification (tag ...).        ... 1105, 1116, 302
+   SCP 1: apply run for SCP 1 version 1 started.
+   SCP 1 structure status (1853): type 5: 32 records x ... B, ...
+   SCP 1 memory read (1851): offset 0, 64 bytes ...            (or a NAK: no marker yet)
+   SCP 1: downloading version 1 (N commands); marker on the controller: none.
+   SCP 1: apply run for version 1 finished Succeeded.
+   SCP 1: posted 303 SetTransactionLogIndex (tag ...).
    ```
+
+   The controller's page (Review & publish) then shows *In sync (v1)* and the run log with every command's result.
+   Reconnect the controller: the next run ends **UpToDate** (config marker matches) and downloads nothing.
 
    Then check that port 3001 shows an **Established** connection from 192.168.0.251:
 
@@ -127,7 +136,7 @@ every X1100 commissioned with Host IP = this laptop connects by itself and appea
    Get-NetTCPConnection -LocalPort 3001 | Select-Object LocalAddress, LocalPort, RemoteAddress, State
    ```
 
-   **Record for the spec (open items 2, 12, 13):** firmware version, whether **1116** returned OK, and the
+   **Record for the spec (open items 2, 12, 13, 20):** firmware version, whether **1116** returned OK, and the
    controller's serial number. Every additional controller commissioned to the same Host IP shows up the same way
    with its own serial and SCP ID.
 

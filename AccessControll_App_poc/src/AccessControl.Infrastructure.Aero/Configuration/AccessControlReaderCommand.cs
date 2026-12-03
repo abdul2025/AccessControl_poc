@@ -16,7 +16,7 @@ internal static class AccessControlReaderCommand
     private const short PairedPrimary = 1;    // controls the door
     private const short PairedSecondary = 2;  // does not control the door
     private const short StrikeOffWhenDoorOpens = 1;  // ACR_S_OPEN
-    private const short NoCardFormats = 0;    // until step 5 (card formats): raw 3:1 events (spec §7.4)
+    private const short NoCardFormats = 0;    // a cleared ACR reads no reader
     private const short FilterFlag = 32;      // ACR_F_FILTER, as in the guide
     /// <summary>
     /// 115 offline_mode 3 = Locked, REX active (SDK §8.8): when the SIO loses its controller the door stays locked but
@@ -27,14 +27,18 @@ internal static class AccessControlReaderCommand
     private const short DefaultLedMode = 1;
     private const short AntiPassbackDelay = 20;
 
-    public static CC_ACR Entry(short scpNumber, SnapshotDoor door) =>
+    /// <param name="cardFormats">
+    /// 115 <c>cd_format</c> bitmap (<see cref="CardFormatCommands.Mask"/>): the formats this ACR decodes. 0 = none, so
+    /// every card comes back as raw bits (3:1, spec §7.4).
+    /// </param>
+    public static CC_ACR Entry(short scpNumber, SnapshotDoor door, short cardFormats) =>
         door.ExitAcrNumber is { } exitAcr
-            ? Build(scpNumber, door, door.Number, PairedPrimary, exitAcr, door.EntryReader, door.AccessMode, controlsDoor: true)
-            : Build(scpNumber, door, door.Number, SingleReader, pairAcrNumber: -1, door.EntryReader, door.AccessMode, controlsDoor: true);
+            ? Build(scpNumber, door, door.Number, PairedPrimary, exitAcr, door.EntryReader, door.AccessMode, controlsDoor: true, cardFormats)
+            : Build(scpNumber, door, door.Number, SingleReader, pairAcrNumber: -1, door.EntryReader, door.AccessMode, controlsDoor: true, cardFormats);
 
     /// <summary>The exit ACR runs in its own mode: the two ACRs of a pair need not share one (SDK §8.2).</summary>
-    public static CC_ACR Exit(short scpNumber, SnapshotDoor door, short exitAcrNumber, SnapshotPointRef exitReader) =>
-        Build(scpNumber, door, exitAcrNumber, PairedSecondary, door.Number, exitReader, door.EffectiveExitAccessMode, controlsDoor: false);
+    public static CC_ACR Exit(short scpNumber, SnapshotDoor door, short exitAcrNumber, SnapshotPointRef exitReader, short cardFormats) =>
+        Build(scpNumber, door, exitAcrNumber, PairedSecondary, door.Number, exitReader, door.EffectiveExitAccessMode, controlsDoor: false, cardFormats);
 
     /// <summary>
     /// An ACR number that is no longer in the configuration: every link −1 ("not used", SDK §8.2), so it drives no relay
@@ -100,7 +104,8 @@ internal static class AccessControlReaderCommand
         short pairAcrNumber,
         SnapshotPointRef reader,
         DoorAccessMode accessMode,
-        bool controlsDoor)
+        bool controlsDoor,
+        short cardFormats)
     {
         var strike = controlsDoor ? door.Lock : null;
         var contact = controlsDoor ? door.DoorContact : null;
@@ -130,7 +135,7 @@ internal static class AccessControlReaderCommand
             altrdr_sio = NotUsed,
             altrdr_number = 0,
             altrdr_spec = 0,     // ACR_AR_NONE
-            cd_format = NoCardFormats,
+            cd_format = cardFormats,
             apb_mode = 0,
             apb_in = 0,
             apb_to = 0,

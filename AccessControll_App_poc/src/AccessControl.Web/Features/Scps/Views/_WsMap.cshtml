@@ -28,6 +28,8 @@
         <a class="button button--secondary" asp-action="AddReader" asp-route-id="@scp.Id" data-modal>+ Reader</a>
         @if (scp.NextFreeDoorNumber is not null)
         {
+            <a class="button button--secondary" asp-action="AddDoor" asp-route-id="@scp.Id" asp-route-standard="true" data-modal
+               title="Pre-fill the next free reader with HID's standard relay and inputs for its terminal">Standard door</a>
             <a class="button button--primary" asp-action="AddDoor" asp-route-id="@scp.Id" data-modal>+ Access point</a>
         }
     </div>

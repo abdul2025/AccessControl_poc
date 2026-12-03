@@ -4,7 +4,7 @@ using AccessControl.Domain.Enums.Scps;
 namespace AccessControl.Application.Features.Scps.DTOs;
 
 /// <summary>
-/// The controller's hardware configuration as published (spec §3.7 rule 1): everything the Gateway needs to build the
+/// The controller's configuration as published (spec §3.7 rule 1) — hardware plus the system-wide card formats: everything the Gateway needs to build the
 /// SDK command list, with references expressed as hardware positions (SIO + number) instead of database ids, so the
 /// snapshot stands on its own. Stored as JSON on the version row; never changed after publishing.
 /// </summary>
@@ -16,7 +16,16 @@ public sealed record ScpConfigurationSnapshot(
     SnapshotAllocation Allocation,
     IReadOnlyList<SnapshotSio> Sios,
     IReadOnlyList<SnapshotReader> Readers,
-    IReadOnlyList<SnapshotDoor> Doors);
+    IReadOnlyList<SnapshotDoor> Doors,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SnapshotCardFormat>? CardFormats = null)
+{
+    /// <summary>
+    /// The card formats (1102) this version defines. Null when there are none, so versions published before formats
+    /// existed keep the same JSON and hash.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<SnapshotCardFormat> EffectiveCardFormats => CardFormats ?? [];
+}
 
 public sealed record SnapshotAllocation(int Transactions, int Cards, short AccessLevelsPerCard, int GmtOffsetSeconds);
 
@@ -70,3 +79,25 @@ public sealed record SnapshotDoor(
     [JsonIgnore]
     public DoorAccessMode EffectiveExitAccessMode => ExitAccessMode ?? AccessMode;
 }
+
+/// <summary>
+/// A card format (command 1102, Wiegand) as published; system-wide, so every controller holds the same list.
+/// <see cref="FacilityCode"/> is the value sent: −1 = not checked.
+/// </summary>
+public sealed record SnapshotCardFormat(
+    short Number,
+    string Name,
+    int FacilityCode,
+    int Offset,
+    short Flags,
+    short Bits,
+    short EvenParityLength,
+    short EvenParityStart,
+    short OddParityLength,
+    short OddParityStart,
+    short FacilityLength,
+    short FacilityStart,
+    short CardNumberLength,
+    short CardNumberStart,
+    short IssueCodeLength,
+    short IssueCodeStart);

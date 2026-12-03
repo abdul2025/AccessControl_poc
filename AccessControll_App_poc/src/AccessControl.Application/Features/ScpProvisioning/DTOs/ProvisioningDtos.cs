@@ -32,3 +32,25 @@ public sealed record UncompiledVersionDto(Guid VersionId, short ScpNumber, int V
 
 /// <summary>One compiled SDK command, in send order; the order is assigned when the list is stored.</summary>
 public sealed record CompiledCommandDto(ScpCommandPhase Phase, short CommandNumber, string Target, string Text);
+
+/// <summary>A controller's latest published version and what the Gateway last applied (apply engine, milestone 4c).</summary>
+public sealed record ApplyTargetDto(Guid VersionId, int Version, bool IsCompiled, string? CompileError, int? AppliedVersion);
+
+/// <summary>What the apply engine recompiles and checks against the stored <see cref="CommandHash"/> before sending.</summary>
+public sealed record ApplyInputDto(
+    Guid VersionId,
+    short ScpNumber,
+    int Version,
+    string CommandHash,
+    string SnapshotJson,
+    IReadOnlyList<string> EarlierSnapshotsJson);
+
+/// <summary>One command of an apply run and the controller's answer.</summary>
+public sealed record ApplyStepDto(
+    int Order,
+    short CommandNumber,
+    string Target,
+    ScpCommandResult Result,
+    int? Tag,
+    string? Detail,
+    DateTimeOffset AtUtc);

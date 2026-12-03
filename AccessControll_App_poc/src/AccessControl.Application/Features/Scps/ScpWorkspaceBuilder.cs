@@ -167,11 +167,22 @@ public static class ScpWorkspaceBuilder
 
         foreach (var sio in sios)
         {
-            var tamper = sio.Inputs.FirstOrDefault(point => point.Dedicated == DedicatedInput.Tamper);
-            if (tamper is { Monitored: false })
+            // HID: SIOs report no tamper / power transactions of their own — only a monitor point on these inputs does
+            // (SDK §6.3.1), so an unmonitored one is silent.
+            var silent = sio.Inputs
+                .Where(point => point.Dedicated != DedicatedInput.None && !point.Monitored)
+                .Select(point => point.Dedicated switch
+                {
+                    DedicatedInput.Tamper => "the enclosure tamper (opening the cabinet)",
+                    DedicatedInput.AcFail => "AC fail (mains power lost)",
+                    _ => "battery fail (backup battery low or missing)",
+                })
+                .ToList();
+            if (silent.Count > 0)
             {
                 checks.Add(new(CheckSeverity.Note, "power",
-                    $"SIO {sio.Panel.Number} · {sio.Panel.Name}: the enclosure tamper is not monitored, so opening the cabinet raises no event."));
+                    $"SIO {sio.Panel.Number} · {sio.Panel.Name}: not monitored, so no event is raised for {string.Join(", ", silent)}. "
+                    + "Monitor them under Enclosure & power once they are wired."));
             }
         }
 

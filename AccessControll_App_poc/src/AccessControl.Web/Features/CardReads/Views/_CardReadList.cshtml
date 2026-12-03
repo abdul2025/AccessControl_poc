@@ -1,0 +1,89 @@
+@model CardReadListViewModel
+
+<p class="field-hint">Latest @Model.Take reads · refreshes every 5 seconds · times in UTC</p>
+
+@if (Model.Reads.Count == 0)
+{
+    <p class="empty-state">
+        No card reads yet. The controller reports a read once it is online, its access point's reader is configured
+        (published and applied) and event reporting is on.
+    </p>
+}
+else
+{
+    <div class="table-card">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Where</th>
+                    <th scope="col">Result</th>
+                    <th scope="col">Card</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Reads)
+                {
+                    var read = item.Read;
+                    var description = item.Description;
+                    <tr>
+                        <td><time datetime="@AuditDisplay.Iso(read.OccurredAtUtc)">@read.OccurredAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss")</time></td>
+                        <td>
+                            SCP @item.ScpNumber · @item.ScpName<br />
+                            <span class="field-hint">ACR @read.AcrNumber@(item.AccessPointName is { } name ? $" · {name}" : "")</span>
+                        </td>
+                        <td>
+                            <span class="status-badge status-badge--@CardReadLabels.ToCss(description.Outcome)">@CardReadLabels.ToLabel(description.Outcome)</span>
+                            <div>@description.Text@(description.Special ? " (special format)" : "")</div>
+                            <span class="field-hint">[@read.TransactionType:@read.TransactionCode]</span>
+                        </td>
+                        <td>
+                            @if (item.IsRaw)
+                            {
+                                <div><b>@read.BitCount bits</b> · hex <code>@CardReadLabels.Hex(read)</code></div>
+                                <code style="display: block; white-space: normal; word-break: break-all">@CardReadLabels.Binary(read)</code>
+                                @if (item.Matches.Count == 0)
+                                {
+                                    <div class="field-hint">No known layout has @read.BitCount bits — define a custom format.</div>
+                                }
+                                else
+                                {
+                                    <ul style="margin: 0.4rem 0 0; padding-left: 1.1rem">
+                                        @foreach (var match in item.Matches)
+                                        {
+                                            var reading = match.Reading;
+                                            <li>
+                                                <b>@match.Name</b>:
+                                                @(reading.FacilityCode is { } facility ? $"facility {facility}, " : "")card @reading.CardNumber@(reading.IssueCode is { } issue ? $", issue code {issue}" : "")
+                                                · parity @(reading.ParityOk ? "OK" : "fails")
+                                                @if (match.PresetKey is { } key && reading.ParityOk)
+                                                {
+                                                    <a asp-controller="CardFormats" asp-action="Create" asp-route-preset="@key" asp-route-facilityCode="@reading.FacilityCode" data-modal>Add as card format</a>
+                                                }
+                                                else if (match.FormatNumber is { } number)
+                                                {
+                                                    <span class="field-hint">· already format @number: publish the controller so its access points use it</span>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            }
+                            else
+                            {
+                                <div>
+                                    @CardReadText.Format(read.FormatNumber)
+                                    @if (read.FacilityCode is { } facilityCode) { <text>· facility @facilityCode</text> }
+                                </div>
+                                @if (read.CardNumber is { } cardNumber)
+                                {
+                                    <div><b>Card @cardNumber</b>@(read.IssueCode is { } issueCode && issueCode != 0 ? $" · issue code {issueCode}" : "")</div>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

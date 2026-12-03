@@ -4,6 +4,7 @@ using AccessControl.Application.Features.Scps.DTOs;
 using AccessControl.Domain.Catalog;
 using AccessControl.Domain.Enums.Scps;
 using AccessControl.Infrastructure.Aero.Commands;
+using AccessControl.Infrastructure.Aero.Provisioning;
 using HID.Aero.ScpdNet.Wrapper;
 using static AccessControl.Infrastructure.Aero.Configuration.HardwareConfigurationCommands;
 
@@ -11,7 +12,7 @@ namespace AccessControl.Infrastructure.Aero.Configuration;
 
 /// <summary>
 /// One SDK command of the full sequence: its phase, the structure to post and its HID string form.
-/// <see cref="Payload"/> is null for a command whose values are still open (shown with "…" in <see cref="Text"/>).
+/// <see cref="Payload"/> is null for a command the wrapper has no structure for (1852): it is posted as <see cref="Text"/>.
 /// </summary>
 public sealed record CompiledCommand(ScpCommandPhase Phase, AeroCommand Command, string Target, IConfigCommand? Payload, string Text);
 
@@ -31,18 +32,16 @@ public sealed record CompiledConfiguration(IReadOnlyList<CompiledCommand> Comman
 /// <item>Connection — 1107 → 1105 → 1116 → 302 (every connection; the controller's stored allocation).</item>
 /// <item>Check — 1853, 1851 (is a download needed?).</item>
 /// <item>Configuration — 108 per port → 109 disabled (removed boards stay disabled) → 110 → 111 → 112 → 113 → 114 → 115
-/// → 109 enabled → 308 per ACR (SDK §5.15, §8.8; docs/plans/step-4-sdk-commands.md §5.3). Objects that earlier versions
-/// defined and this one does not are cleared in the same pass (112 OSDP clear, 113 / 114 / 115 with SIO −1, 308 mode 1).
+/// → 109 enabled → 308 per ACR → 1102 card formats (SDK §5.15, §8.8; spec §6.1; docs/plans/step-4-sdk-commands.md §5.3).
+/// Objects that earlier versions defined and this one does not are cleared in the same pass (112 OSDP clear, 113 / 114 /
+/// 115 with SIO −1, 308 mode 1, 1102 function_id 0).
 /// Sent only when the controller is out of date.</item>
-/// <item>Finish — 1852 → 211 (4, 5) after a successful download; 303 always.</item>
+/// <item>Finish — 1852 allocate + write marker → 211 (4, 5) after a successful download; 303 always.</item>
 /// </list>
 /// Pure code: no driver, no database — the same snapshot always gives the same commands and hash.
 /// </summary>
 public static class ScpConfigurationCompiler
 {
-    private const string OpenD2 = "values to be confirmed (open item D2)";
-    private const string OpenD3 = "values to be confirmed (open item D3)";
-
     private const short DefaultDebounce = 4;     // guide ch. 04
     private const short ExitButtonDebounce = 2;  // HID recommendation for REX buttons
 
@@ -69,9 +68,9 @@ public static class ScpConfigurationCompiler
         void Add(AeroCommand command, string target, IConfigCommand payload) =>
             commands.Add(new CompiledCommand(phase, command, target, payload, AeroCommandText.Format(command, payload)));
 
-        // A command whose field values are not confirmed yet: listed for the full picture, never sent from this row.
-        void AddOpen(AeroCommand command, string arguments, string target) =>
-            commands.Add(new CompiledCommand(phase, command, target, Payload: null, $"{(short)command} {scp} {arguments}"));
+        // A command the wrapper has no structure for (1852): posted in its HID string form.
+        void AddText(AeroCommand command, string target, string text) =>
+            commands.Add(new CompiledCommand(phase, command, target, Payload: null, text));
 
         // ── Connection: accepts the controller; 1107 must arrive within ~15 s and 1105 right after it. ──
         var allocation = snapshot.Allocation;
@@ -87,10 +86,12 @@ public static class ScpConfigurationCompiler
 
         // ── Check: what does the controller already hold? ──
         phase = ScpCommandPhase.Check;
-        AddOpen(AeroCommand.StructureStatusRequest, "…",
-            $"Read the memory allocations — differ from 1107 / 1105 → Failed: re-initialize required; {OpenD2}");
-        AddOpen(AeroCommand.MemoryRead, "…",
-            $"Read the config marker (version + command hash) — equal to this version → nothing below is sent; {OpenD2}");
+        Add(AeroCommand.StructureStatusRequest,
+            "Read the SIO, monitor point, control point and ACR allocations — fewer than 1107 allocates → Failed: re-initialize required",
+            ProvisioningCommands.StructureStatusRequest(scp));
+        Add(AeroCommand.MemoryRead,
+            "Read the config marker (version + command hash) — equal to this version → nothing below is sent",
+            ProvisioningCommands.MarkerRead(scp));
 
         // ── Configuration: this version's download. ──
         phase = ScpCommandPhase.Configuration;
@@ -112,6 +113,12 @@ public static class ScpConfigurationCompiler
         var staleMonitorPoints = Stale(earlier.SelectMany(footprint => footprint.MonitorPoints), current.MonitorPoints);
         var staleControlPoints = Stale(earlier.SelectMany(footprint => footprint.ControlPoints), current.ControlPoints);
         var staleAcrs = Stale(earlier.SelectMany(footprint => footprint.Acrs), current.Acrs);
+        var staleCardFormats = Stale(earlier.SelectMany(footprint => footprint.CardFormats), current.CardFormats);
+        var cardFormats = snapshot.EffectiveCardFormats.OrderBy(format => format.Number).ToList();
+        var cardFormatMask = CardFormatCommands.Mask(cardFormats);
+        var cardFormatText = cardFormats.Count == 0
+            ? "no card formats (raw reads, 3:1)"
+            : $"card formats {string.Join(", ", cardFormats.Select(format => format.Number))} (cd_format {cardFormatMask})";
 
         // 108 — one SIO communication driver per port in use.
         foreach (var port in sios.Select(sio => sio.Port).Distinct().Order())
@@ -205,17 +212,17 @@ public static class ScpConfigurationCompiler
             if (door.ExitAcrNumber is { } exitAcr && door.ExitReader is { } exitReader)
             {
                 Add(AeroCommand.AccessControlReader,
-                    $"Door {door.Number} '{door.Name}' — entry ACR {door.Number}, paired with exit ACR {exitAcr}; {door.AccessMode}, {heldOpen}",
-                    AccessControlReaderCommand.Entry(scp, door));
+                    $"Door {door.Number} '{door.Name}' — entry ACR {door.Number}, paired with exit ACR {exitAcr}; {door.AccessMode}, {heldOpen}; {cardFormatText}",
+                    AccessControlReaderCommand.Entry(scp, door, cardFormatMask));
                 Add(AeroCommand.AccessControlReader,
-                    $"Door {door.Number} '{door.Name}' — exit ACR {exitAcr} (reads only; entry ACR {door.Number} opens the door); {door.EffectiveExitAccessMode}",
-                    AccessControlReaderCommand.Exit(scp, door, exitAcr, exitReader));
+                    $"Door {door.Number} '{door.Name}' — exit ACR {exitAcr} (reads only; entry ACR {door.Number} opens the door); {door.EffectiveExitAccessMode}; {cardFormatText}",
+                    AccessControlReaderCommand.Exit(scp, door, exitAcr, exitReader, cardFormatMask));
             }
             else
             {
                 Add(AeroCommand.AccessControlReader,
-                    $"Door {door.Number} '{door.Name}' — ACR {door.Number}; {door.AccessMode}, {heldOpen}",
-                    AccessControlReaderCommand.Entry(scp, door));
+                    $"Door {door.Number} '{door.Name}' — ACR {door.Number}; {door.AccessMode}, {heldOpen}; {cardFormatText}",
+                    AccessControlReaderCommand.Entry(scp, door, cardFormatMask));
             }
         }
 
@@ -243,15 +250,34 @@ public static class ScpConfigurationCompiler
             }
         }
 
+        // 1102 — card formats (spec §6.1: after the hardware, before schedules and access levels). Numbers an earlier
+        // version defined and this one does not are disabled first (function_id 0, SDK §8.7.3).
+        foreach (var number in staleCardFormats)
+        {
+            Add(AeroCommand.CardFormatter, $"Card format {number}: no longer used — disabled", CardFormatCommands.Clear(scp, number));
+        }
+
+        foreach (var format in cardFormats)
+        {
+            Add(AeroCommand.CardFormatter, $"Card format {format.Number} '{format.Name}' — {CardFormatText(format)}",
+                CardFormatCommands.Define(scp, format));
+        }
+
         // The hash covers the configuration only, so it is computed before the finish phase (1852 carries it).
         var commandHash = Hash(commands.Where(command => command.Phase == ScpCommandPhase.Configuration));
 
         // ── Finish: only after every configuration command came back OK; 303 in every outcome. ──
         phase = ScpCommandPhase.Finish;
-        AddOpen(AeroCommand.RemoteMemoryWrite, $"… v{snapshot.Version} {commandHash[..12]}…",
-            $"Write the config marker: version {snapshot.Version} + command hash — last, so a failed run keeps the old marker; {OpenD2}");
-        AddOpen(AeroCommand.DualPortControl, "… 4", $"Save the configuration to flash; {OpenD3}");
-        AddOpen(AeroCommand.DualPortControl, "… 5", $"Save the card database to flash; {OpenD3}");
+        var marker = new ConfigMarker(snapshot.Version, commandHash);
+        AddText(AeroCommand.RemoteMemoryWrite, $"Allocate {ConfigMarker.AreaSize} bytes of Remote Memory Storage for the config marker",
+            ProvisioningCommands.MarkerAllocateText(scp));
+        AddText(AeroCommand.RemoteMemoryWrite,
+            $"Write the config marker {marker} — last, so a failed run keeps the old marker",
+            ProvisioningCommands.MarkerWriteText(scp, marker));
+        Add(AeroCommand.DualPortControl, "Save the host database (configuration + marker) to flash",
+            ProvisioningCommands.SaveToFlash(scp, ProvisioningCommands.SaveHostDatabase));
+        Add(AeroCommand.DualPortControl, "Save the card database to flash",
+            ProvisioningCommands.SaveToFlash(scp, ProvisioningCommands.SaveCardDatabase));
         Add(AeroCommand.SetTransactionLogIndex, "Turn on event reporting from the last reported event (sent in every outcome)",
             ControllerSessionCommands.EnableTransactionReporting(scp));
 
@@ -314,6 +340,15 @@ public static class ScpConfigurationCompiler
         (short)((int)reader.OsdpBaudRate + (reader.OsdpAddress * OsdpAddressShift)
             + (reader.SecureChannel ? OsdpSecureChannelFlag + OsdpNoDiscoverFlag : 0));
 
+    private static string CardFormatText(SnapshotCardFormat format) =>
+        $"Wiegand {format.Bits} bits, "
+        + (format.FacilityLength > 0 ? $"facility code {format.FacilityLength} bits at {format.FacilityStart}" : "no facility code")
+        + (format.FacilityCode >= 0 ? $" = {format.FacilityCode}" : ", not checked")
+        + $", card number {format.CardNumberLength} bits at {format.CardNumberStart}"
+        + (format.IssueCodeLength > 0 ? $", issue code {format.IssueCodeLength} bits at {format.IssueCodeStart}" : string.Empty)
+        + (format.EvenParityLength + format.OddParityLength > 0 ? ", with parity" : ", no parity")
+        + (format.Offset != 0 ? $", offset {format.Offset}" : string.Empty);
+
     private static string ReaderText(SnapshotReader reader) => reader.Interface == ReaderInterface.Osdp
         ? $"OSDP address {reader.OsdpAddress}, {reader.OsdpBaudRate}{(reader.SecureChannel ? ", secure channel" : string.Empty)}"
         : $"Wiegand{(reader.HasKeypad ? " with keypad" : string.Empty)}";
@@ -364,7 +399,8 @@ public static class ScpConfigurationCompiler
         IReadOnlySet<SnapshotPointRef> OsdpReaders,
         IReadOnlyList<PlannedPoint> MonitorPointList,
         IReadOnlyList<PlannedPoint> ControlPointList,
-        IReadOnlySet<short> Acrs)
+        IReadOnlySet<short> Acrs,
+        IReadOnlySet<short> CardFormats)
     {
         public IReadOnlySet<short> MonitorPoints { get; } = MonitorPointList.Select(point => point.Number).ToHashSet();
         public IReadOnlySet<short> ControlPoints { get; } = ControlPointList.Select(point => point.Number).ToHashSet();
@@ -398,7 +434,9 @@ public static class ScpConfigurationCompiler
                 .Select(reader => new SnapshotPointRef(reader.Sio, reader.Number))
                 .ToHashSet();
 
-            return new Footprint(sios.ToDictionary(sio => sio.Number), osdpReaders, monitorPoints, controlPoints, acrs);
+            var cardFormats = snapshot.EffectiveCardFormats.Select(format => format.Number).ToHashSet();
+
+            return new Footprint(sios.ToDictionary(sio => sio.Number), osdpReaders, monitorPoints, controlPoints, acrs, cardFormats);
         }
     }
 

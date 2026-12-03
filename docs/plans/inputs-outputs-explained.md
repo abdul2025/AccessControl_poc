@@ -49,11 +49,16 @@ An input is a contact that is either **open or closed**. The controller watches 
 | **Name** | What is wired there, e.g. "Main gate door contact" | (ours) |
 | **Contact** | **Normally closed (NC):** closed at rest, opens when triggered — a door contact is usually NC (closed when the door is shut). **Normally open (NO):** open at rest, closes when triggered — an exit button is usually NO. | command 110 `icvt_num` |
 | **Supervised** | End-of-line resistors (1k + 1k, 1 %) are fitted at the sensor, so the controller can also detect a **cut or shorted cable** (wiring tamper), not only open / closed. | command 110 `icvt_num` |
-| **Monitored** | Report every change as an event ("Alarm input 3 active"). Doors handle their own inputs, so this is for stand-alone alarm inputs. Tamper / AC fail / Battery fail are monitored by default. | command 113 (monitor point) |
+| **Monitored** | Report every change as an event ("Alarm input 3 active"). Doors handle their own inputs, so this is for stand-alone alarm inputs. Off by default for every input — tick it once the contact is wired. | command 113 (monitor point) |
 | **Dedicated** | Tamper / AC fail / Battery fail are fixed by the board and **cannot be used by a door**. Shown as "fixed" on the page. | from the hardware catalog |
 
-Defaults when a board is added: IN 1–n = normally open, not supervised, not monitored; Tamper / AC fail / Battery fail =
-normally closed, not supervised, monitored.
+Defaults when a board is added: every input (IN 1–n and Tamper / AC fail / Battery fail) = normally open, not supervised,
+not monitored — HID's X1100 samples set all of them normally open. Set the real type once the wiring is known.
+
+**Editing it.** On **Inputs & relays → Edit input**, or — for the inputs a door uses — directly in the **access point
+form** (added 2026-12-03): the *Door contact* and *Exit button* groups each show *Wired to input*, then — once an input is chosen — *Contact type* (normally closed / open) and
+*Supervised*, and saves them on the chosen input in the same save. A new access point proposes **normally closed** for
+the contact and **normally open** for the exit button; editing one shows the inputs' current values.
 
 ---
 

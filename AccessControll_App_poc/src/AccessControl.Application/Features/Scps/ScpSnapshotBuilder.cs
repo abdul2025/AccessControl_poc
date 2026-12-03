@@ -19,7 +19,8 @@ public static class ScpSnapshotBuilder
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static ScpConfigurationSnapshot Build(Scp scp, int version)
+    /// <param name="cardFormats">The system-wide card formats; every controller gets all of them (spec §7.4).</param>
+    public static ScpConfigurationSnapshot Build(Scp scp, int version, IReadOnlyList<CardFormat> cardFormats)
     {
         var panelsById = scp.SioPanels.ToDictionary(panel => panel.Id);
         var inputsById = scp.SioPanels
@@ -96,8 +97,33 @@ public static class ScpSnapshotBuilder
                 scp.Allocation.GmtOffsetSeconds),
             sios,
             readers,
-            doors);
+            doors,
+            CardFormats(cardFormats));
     }
+
+    /// <summary>By number; null when there are none (keeps the JSON of versions published before card formats existed).</summary>
+    private static List<SnapshotCardFormat>? CardFormats(IReadOnlyList<CardFormat> formats) => formats.Count == 0
+        ? null
+        : formats
+            .OrderBy(format => format.Number)
+            .Select(format => new SnapshotCardFormat(
+                format.Number,
+                format.Name,
+                format.FacilityCode ?? CardFormat.FacilityNotUsed,
+                format.Offset,
+                format.Flags,
+                format.Bits,
+                format.EvenParityLength,
+                format.EvenParityStart,
+                format.OddParityLength,
+                format.OddParityStart,
+                format.FacilityLength,
+                format.FacilityStart,
+                format.CardNumberLength,
+                format.CardNumberStart,
+                format.IssueCodeLength,
+                format.IssueCodeStart))
+            .ToList();
 
     public static string ToJson(ScpConfigurationSnapshot snapshot) => JsonSerializer.Serialize(snapshot, JsonOptions);
 

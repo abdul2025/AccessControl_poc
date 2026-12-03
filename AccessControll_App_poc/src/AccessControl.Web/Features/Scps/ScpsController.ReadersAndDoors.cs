@@ -105,7 +105,8 @@ public sealed partial class ScpsController
     // ---- Doors ----------------------------------------------------------------------------------------------
 
     [HttpGet]
-    public async Task<IActionResult> AddDoor(Guid id, CancellationToken cancellationToken)
+    /// <param name="standard">Pre-fill HID's standard X1100 door layout (<see cref="StandardDoorLayout"/>).</param>
+    public async Task<IActionResult> AddDoor(Guid id, bool standard, CancellationToken cancellationToken)
     {
         var scp = await scpService.GetByIdAsync(id, cancellationToken);
         if (scp.IsFailure)
@@ -120,6 +121,17 @@ public sealed partial class ScpsController
             Name = dto.NextFreeDoorNumber is { } number ? $"Access point {number}" : string.Empty,
             RowVersion = Convert.ToBase64String(dto.RowVersion),
         };
+        if (standard)
+        {
+            var proposal = StandardDoorLayout.Propose(dto);
+            form.EntryReaderId = proposal.EntryReaderId;
+            form.LockOutputId = proposal.LockOutputId;
+            form.DoorContactInputId = proposal.DoorContactInputId;
+            form.ExitButtonInputId = proposal.ExitButtonInputId;
+            form.StandardLayoutNotes = proposal.Notes;
+            form.IsStandardLayout = true;
+        }
+
         FillDoorForm(form, dto, "Add access point", editingDoorId: null);
         return FormView(nameof(AddDoor), form);
     }
@@ -164,6 +176,7 @@ public sealed partial class ScpsController
             Type = door.Type,
             RowVersion = Convert.ToBase64String(scp.Value.RowVersion),
         };
+        FillWiring(form, scp.Value);
         FillDoorForm(form, scp.Value, "Edit access point", doorId);
         return FormView(nameof(EditDoor), form);
     }
@@ -230,7 +243,26 @@ public sealed partial class ScpsController
         form.AccessMode!.Value,
         form.ExitReaderId is null ? null : form.ExitAccessMode ?? AccessControl.Domain.Entities.Door.DefaultExitAccessMode,
         form.Type ?? AccessPointType.Door,
-        rowVersion);
+        rowVersion,
+        form.DoorContactInputId is null ? null : new InputWiringDto(form.DoorContactType ?? InputContact.NormallyClosed, form.DoorContactSupervised),
+        form.ExitButtonInputId is null ? null : new InputWiringDto(form.ExitButtonType ?? InputContact.NormallyOpen, form.ExitButtonSupervised));
+
+    /// <summary>Edit: the chosen inputs' current wiring (as on Inputs &amp; relays).</summary>
+    private static void FillWiring(DoorFormViewModel form, ScpDto scp)
+    {
+        var inputs = scp.SioPanels.SelectMany(panel => panel.Inputs).ToDictionary(input => input.Id);
+        if (form.DoorContactInputId is { } contactId && inputs.TryGetValue(contactId, out var contact))
+        {
+            form.DoorContactType = contact.Contact;
+            form.DoorContactSupervised = contact.Supervised;
+        }
+
+        if (form.ExitButtonInputId is { } buttonId && inputs.TryGetValue(buttonId, out var button))
+        {
+            form.ExitButtonType = button.Contact;
+            form.ExitButtonSupervised = button.Supervised;
+        }
+    }
 
     private static void FillReaderForm(ReaderFormViewModel form, ScpDto scp, string title)
     {
@@ -268,7 +300,8 @@ public sealed partial class ScpsController
         form.InputOptions = scp.SioPanels
             .SelectMany(panel => panel.Inputs.Select(point => (Panel: panel, Point: point)))
             .Where(pair => pair.Point.Dedicated == DedicatedInput.None && !usedInputs.Contains(pair.Point.Id))
-            .Select(pair => new OptionItem(pair.Point.Id, $"SIO {pair.Panel.Number} · {pair.Point.Name} ({ScpLabels.ToShortLabel(pair.Point.Contact)})"))
+            // No NC / NO suffix: the contact type is chosen right below the input, in the same group.
+            .Select(pair => new OptionItem(pair.Point.Id, $"SIO {pair.Panel.Number} · {pair.Point.Name}"))
             .ToList();
     }
 

@@ -156,6 +156,7 @@ public static class WorkspaceLabels
         "relays" => "Relays",
         "readers" => "Readers",
         "doors" => "Access points",
+        "card formats" => "Card formats (all controllers)",
         "power" => "Enclosure & power",
         "controller" => "Controller",
         _ => area,

@@ -136,8 +136,8 @@ After acceptance the Gateway starts an **apply run** (`ScpApplyRuns`, outcome *R
    The run **stops at the first non-OK command**.
 4. **Finish.** On success: write the new marker (1852), save to flash (211), then turn on event reporting (303).
 
-If the marker cannot be read yet (reply format still to confirm on the bench), the Gateway treats the controller as
-out of date and does a full download — re-sending configuration is safe.
+If the marker cannot be read (no marker written yet, a NAK, no reply), the Gateway treats the controller as out of
+date and does a full download — re-sending configuration is safe.
 
 ## Stage 6 — End states
 
@@ -249,9 +249,11 @@ would see a matching marker, skip the download, and the broken configuration wou
 means a failed or interrupted run leaves the **old** marker in place, so the next connection sees a mismatch and
 downloads again.
 
-**Still to confirm (open item D2 in the step-4 plan).** The exact layout of the 1852 marker and of the 1851 reply is
-not verified yet. Until it is confirmed on the bench, the Gateway treats an unreadable marker as "out of date" and does
-a full download: safe, just slower.
+**Layout (decided 2026-12-03, spec §3.7 rule 3).** A 64-byte area is allocated (`1852 <scp> 64 0 0 0`); the marker
+is 40 bytes at offset 0: "ACP" + layout version 1, the version number, the 32-byte command hash
+(`1852 <scp> 0 0 40 <hex>`). 1851 reads the first 64-byte block back. Still to see on the bench (spec §12 #20): that
+the 1851 reply returns exactly those bytes. Until then an unreadable marker simply means a full download: safe, just
+slower.
 
 ---
 

@@ -30,7 +30,8 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
         if (scp.LatestVersion is { } latest
             && await repository.GetAggregateForReadAsync(id, cancellationToken) is { } aggregate)
         {
-            var draftHash = ScpSnapshotBuilder.Hash(ScpSnapshotBuilder.Build(aggregate, latest.Version));
+            var cardFormats = await repository.ListCardFormatsAsync(cancellationToken);
+            var draftHash = ScpSnapshotBuilder.Hash(ScpSnapshotBuilder.Build(aggregate, latest.Version, cardFormats));
             scp = scp with { HasUnpublishedChanges = draftHash != latest.SnapshotHash };
         }
 
@@ -47,7 +48,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             return Result<ScpWorkspaceDto>.Failure(ScpErrors.NotFound, ScpErrors.NotFoundMessage);
         }
 
-        var draft = ScpSnapshotBuilder.Build(aggregate, (scp.PublishedVersion ?? 0) + 1);
+        var draft = ScpSnapshotBuilder.Build(aggregate, (scp.PublishedVersion ?? 0) + 1, await repository.ListCardFormatsAsync(cancellationToken));
         var publishedJson = await repository.GetLatestSnapshotJsonAsync(id, cancellationToken);
         var published = publishedJson is null ? null : ScpSnapshotBuilder.FromJson(publishedJson);
         if (scp.LatestVersion is { } latest)
@@ -92,7 +93,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
 
         // Publishing an unchanged configuration is allowed on purpose: it is how a failed apply is retried.
         var version = scp.Publish();
-        var snapshot = ScpSnapshotBuilder.Build(scp, version);
+        var snapshot = ScpSnapshotBuilder.Build(scp, version, await repository.ListCardFormatsAsync(cancellationToken));
         var configVersion = ScpConfigVersion.Create(
             scp.Id,
             version,
@@ -269,19 +270,42 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
         ChangeHardwareAsync(
             scpId,
             dto.RowVersion,
-            scp => scp.AddDoor(dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
+            scp => ThenWireDoorInputs(scp, dto, scp.AddDoor(dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
                 dto.DoorContactInputId, dto.ExitButtonInputId, dto.StrikeMinSeconds, dto.StrikeMaxSeconds,
-                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type),
+                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type)),
             cancellationToken);
 
     public Task<Result> UpdateDoorAsync(Guid scpId, Guid doorId, DoorWriteDto dto, CancellationToken cancellationToken) =>
         ChangeHardwareAsync(
             scpId,
             dto.RowVersion,
-            scp => scp.UpdateDoor(doorId, dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
+            scp => ThenWireDoorInputs(scp, dto, scp.UpdateDoor(doorId, dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
                 dto.DoorContactInputId, dto.ExitButtonInputId, dto.StrikeMinSeconds, dto.StrikeMaxSeconds,
-                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type),
+                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type)),
             cancellationToken);
+
+    /// <summary>After the door change succeeded: NC / NO and supervision onto the chosen inputs (one save, one row version).</summary>
+    private static Result ThenWireDoorInputs(ScpEntity scp, DoorWriteDto dto, Result doorChange)
+    {
+        if (doorChange.IsFailure)
+        {
+            return doorChange;
+        }
+
+        foreach (var (inputId, wiring) in new[] { (dto.DoorContactInputId, dto.DoorContactWiring), (dto.ExitButtonInputId, dto.ExitButtonWiring) })
+        {
+            if (inputId is { } id && wiring is not null)
+            {
+                var wired = scp.SetInputWiring(id, wiring.Contact, wiring.Supervised);
+                if (wired.IsFailure)
+                {
+                    return wired;
+                }
+            }
+        }
+
+        return Result.Success();
+    }
 
     public Task<Result> RemoveDoorAsync(Guid scpId, Guid doorId, byte[] rowVersion, CancellationToken cancellationToken) =>
         ChangeHardwareAsync(scpId, rowVersion, scp => scp.RemoveDoor(doorId), cancellationToken);

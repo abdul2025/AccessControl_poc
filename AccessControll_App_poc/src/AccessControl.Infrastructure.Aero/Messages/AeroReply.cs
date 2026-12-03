@@ -40,20 +40,47 @@ public sealed record IdReportReply(
     int FirmwareAdvisory,
     int OemCode) : AeroReply(ScpNumber, ReceivedAtUtc);
 
-/// <summary>Delivery status of a posted command (reply type 15); <see cref="Tag"/> matches the posted tag.</summary>
-public sealed record CommandStatusReply(int ScpNumber, DateTimeOffset ReceivedAtUtc, int Tag, int Status)
-    : AeroReply(ScpNumber, ReceivedAtUtc)
+/// <summary>
+/// Delivery status of a posted command (reply type 15); <see cref="Tag"/> matches the posted tag. When the controller
+/// refused the command the status carries the NAK (<see cref="NakReason"/>, <see cref="NakDescriptionCode"/>).
+/// </summary>
+public sealed record CommandStatusReply(
+    int ScpNumber,
+    DateTimeOffset ReceivedAtUtc,
+    int Tag,
+    int Status,
+    int? NakReason = null,
+    int? NakDescriptionCode = null) : AeroReply(ScpNumber, ReceivedAtUtc)
 {
     public const int StatusOk = 1;
 
     public bool IsOk => Status == StatusOk;
+
+    /// <summary>"NAK: Command content error (reason 4, description 12)" or the status name.</summary>
+    public string Describe() => IsOk || NakReason is not { } reason
+        ? AeroCodes.CommandStatus(Status)
+        : $"{AeroCodes.CommandStatus(Status)}: {AeroCodes.NakReason(reason)} (reason {reason}, description {NakDescriptionCode ?? 0})";
 }
+
+/// <summary>Remote Memory Storage contents (reply 1851, answer to command 1851): <see cref="Data"/> starts at <see cref="Base"/>.</summary>
+public sealed record MemoryReadReply(int ScpNumber, DateTimeOffset ReceivedAtUtc, int Type, int Base, int Size, byte[] Data)
+    : AeroReply(ScpNumber, ReceivedAtUtc);
+
+/// <summary>Structure allocations (reply type 20, answer to command 1853), one entry per requested structure type.</summary>
+public sealed record StructureStatusReply(int ScpNumber, DateTimeOffset ReceivedAtUtc, IReadOnlyList<StructureStatus> Structures)
+    : AeroReply(ScpNumber, ReceivedAtUtc);
+
+/// <summary>SDK 1853 reply entry: for most types <see cref="Records"/> is the number allocated.</summary>
+public sealed record StructureStatus(short StructureType, int Records, int RecordSize, int Active);
 
 /// <summary>Command rejected by the controller (reply type 3).</summary>
 public sealed record NakReply(int ScpNumber, DateTimeOffset ReceivedAtUtc, int Reason, int Data, int DescriptionCode, string CommandBytes)
     : AeroReply(ScpNumber, ReceivedAtUtc);
 
-/// <summary>Controller event (reply type 7); notation [TransactionType:TransactionCode] as in SDK §11.10.</summary>
+/// <summary>
+/// Controller event (reply type 7); notation [TransactionType:TransactionCode] as in SDK §11.10. <see cref="Card"/> is set
+/// for card reads (3:x, 5:x, 6:x and their 52 / 64-bit variants).
+/// </summary>
 public sealed record TransactionReply(
     int ScpNumber,
     DateTimeOffset ReceivedAtUtc,
@@ -62,7 +89,24 @@ public sealed record TransactionReply(
     int SourceType,
     int SourceNumber,
     int TransactionType,
-    int TransactionCode) : AeroReply(ScpNumber, ReceivedAtUtc);
+    int TransactionCode,
+    CardTransactionData? Card = null) : AeroReply(ScpNumber, ReceivedAtUtc);
+
+/// <summary>
+/// The card part of a card transaction (SDK §11.10.4–11.10.7), as reported:
+/// <list type="bullet">
+/// <item>raw read: <see cref="BitCount"/> + <see cref="Bits"/> (first bit = 0x80 of byte 0);</item>
+/// <item>formatted read: <see cref="FormatNumber"/> (bits 0–6 format, bit 7 reverse read, 127 = PIN only), card number,
+/// and for the "card full" types facility and issue code.</item>
+/// </list>
+/// </summary>
+public sealed record CardTransactionData(
+    short? BitCount,
+    byte[]? Bits,
+    short? FormatNumber,
+    long? FacilityCode,
+    long? CardNumber,
+    long? IssueCode);
 
 /// <summary>
 /// SIO status (reply type 9, answer to 404). <see cref="CommStatus"/> is a TypeSioComm code (5 = online); the rest is

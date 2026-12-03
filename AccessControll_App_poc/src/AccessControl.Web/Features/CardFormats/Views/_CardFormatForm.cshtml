@@ -1,0 +1,71 @@
+@model CardFormatFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+<input type="hidden" asp-for="RowVersion" />
+
+@if (Model.Preset is { } preset)
+{
+    <p class="notice notice--info">@preset.Name: @preset.Description Values from HID's 1102 examples.</p>
+}
+
+<div class="form-grid">
+    <div class="form-field form-field--full">
+        <label asp-for="Name"></label>
+        <input asp-for="Name" autocomplete="off" />
+        <span asp-validation-for="Name" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="FacilityCode"></label>
+        <input asp-for="FacilityCode" inputmode="numeric" aria-describedby="facility-hint" />
+        <span id="facility-hint" class="field-hint">Cards with another facility code are denied ("wrong facility code"). Leave empty to accept any (sent as −1).</span>
+        <span asp-validation-for="FacilityCode" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Bits"></label>
+        <input asp-for="Bits" inputmode="numeric" />
+        <span asp-validation-for="Bits" class="field-error"></span>
+    </div>
+</div>
+
+<h3 class="form-section-title" style="font-size: 1rem; margin: 1.2rem 0 0.3rem">Bit layout</h3>
+<p class="field-hint" style="margin-top: 0">Bit 0 is the first bit the reader sends; "from bit" is where the field's most significant bit is. 0 bits = no such field.</p>
+<div class="form-grid">
+    @foreach (var (length, start) in new[]
+    {
+        (nameof(Model.FacilityLength), nameof(Model.FacilityStart)),
+        (nameof(Model.CardNumberLength), nameof(Model.CardNumberStart)),
+        (nameof(Model.EvenParityLength), nameof(Model.EvenParityStart)),
+        (nameof(Model.OddParityLength), nameof(Model.OddParityStart)),
+        (nameof(Model.IssueCodeLength), nameof(Model.IssueCodeStart)),
+    })
+    {
+        <div class="form-field">
+            @Html.Label(length)
+            @Html.TextBox(length, null, new { inputmode = "numeric" })
+            @Html.ValidationMessage(length, null, new { @class = "field-error" })
+        </div>
+        <div class="form-field">
+            @Html.Label(start)
+            @Html.TextBox(start, null, new { inputmode = "numeric" })
+            @Html.ValidationMessage(start, null, new { @class = "field-error" })
+        </div>
+    }
+</div>
+
+<details style="margin-top: 1rem">
+    <summary>Advanced</summary>
+    <div class="form-grid" style="margin-top: 0.6rem">
+        <div class="form-field">
+            <label asp-for="Offset"></label>
+            <input asp-for="Offset" inputmode="numeric" />
+            <span class="field-hint">Added to every card number read with this format. 0 for HID's formats.</span>
+            <span asp-validation-for="Offset" class="field-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Flags"></label>
+            <input asp-for="Flags" inputmode="numeric" />
+            <span class="field-hint">1102 flags (SDK §8.7.1). 0 for standard Wiegand; 2 = do not check the facility code (H10302).</span>
+            <span asp-validation-for="Flags" class="field-error"></span>
+        </div>
+    </div>
+</details>

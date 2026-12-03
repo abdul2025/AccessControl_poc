@@ -1,3 +1,7 @@
+using AccessControl.Application.Features.CardFormats;
+using AccessControl.Application.Features.CardFormats.Interfaces;
+using AccessControl.Application.Features.CardReads;
+using AccessControl.Application.Features.CardReads.Interfaces;
 using AccessControl.Application.Features.ControllerCommands;
 using AccessControl.Application.Features.ControllerCommands.Interfaces;
 using AccessControl.Application.Features.DriverSettings;
@@ -31,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<IScpHardwareStatusService, ScpHardwareStatusService>();
         services.AddScoped<IControllerCommandService, ControllerCommandService>();
         services.AddScoped<IControllerCommandDispatchService, ControllerCommandDispatchService>();
+        services.AddScoped<ICardFormatService, CardFormatService>();
+        services.AddScoped<ICardReadService, CardReadService>();
 
         return services;
     }

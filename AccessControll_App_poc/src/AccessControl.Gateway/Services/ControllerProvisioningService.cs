@@ -14,14 +14,15 @@ namespace AccessControl.Gateway.Services;
 /// it calls back);</item>
 /// <item>rejected → ignored;</item>
 /// <item>known serial → accepted with that record's allocation (1107 → 1105 → 1116 → 302), connection state recorded,
-/// 318 when the SCP ID stored in the controller differs from the record, then 303.</item>
+/// 318 when the SCP ID stored in the controller differs from the record; then the apply engine
+/// (<see cref="ConfigurationApplyService"/>) verifies / downloads the configuration and sends 303.</item>
 /// </list>
-/// Runs on its own task per ID report, so the driver's reply loop never waits for the database. Downloading the
-/// published configuration follows in milestone 4c.
+/// Runs on its own task per ID report, so the driver's reply loop never waits for the database.
 /// </summary>
 internal sealed partial class ControllerProvisioningService(
     IServiceScopeFactory scopeFactory,
     ControllerAcceptance acceptance,
+    ConfigurationApplyService configurationApply,
     IHostApplicationLifetime lifetime,
     ILogger<ControllerProvisioningService> logger)
 {
@@ -107,7 +108,8 @@ internal sealed partial class ControllerProvisioningService(
             LogRunningUnderOtherId(logger, report.ScpNumber, match.ScpNumber);
         }
 
-        acceptance.EnableTransactionReporting(driverScpId);
+        // Verify / download the published configuration, then 303 (milestone 4c).
+        configurationApply.OnAccepted(driverScpId, match.ScpId, match.ScpNumber);
     }
 
     private async Task HandleConnectionLostAsync(int driverScpId, CancellationToken cancellationToken)

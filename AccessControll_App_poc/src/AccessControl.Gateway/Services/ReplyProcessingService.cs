@@ -2,6 +2,7 @@ using AccessControl.Infrastructure.Aero;
 using AccessControl.Infrastructure.Aero.Commands;
 using AccessControl.Infrastructure.Aero.Driver;
 using AccessControl.Infrastructure.Aero.Messages;
+using AccessControl.Infrastructure.Aero.Provisioning;
 using AccessControl.Infrastructure.Aero.Sessions;
 using Microsoft.Extensions.Options;
 
@@ -16,8 +17,11 @@ internal sealed partial class ReplyProcessingService(
     ControllerSessionTracker sessions,
     ControllerProvisioningService provisioning,
     HardwareStatusService hardwareStatus,
+    CardReadRecorder cardReads,
     CommandDispatchService commandDispatch,
+    ConfigurationApplyService configurationApply,
     PendingCommandRegistry pendingCommands,
+    ControllerDataReplies dataReplies,
     IOptions<AeroOptions> options,
     TimeProvider timeProvider,
     ILogger<ReplyProcessingService> logger) : BackgroundService
@@ -53,6 +57,9 @@ internal sealed partial class ReplyProcessingService(
                     AeroCodes.CommError(status.ErrorCode), status.PreviousPrimaryComm, status.CurrentPrimaryComm, newSession);
                 if (!status.IsOnline)
                 {
+                    // Cancel the apply run first, then end its waiting command, so the run ends as Interrupted.
+                    configurationApply.OnConnectionLost(status.ScpNumber);
+                    pendingCommands.FailAll(status.ScpNumber);
                     provisioning.OnConnectionLost(status.ScpNumber);
                     hardwareStatus.OnConnectionLost(status.ScpNumber);
                     commandDispatch.OnConnectionLost(status.ScpNumber);
@@ -74,7 +81,7 @@ internal sealed partial class ReplyProcessingService(
                 break;
 
             case CommandStatusReply commandStatus:
-                var posted = pendingCommands.Complete(commandStatus.ScpNumber, commandStatus.Tag);
+                var posted = pendingCommands.Complete(commandStatus);
                 var commandName = posted?.Command.Describe() ?? "(not posted by the Gateway)";
                 if (commandStatus.IsOk)
                 {
@@ -82,7 +89,7 @@ internal sealed partial class ReplyProcessingService(
                 }
                 else
                 {
-                    LogCommandNotOk(logger, commandStatus.ScpNumber, commandName, commandStatus.Tag, AeroCodes.CommandStatus(commandStatus.Status));
+                    LogCommandNotOk(logger, commandStatus.ScpNumber, commandName, commandStatus.Tag, commandStatus.Describe());
                 }
 
                 commandDispatch.OnCommandStatus(commandStatus);
@@ -96,6 +103,18 @@ internal sealed partial class ReplyProcessingService(
                 LogTransaction(logger, transaction.ScpNumber, transaction.SerialNumber, transaction.TransactionType,
                     transaction.TransactionCode, transaction.SourceType, transaction.SourceNumber, transaction.OccurredAtUtc);
                 hardwareStatus.OnTransaction(transaction);
+                cardReads.OnTransaction(transaction);
+                break;
+
+            case MemoryReadReply memoryRead:
+                LogMemoryRead(logger, memoryRead.ScpNumber, memoryRead.Base, memoryRead.Size, Convert.ToHexString(memoryRead.Data));
+                dataReplies.Deliver(memoryRead);
+                break;
+
+            case StructureStatusReply structureStatus:
+                LogStructureStatus(logger, structureStatus.ScpNumber, string.Join(", ", structureStatus.Structures.Select(structure =>
+                    $"type {structure.StructureType}: {structure.Records} records x {structure.RecordSize} B, {structure.Active} active")));
+                dataReplies.Deliver(structureStatus);
                 break;
 
             case SioStatusReply sioStatus:
@@ -158,6 +177,12 @@ internal sealed partial class ReplyProcessingService(
         Message = "SCP {ScpNumber} transaction #{SerialNumber} [{TransactionType}:{TransactionCode}] source {SourceType}-{SourceNumber} at {OccurredAtUtc:u}.")]
     private static partial void LogTransaction(ILogger logger, int scpNumber, int serialNumber, int transactionType,
         int transactionCode, int sourceType, int sourceNumber, DateTimeOffset occurredAtUtc);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "SCP {ScpNumber} memory read (1851): offset {Offset}, {Size} bytes {Data}.")]
+    private static partial void LogMemoryRead(ILogger logger, int scpNumber, int offset, int size, string data);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "SCP {ScpNumber} structure status (1853): {Structures}.")]
+    private static partial void LogStructureStatus(ILogger logger, int scpNumber, string structures);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "SCP {ScpNumber}: reply type {ReplyType} received (not interpreted yet).")]
     private static partial void LogOtherReply(ILogger logger, int scpNumber, int replyType);

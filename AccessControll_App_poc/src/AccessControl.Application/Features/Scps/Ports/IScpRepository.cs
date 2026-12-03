@@ -29,6 +29,9 @@ public interface IScpRepository
     /// <returns>The snapshot JSON of the latest published version, or <c>null</c> when nothing was published.</returns>
     Task<string?> GetLatestSnapshotJsonAsync(Guid scpId, CancellationToken cancellationToken);
 
+    /// <summary>The system-wide card formats that are not deleted (every snapshot includes them, spec §7.4).</summary>
+    Task<IReadOnlyList<CardFormat>> ListCardFormatsAsync(CancellationToken cancellationToken);
+
     /// <summary>The live state rows the Gateway last stored for this controller (status replies 404 / 407).</summary>
     Task<IReadOnlyList<HardwareStateDto>> ListHardwareStatesAsync(Guid scpId, CancellationToken cancellationToken);
 

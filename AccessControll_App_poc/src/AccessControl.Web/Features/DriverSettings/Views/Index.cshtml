@@ -11,7 +11,7 @@
     };
     if (Model.RunState == DriverRunState.Running && state is not null && Model.GatewayAddresses.Count > 0)
     {
-        detail = $"Listening for IP Client controllers on {string.Join(", ", Model.GatewayAddresses)} · TCP {state.Started.Port}.";
+        detail = $"IP Address: {string.Join(", ", Model.GatewayAddresses)} · TCP {state.Started.Port} for IP Client controllers";
     }
 }
 
@@ -70,7 +70,6 @@
         @if (state is not null)
         {
             <div class="status-hero__aside">
-                <span class="chip">TCP @state.Started.Port</span>
                 <span class="chip">@state.Started.ChannelSecurity</span>
             </div>
         }
@@ -95,7 +94,7 @@
                 <div class="chip-row">
                     <span class="chip">Commands Order 11 → 19 → 12</span>
                     <span class="chip">
-                        Sent with&nbsp;<code>scpCfgCmndEx</code>
+                        Set up with&nbsp;<code>scpCfgCmndEx</code>
                         <button type="button" class="info-toggle" aria-expanded="false" aria-controls="cmd-info"
                                 data-info-toggle title="How these commands are sent">
                             <span aria-hidden="true">i</span>

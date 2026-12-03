@@ -1,0 +1,18 @@
+@model CardFormatFormViewModel
+
+<form asp-action="Edit" asp-route-id="@ViewContext.RouteData.Values["id"]" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Card formats</p>
+            <h2 class="modal-title" id="format-form-title">Edit card format @Model.Number</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <partial name="_CardFormatForm" model="Model" />
+    </div>
+    <div class="modal-footer">
+        <a class="button button--secondary" asp-action="Index" data-bs-dismiss="@(ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true ? "modal" : null)">Cancel</a>
+        <button type="submit" class="button button--primary">Save</button>
+    </div>
+</form>

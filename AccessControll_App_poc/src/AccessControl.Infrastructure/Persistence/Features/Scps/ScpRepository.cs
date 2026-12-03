@@ -379,6 +379,9 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
             .Select(version => version.SnapshotJson)
             .FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<CardFormat>> ListCardFormatsAsync(CancellationToken cancellationToken) =>
+        await dbContext.Set<CardFormat>().AsNoTracking().OrderBy(format => format.Number).ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<HardwareStateDto>> ListHardwareStatesAsync(Guid scpId, CancellationToken cancellationToken) =>
         await dbContext.Set<ScpHardwareStateRecord>()
             .AsNoTracking()

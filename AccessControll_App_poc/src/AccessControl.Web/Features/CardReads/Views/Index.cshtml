@@ -1,0 +1,45 @@
+@model CardReadListViewModel
+@{
+    ViewData["Title"] = "Card reads";
+}
+
+<section aria-labelledby="reads-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Monitoring</p>
+            <h1 id="reads-title">Card reads</h1>
+        </div>
+        <a class="button button--secondary" asp-controller="CardFormats" asp-action="Index">Card formats</a>
+    </div>
+
+    <p class="notice notice--info">
+        Every card presented at a reader, as the controller reported it. While no card format matches, the controller sends
+        the raw bits (3:1): each raw read below is tried against HID's formats and yours, so you can see which layout gives
+        valid parity and sensible numbers — then add it as a card format and publish. After publishing, the same card comes
+        back decoded, e.g. "Not in the card file" with its facility code and card number.
+    </p>
+
+    <form class="filter-bar" asp-action="Index" method="get" aria-label="Filter card reads">
+        <div class="filter-bar__field">
+            <label for="reads-scp">Controller</label>
+            <select id="reads-scp" name="scpId">
+                <option value="">All controllers</option>
+                @foreach (var scp in Model.Scps)
+                {
+                    <option value="@scp.Id" selected="@(scp.Id == Model.ScpId)">SCP @scp.ScpNumber · @scp.Name</option>
+                }
+            </select>
+        </div>
+        <div class="filter-bar__actions">
+            <button type="submit" class="button button--primary">Apply</button>
+        </div>
+    </form>
+
+    <div aria-live="polite" data-live-refresh="@Url.Action("List", new { scpId = Model.ScpId, take = Model.Take })">
+        <partial name="_CardReadList" model="Model" />
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/live-refresh.js" asp-append-version="true"></script>
+}

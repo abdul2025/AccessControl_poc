@@ -14,7 +14,7 @@ public static class ScpDraftDiff
         if (published is null)
         {
             changes.Add(new(ChangeKind.Added, "controller",
-                $"First version: {draft.Sios.Count} board(s), {draft.Readers.Count} reader(s), {draft.Doors.Count} access point(s)."));
+                $"First version: {draft.Sios.Count} board(s), {draft.Readers.Count} reader(s), {draft.Doors.Count} access point(s), {draft.EffectiveCardFormats.Count} card format(s)."));
             return changes;
         }
 
@@ -48,6 +48,11 @@ public static class ScpDraftDiff
         Compare(changes, "doors", published.Doors, draft.Doors, door => door.Number,
             door => $"Access point {door.Number} · {door.Name}",
             (old, now) => old == now ? null : $"Access point {now.Number} · {now.Name}: {DoorDelta(old, now)}");
+
+        // System-wide: a format added, changed or removed under Card formats shows up on every controller.
+        Compare(changes, "card formats", published.EffectiveCardFormats, draft.EffectiveCardFormats, format => format.Number,
+            format => $"Card format {format.Number} · {format.Name} ({format.Bits} bits)",
+            (old, now) => old == now ? null : $"Card format {now.Number} · {now.Name}: {CardFormatDelta(old, now)}");
 
         return changes;
     }
@@ -104,6 +109,15 @@ public static class ScpDraftDiff
         old.OsdpBaudRate != now.OsdpBaudRate ? $"baud {old.OsdpBaudRate} → {now.OsdpBaudRate}" : null,
         old.SecureChannel != now.SecureChannel ? (now.SecureChannel ? "Secure Channel on" : "Secure Channel off") : null,
         old.HasKeypad != now.HasKeypad ? (now.HasKeypad ? "keypad on" : "keypad off") : null);
+
+    private static string CardFormatDelta(SnapshotCardFormat old, SnapshotCardFormat now) => Join(
+        Describe(old.Name, now.Name, "name"),
+        old.FacilityCode != now.FacilityCode ? $"facility code {FacilityText(old.FacilityCode)} → {FacilityText(now.FacilityCode)}" : null,
+        old.Offset != now.Offset ? $"offset {old.Offset} → {now.Offset}" : null,
+        old.Flags != now.Flags ? $"flags {old.Flags} → {now.Flags}" : null,
+        old with { Name = now.Name, FacilityCode = now.FacilityCode, Offset = now.Offset, Flags = now.Flags } != now ? "bit layout changed" : null);
+
+    private static string FacilityText(int facilityCode) => facilityCode < 0 ? "not checked" : facilityCode.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static string DoorDelta(SnapshotDoor old, SnapshotDoor now) => Join(
         Describe(old.Name, now.Name, "name"),

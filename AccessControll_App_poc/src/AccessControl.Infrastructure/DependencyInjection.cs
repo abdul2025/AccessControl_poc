@@ -1,4 +1,8 @@
 using AccessControl.Application.Common.Interfaces;
+using AccessControl.Application.Features.CardFormats.Ports;
+using AccessControl.Application.Features.CardReads.Ports;
+using AccessControl.Infrastructure.Persistence.Features.CardFormats;
+using AccessControl.Infrastructure.Persistence.Features.CardReads;
 using AccessControl.Application.Features.ControllerCommands.Ports;
 using AccessControl.Infrastructure.Persistence.Features.ControllerCommands;
 using AccessControl.Application.Features.DriverSettings.Ports;
@@ -52,6 +56,8 @@ public static class DependencyInjection
         services.AddScoped<IDriverSettingsRepository, DriverSettingsRepository>();
         services.AddScoped<IScpHardwareStatusRepository, ScpHardwareStatusRepository>();
         services.AddScoped<IControllerCommandRepository, ControllerCommandRepository>();
+        services.AddScoped<ICardFormatRepository, CardFormatRepository>();
+        services.AddScoped<ICardReadRepository, CardReadRepository>();
 
         return services;
     }

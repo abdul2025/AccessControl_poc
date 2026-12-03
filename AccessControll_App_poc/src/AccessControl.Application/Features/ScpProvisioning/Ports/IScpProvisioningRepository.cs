@@ -1,5 +1,6 @@
 using AccessControl.Application.Features.ScpProvisioning.DTOs;
 using AccessControl.Domain.Entities;
+using AccessControl.Domain.Enums.Scps;
 
 namespace AccessControl.Application.Features.ScpProvisioning.Ports;
 
@@ -36,4 +37,30 @@ public interface IScpProvisioningRepository
 
     /// <summary>Marks the controller whose session had <paramref name="driverScpId"/> offline; false when none was online.</summary>
     Task<bool> RecordOfflineAsync(int driverScpId, DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>Runs still Running (the Gateway stopped mid-run) end as Interrupted; Applying states return to Idle.</summary>
+    Task<int> CloseRunningApplyRunsAsync(string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>The controller's highest published version; null when it has none (or the controller was deleted).</summary>
+    Task<ApplyTargetDto?> GetApplyTargetAsync(Guid scpId, CancellationToken cancellationToken);
+
+    /// <summary>A compiled version with every earlier snapshot of the same controller; null when not compiled.</summary>
+    Task<ApplyInputDto?> GetApplyInputAsync(Guid versionId, CancellationToken cancellationToken);
+
+    /// <summary>Stores a Running run and sets the controller's apply state to Applying.</summary>
+    Task<Guid> StartApplyRunAsync(Guid scpId, int version, DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    Task AddApplyStepAsync(Guid runId, ApplyStepDto step, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends the run and updates the controller's state: Succeeded / UpToDate → applied version = the run's version, Idle;
+    /// Failed → Failed with the reason; Interrupted → Idle with the reason.
+    /// </summary>
+    Task FinishApplyRunAsync(
+        Guid runId,
+        ScpApplyOutcome outcome,
+        int? failedOrder,
+        string? reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
 }

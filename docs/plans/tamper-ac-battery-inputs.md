@@ -69,3 +69,18 @@ SIO 0 — Internal I/O
 **Decision (2026-11-23): option A — implemented.** Default `Monitored = false` for every input; migration
 `DedicatedInputsNotMonitored` reset the existing dedicated rows; each SIO card shows a separate
 "Enclosure & power supply" table.
+
+## Update 2026-12-03 — default contact type is normally open
+
+Checked against HID's documents:
+
+- **X1100 / X1100C installation guides (step 8):** TAMPER, AC FAIL and BATT FAIL are wired like IN 1–4 and can be
+  supervised or not; the guides do **not** fix normally open or normally closed — that depends on the tamper switch and
+  the power supply's fault contacts.
+- **HID's samples** (Getting Started ch. 04 and `aero_config_files/01_X1100_init.ini`): inputs 4, 5, 6 are sent with
+  `icvt_num 1` = **normally open**, like every input that is not a door sensor.
+
+So new boards now store these three inputs as **normally open** (`InputPoint.Create`), still not supervised and not
+monitored. An unwired normally-open input reads "inactive", so it raises no alarm even when monitoring is switched on.
+Boards created before this change keep **normally closed** until edited under *Inputs & relays*. Set the real type when
+the site's tamper switch and power supply are known.

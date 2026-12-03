@@ -23,6 +23,111 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("AccessControl.Domain.Entities.CardFormat", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<short>("Bits")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("CardNumberLength")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("CardNumberStart")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset?>("DeletedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<short>("EvenParityLength")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("EvenParityStart")
+                        .HasColumnType("smallint");
+
+                    b.Property<int?>("FacilityCode")
+                        .HasColumnType("int");
+
+                    b.Property<short>("FacilityLength")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("FacilityStart")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("Flags")
+                        .HasColumnType("smallint");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<short>("IssueCodeLength")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("IssueCodeStart")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<short>("Number")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("OddParityLength")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("OddParityStart")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("Offset")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CardFormats_Name")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CardFormats_Number")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("CardFormats", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CardFormats_Number", "[Number] BETWEEN 0 AND 7");
+                        });
+                });
+
             modelBuilder.Entity("AccessControl.Domain.Entities.ControllerCommand", b =>
                 {
                     b.Property<Guid>("Id")
@@ -632,6 +737,62 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.ToTable("Sites", (string)null);
                 });
 
+            modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.CardReads.CardReadRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<short>("AcrNumber")
+                        .HasColumnType("smallint");
+
+                    b.Property<short?>("BitCount")
+                        .HasColumnType("smallint");
+
+                    b.Property<long?>("CardNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("FacilityCode")
+                        .HasColumnType("bigint");
+
+                    b.Property<short?>("FormatNumber")
+                        .HasColumnType("smallint");
+
+                    b.Property<long?>("IssueCode")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("RawBits")
+                        .HasMaxLength(100)
+                        .HasColumnType("varbinary(100)");
+
+                    b.Property<DateTimeOffset>("ReceivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ScpId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<short>("TransactionCode")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("TransactionSerial")
+                        .HasColumnType("int");
+
+                    b.Property<short>("TransactionType")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScpId", "TransactionSerial", "OccurredAtUtc")
+                        .IsUnique();
+
+                    b.ToTable("CardReads", (string)null);
+                });
+
             modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.DriverSettings.GatewayDriverStateRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -985,6 +1146,15 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .WithMany("SioPanels")
                         .HasForeignKey("ScpId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.CardReads.CardReadRecord", b =>
+                {
+                    b.HasOne("AccessControl.Domain.Entities.Scp", null)
+                        .WithMany()
+                        .HasForeignKey("ScpId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

@@ -38,11 +38,23 @@ internal static class AeroReplyMapper
                 message.id.firmware_advisory,
                 message.id.nOemCode),
 
-            (int)enSCPReplyType.enSCPReplyCmndStatus => new CommandStatusReply(
+            (int)enSCPReplyType.enSCPReplyCmndStatus => CommandStatus(scp, receivedAtUtc, message.cmnd_sts),
+
+            (int)enSCPReplyType.enSCPReplyMemRead when message.mem_read is { } memory => new MemoryReadReply(
                 scp,
                 receivedAtUtc,
-                message.cmnd_sts.sequence_number,
-                message.cmnd_sts.status),
+                memory.nType,
+                memory.nBase,
+                memory.nSize,
+                Bytes(memory.nData, memory.nSize)),
+
+            (int)enSCPReplyType.enSCPReplyStrStatus when message.str_sts is { } structures => new StructureStatusReply(
+                scp,
+                receivedAtUtc,
+                (structures.sStrSpec ?? [])
+                    .Take(Math.Clamp((int)structures.nListLength, 0, structures.sStrSpec?.Length ?? 0))
+                    .Select(spec => new StructureStatus(spec.nStrType, spec.nRecords, spec.nRecSize, spec.nActive))
+                    .ToList()),
 
             (int)enSCPReplyType.enSCPReplyNAK => new NakReply(
                 scp,
@@ -60,7 +72,8 @@ internal static class AeroReplyMapper
                 message.tran.source_type,
                 message.tran.source_number,
                 message.tran.tran_type,
-                message.tran.tran_code),
+                message.tran.tran_code,
+                CardData(message.tran)),
 
             (int)enSCPReplyType.enSCPReplySrSio => SioStatus(scp, receivedAtUtc, message.sts_sio),
 
@@ -76,6 +89,46 @@ internal static class AeroReplyMapper
 
             _ => new OtherReply(scp, receivedAtUtc, message.ReplyType),
         };
+    }
+
+    /// <summary>
+    /// Card fields of a card transaction; null for every other type. 32-bit values are unsigned on the card (a 32-bit
+    /// card number goes up to 4,294,967,295), so they are read as <c>uint</c>. The wrapper's card parts are classes: a
+    /// missing one gives no card data instead of an exception in the reply loop.
+    /// </summary>
+    private static CardTransactionData? CardData(SCPReplyMessage.SCPReplyTransaction tran) => tran.tran_type switch
+    {
+        (short)tranType.tranTypeCardBin when tran.c_bin is not null => RawCard(tran.c_bin),
+        (short)tranType.tranTypeCardFull when tran.c_full is not null => new(null, null, tran.c_full.format_number, (uint)tran.c_full.facility_code,
+            (uint)tran.c_full.cardholder_id, (ushort)tran.c_full.issue_code),
+        (short)tranType.tranTypeDblCardFull when tran.c_fulldbl is not null => new(null, null, tran.c_fulldbl.format_number, (uint)tran.c_fulldbl.facility_code,
+            (long)tran.c_fulldbl.cardholder_id, (ushort)tran.c_fulldbl.issue_code),
+        (short)tranType.tranTypeI64CardFull when tran.c_fulli64 is not null => new(null, null, tran.c_fulli64.format_number, (uint)tran.c_fulli64.facility_code,
+            tran.c_fulli64.cardholder_id, (ushort)tran.c_fulli64.issue_code),
+        (short)tranType.tranTypeI64CardFullIc32 when tran.c_fulli64i32 is not null => new(null, null, tran.c_fulli64i32.format_number, (uint)tran.c_fulli64i32.facility_code,
+            tran.c_fulli64i32.cardholder_id, (uint)tran.c_fulli64i32.issue_code),
+        (short)tranType.tranTypeCardID when tran.c_id is not null => new(null, null, tran.c_id.format_number, null, (uint)tran.c_id.cardholder_id, null),
+        (short)tranType.tranTypeDblCardID when tran.c_iddbl is not null => new(null, null, tran.c_iddbl.format_number, null, (long)tran.c_iddbl.cardholder_id, null),
+        (short)tranType.tranTypeI64CardID when tran.c_idi64 is not null => new(null, null, tran.c_idi64.format_number, null, tran.c_idi64.cardholder_id, null),
+        _ => null,
+    };
+
+    /// <summary>The NAK part is filled only when the controller refused the command (SDK: status other than OK).</summary>
+    private static CommandStatusReply CommandStatus(int scp, DateTimeOffset receivedAtUtc, SCPReplyMessage.SCPReplyCmndStatus status) =>
+        status.status == CommandStatusReply.StatusOk || status.nak is null
+            ? new CommandStatusReply(scp, receivedAtUtc, status.sequence_number, status.status)
+            : new CommandStatusReply(scp, receivedAtUtc, status.sequence_number, status.status, status.nak.reason, status.nak.description_code);
+
+    /// <summary>nData is a fixed buffer; only the reported size is kept.</summary>
+    private static byte[] Bytes(byte[]? data, int size) =>
+        data is null ? [] : data[..Math.Clamp(size, 0, data.Length)];
+
+    /// <summary>bit_array is a fixed buffer (100 bytes); only the bytes holding bit_count bits are kept.</summary>
+    private static CardTransactionData RawCard(SCPReplyMessage.TypeCardBin raw)
+    {
+        var bytes = raw.bit_array ?? [];
+        var length = Math.Clamp((raw.bit_count + 7) / 8, 0, bytes.Length);
+        return new CardTransactionData(raw.bit_count, bytes[..length], null, null, null, null);
     }
 
     /// <summary>The arrays are fixed-size buffers (ip_stat[32], op_stat[16], rdr_stat[8]); only the reported counts are valid.</summary>

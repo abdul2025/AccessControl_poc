@@ -292,6 +292,18 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
         return input.Update(name, contact, supervised, monitored);
     }
 
+    /// <summary>
+    /// Normally closed / open and supervision of an input, edited together with the access point that uses it as door
+    /// contact or exit button (the same values as on Inputs &amp; relays; name and monitoring are kept).
+    /// </summary>
+    public Result SetInputWiring(Guid inputId, InputContact contact, bool supervised)
+    {
+        var input = _sioPanels.SelectMany(panel => panel.Inputs).FirstOrDefault(point => point.Id == inputId);
+        return input is null
+            ? Result.Failure(PointNotFoundErrorCode, "The input was not found on this controller.")
+            : input.SetWiring(contact, supervised);
+    }
+
     public Result UpdateOutput(Guid outputId, string name, short pulseSeconds)
     {
         var output = _sioPanels.SelectMany(panel => panel.Outputs).FirstOrDefault(point => point.Id == outputId);

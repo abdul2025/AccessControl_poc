@@ -92,11 +92,25 @@ public sealed class DoorFormViewModel : IValidatableObject
     [Display(Name = "Lock relay")]
     public Guid? LockOutputId { get; set; }
 
-    [Display(Name = "Door contact (optional)")]
+    [Display(Name = "Wired to input")]
     public Guid? DoorContactInputId { get; set; }
 
-    [Display(Name = "Exit button (optional)")]
+    /// <summary>Stored on the chosen contact input (command 110); a door contact is usually normally closed.</summary>
+    [Display(Name = "Contact type")]
+    public InputContact? DoorContactType { get; set; } = InputContact.NormallyClosed;
+
+    [Display(Name = "Supervised (end-of-line resistors)")]
+    public bool DoorContactSupervised { get; set; }
+
+    [Display(Name = "Wired to input")]
     public Guid? ExitButtonInputId { get; set; }
+
+    /// <summary>Stored on the chosen exit button input (command 110); an exit button is usually normally open.</summary>
+    [Display(Name = "Contact type")]
+    public InputContact? ExitButtonType { get; set; } = InputContact.NormallyOpen;
+
+    [Display(Name = "Supervised (end-of-line resistors)")]
+    public bool ExitButtonSupervised { get; set; }
 
     [Required]
     [Range(1, Door.MaxStrikeSeconds)]
@@ -122,6 +136,14 @@ public sealed class DoorFormViewModel : IValidatableObject
     public DoorAccessMode? ExitAccessMode { get; set; } = Door.DefaultExitAccessMode;
 
     public string? RowVersion { get; set; }
+
+    /// <summary>The form was pre-filled with the standard layout ("Standard door").</summary>
+    [BindNever]
+    public bool IsStandardLayout { get; set; }
+
+    /// <summary>What the standard layout could not fill, and wiring reminders.</summary>
+    [BindNever]
+    public IReadOnlyList<string> StandardLayoutNotes { get; set; } = [];
 
     [BindNever]
     public string ScpDisplayName { get; set; } = string.Empty;

@@ -43,7 +43,8 @@
                 {
                     <li>
                         <span class="status-badge status-badge--@WorkspaceLabels.ToCss(change.Kind)">@WorkspaceLabels.ToLabel(change.Kind)</span>
-                        <span><a href="@Model.ViewUrl(Url, WorkspaceLabels.AreaView(change.Area))">@WorkspaceLabels.AreaLabel(change.Area)</a> · @change.Text</span>
+                        @* Card formats are system-wide: they are edited on their own page, not in this workspace. *@
+                        <span><a href="@(change.Area == "card formats" ? Url.Action("Index", "CardFormats") : Model.ViewUrl(Url, WorkspaceLabels.AreaView(change.Area)))">@WorkspaceLabels.AreaLabel(change.Area)</a> · @change.Text</span>
                     </li>
                 }
             </ul>

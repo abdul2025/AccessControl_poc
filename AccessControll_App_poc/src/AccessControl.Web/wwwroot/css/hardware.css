@@ -191,6 +191,16 @@ a.ws-node:hover, a.ws-node:focus-visible { border-color: var(--ws-accent); box-s
 /* Door plan inside the door form (modal) */
 .door-plan-preview { margin-top: 1rem; }
 
+/* Door contact / exit button: one group each — which input, then contact type and supervision (shown once an input is chosen). */
+.door-input-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+.door-input-group { display: grid; gap: 0.35rem; align-content: start; margin: 0; padding: 0.75rem 0.9rem; border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 0.5rem; }
+.door-input-group legend { float: none; width: auto; margin: 0; padding: 0 0.3rem; font-size: 1rem; font-weight: 600; }
+.door-input-group__optional { font-weight: 400; color: var(--bs-secondary-color, #6c757d); }
+.door-input-group > .field-hint { margin: 0 0 0.25rem; }
+.door-input-wiring { display: grid; gap: 0.35rem; margin-top: 0.4rem; }
+.door-input-wiring[hidden] { display: none; }
+.door-input-wiring .checkbox-field { font-weight: 400; }
+
 @media (max-width: 991.98px) {
   .ws { grid-template-columns: minmax(0, 1fr); }
   .ws-rail { position: static; }

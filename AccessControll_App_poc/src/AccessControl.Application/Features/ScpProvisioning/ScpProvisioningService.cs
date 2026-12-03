@@ -82,4 +82,23 @@ public sealed class ScpProvisioningService(IScpProvisioningRepository repository
 
     public Task<bool> RecordOfflineAsync(int driverScpId, CancellationToken cancellationToken) =>
         repository.RecordOfflineAsync(driverScpId, timeProvider.GetUtcNow(), cancellationToken);
+
+    public Task<int> CloseRunningApplyRunsAsync(CancellationToken cancellationToken) =>
+        repository.CloseRunningApplyRunsAsync(
+            "The Gateway stopped before the run finished; it starts again on the next connection.", timeProvider.GetUtcNow(), cancellationToken);
+
+    public Task<ApplyTargetDto?> GetApplyTargetAsync(Guid scpId, CancellationToken cancellationToken) =>
+        repository.GetApplyTargetAsync(scpId, cancellationToken);
+
+    public Task<ApplyInputDto?> GetApplyInputAsync(Guid versionId, CancellationToken cancellationToken) =>
+        repository.GetApplyInputAsync(versionId, cancellationToken);
+
+    public Task<Guid> StartApplyRunAsync(Guid scpId, int version, CancellationToken cancellationToken) =>
+        repository.StartApplyRunAsync(scpId, version, timeProvider.GetUtcNow(), cancellationToken);
+
+    public Task RecordApplyStepAsync(Guid runId, ApplyStepDto step, CancellationToken cancellationToken) =>
+        repository.AddApplyStepAsync(runId, step, cancellationToken);
+
+    public Task FinishApplyRunAsync(Guid runId, ScpApplyOutcome outcome, int? failedOrder, string? reason, CancellationToken cancellationToken) =>
+        repository.FinishApplyRunAsync(runId, outcome, failedOrder, reason, timeProvider.GetUtcNow(), cancellationToken);
 }

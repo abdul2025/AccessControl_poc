@@ -1,5 +1,6 @@
 using AccessControl.Infrastructure.Aero.Driver;
 using AccessControl.Infrastructure.Aero.Messages;
+using AccessControl.Infrastructure.Aero.Provisioning;
 using AccessControl.Infrastructure.Aero.Sessions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +34,8 @@ public static class DependencyInjection
         services.AddSingleton<ControllerAcceptance>();
         services.AddSingleton<HardwareStatusRequests>();
         services.AddSingleton<ReaderLinkingCommands>();
+        services.AddSingleton<ControllerDataReplies>();
+        services.AddSingleton<ConfigurationApplier>();
 
         return services;
     }

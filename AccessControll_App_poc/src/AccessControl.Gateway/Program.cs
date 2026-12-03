@@ -30,6 +30,9 @@ builder.Services.AddHostedService<ReplyProcessingService>();
 builder.Services.AddSingleton<HardwareStatusService>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<HardwareStatusService>());
 
+// Card transactions (3:x raw, 5:x / 6:x formatted) → CardReads, for the Web's Card reads page (spec §7.4).
+builder.Services.AddSingleton<CardReadRecorder>();
+
 // Command outbox (spec §3.3): posts operational commands queued in the Web (e.g. OSDP reader linking, 308 mode 29) to
 // online controllers and completes them from the command status. Same singleton-plus-hosted-service pattern.
 builder.Services.AddSingleton<CommandDispatchService>();
@@ -40,6 +43,10 @@ builder.Services.AddHostedService<DriverStateReportingService>();
 
 // Needs only the database: published versions get their command list even while no controller is connected.
 builder.Services.AddHostedService<ConfigurationCompileService>();
+
+// Apply engine (milestone 4c): sessions are handed over by ControllerProvisioningService; also a hosted service (5 s loop).
+builder.Services.AddSingleton<ConfigurationApplyService>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<ConfigurationApplyService>());
 
 var host = builder.Build();
 host.Run();

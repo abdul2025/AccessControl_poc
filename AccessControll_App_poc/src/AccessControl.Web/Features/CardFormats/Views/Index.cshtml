@@ -1,0 +1,73 @@
+@model CardFormatListViewModel
+@{
+    ViewData["Title"] = "Card formats";
+}
+
+<section aria-labelledby="formats-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Configuration · all controllers</p>
+            <h1 id="formats-title">Card formats</h1>
+        </div>
+        @if (Model.NextFreeNumber is not null)
+        {
+            <a class="button button--primary" asp-action="Create" data-modal>New card format</a>
+        }
+    </div>
+
+    <p class="notice notice--info">
+        A card format tells the controller how to read the bits a reader sends: where the facility code and card number sit
+        and how parity is checked (command 1102). Every controller gets every format, and every access point accepts all of
+        them — at most 8 (numbers 0–7). A change reaches a controller when you <a asp-controller="Scps" asp-action="Index">publish it</a>.
+        Don't know your reader's format? Present a card and look at <a asp-controller="CardReads" asp-action="Index">Card reads</a>.
+    </p>
+
+    @if (Model.Formats.Count == 0)
+    {
+        <p class="empty-state">
+            No card formats yet. Until one is defined and published, every card comes back as raw bits (3:1, "no card format
+            matches") — which is how you find the layout. Start from HID's H10301 26-bit if your cards are standard 26-bit.
+        </p>
+    }
+    else
+    {
+        <div class="table-card">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">No.</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Bits</th>
+                        <th scope="col">Facility code</th>
+                        <th scope="col">Card number</th>
+                        <th scope="col">Parity</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var format in Model.Formats)
+                    {
+                        <tr>
+                            <td>@format.Number</td>
+                            <th scope="row">@format.Name</th>
+                            <td>@format.Layout.Bits</td>
+                            <td>@CardFormatLabels.Facility(format.FacilityCode, format.Layout.FacilityLength)
+                                @if (format.Layout.FacilityLength > 0) { <span class="field-hint">· @CardFormatLabels.Field(format.Layout.FacilityLength, format.Layout.FacilityStart)</span> }</td>
+                            <td>@CardFormatLabels.Field(format.Layout.CardNumberLength, format.Layout.CardNumberStart)@(format.Offset != 0 ? $" + {format.Offset}" : "")</td>
+                            <td>@CardFormatLabels.Parity(format.Layout)</td>
+                            <td class="actions-cell">
+                                <a asp-action="Edit" asp-route-id="@format.Id" data-modal aria-label="Edit @format.Name">Edit</a>
+                                <a asp-action="Delete" asp-route-id="@format.Id" data-modal aria-label="Remove @format.Name">Remove</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.NextFreeNumber is null)
+        {
+            <p class="notice notice--warning">All 8 format numbers are in use. Remove a format to add another.</p>
+        }
+    }
+</section>

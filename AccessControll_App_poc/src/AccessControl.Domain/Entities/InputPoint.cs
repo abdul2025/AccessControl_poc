@@ -34,16 +34,30 @@ public sealed class InputPoint : BaseEntity
         Name = name,
         Dedicated = dedicated,
 
-        // Enclosure and power-supply contacts are normally closed; general inputs default to normally open.
-        // Nothing is monitored until the installer confirms the wiring: an unwired normally-closed input reads
-        // "open" and would raise a permanent alarm (decision: docs/plans/tamper-ac-battery-inputs.md, option A).
-        Contact = dedicated == DedicatedInput.None ? InputContact.NormallyOpen : InputContact.NormallyClosed,
+        // Every input defaults to normally open, as in HID's X1100 samples (Getting Started ch. 04, 01_X1100_init.ini:
+        // icvt_num 1 for Tamper / AC fail / Battery fail too); the installation guide leaves NC / NO to the device wired.
+        // A door's contact / exit button get their type on the access point form. Nothing is monitored until the
+        // installer confirms the wiring (decision: docs/plans/tamper-ac-battery-inputs.md, option A).
+        Contact = InputContact.NormallyOpen,
         Supervised = false,
         Monitored = false,
     };
 
     /// <summary>The input became a door contact or exit button: the door's ACR reports it, not a monitor point.</summary>
     internal void StopMonitoring() => Monitored = false;
+
+    /// <summary>How the sensor is wired (command 110 <c>icvt_num</c>), set from the access point that uses the input.</summary>
+    internal Result SetWiring(InputContact contact, bool supervised)
+    {
+        if (!Enum.IsDefined(contact))
+        {
+            return Result.Failure(Scp.ValidationErrorCode, "Contact type is not valid.");
+        }
+
+        Contact = contact;
+        Supervised = supervised;
+        return Result.Success();
+    }
 
     internal Result Update(string name, InputContact contact, bool supervised, bool monitored)
     {

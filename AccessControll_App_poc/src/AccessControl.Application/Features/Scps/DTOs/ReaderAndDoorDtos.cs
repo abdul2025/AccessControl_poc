@@ -53,7 +53,13 @@ public sealed record ReaderWriteDto(
     string? Description,
     byte[] RowVersion);
 
-/// <summary>Add or change a door; carries the controller's row version (code-style pattern 1).</summary>
+/// <summary>How a door's contact or exit button is wired: normally closed / open, end-of-line resistors (command 110).</summary>
+public sealed record InputWiringDto(InputContact Contact, bool Supervised);
+
+/// <summary>
+/// Add or change a door; carries the controller's row version (code-style pattern 1). The wiring values, when given, are
+/// stored on the chosen contact / exit button input in the same save.
+/// </summary>
 public sealed record DoorWriteDto(
     short Number,
     string Name,
@@ -68,4 +74,6 @@ public sealed record DoorWriteDto(
     DoorAccessMode AccessMode,
     DoorAccessMode? ExitAccessMode,
     AccessPointType Type,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    InputWiringDto? DoorContactWiring = null,
+    InputWiringDto? ExitButtonWiring = null);
