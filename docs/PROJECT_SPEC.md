@@ -516,7 +516,7 @@ Sending 109 first with `enable` off and again after 115 with `enable` on avoids 
 ### 6.2 Time
 
 - Saudi Arabia: **UTC+03:00, no DST** → `gmt_offset` = `-1 × (3 × 3600)` = **-10800**, `nDstID` = **0**.
-- Send **302** (`302 <scp>`, host UTC) on every (re)connect and daily.
+- Send **302** (`302 <scp>`, host UTC) on every (re)connect and daily (daily sync implemented 2026-12-03: the Gateway re-sends 302 every 24 h to each connected controller, never during an apply run; see `AccessControll_App_poc/HID-CONFIGURATION-REVIEW.md`).
 
 ### 6.3 SCP and cardholder database (POC values)
 

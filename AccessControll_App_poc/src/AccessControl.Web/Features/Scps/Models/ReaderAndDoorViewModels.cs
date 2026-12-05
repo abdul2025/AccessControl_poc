@@ -17,7 +17,7 @@ public sealed class ReaderFormViewModel
 
     [Required]
     [Range(0, 3)]
-    [Display(Name = "Reader number")]
+    [Display(Name = "Wired to")]
     public short? Number { get; set; } = 0;
 
     [Required]

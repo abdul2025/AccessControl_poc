@@ -16,8 +16,14 @@
     </div>
     <div class="form-field">
         <label asp-for="Number"></label>
-        <input asp-for="Number" type="number" min="0" max="3" aria-describedby="reader-number-hint" />
-        <span id="reader-number-hint" class="field-hint">Reader 0 = READER 1 terminal, reader 1 = READER 2; 2 and 3 = a second OSDP reader on READER 1 / READER 2 (different OSDP address, same speed). To confirm on the bench.</span>
+        @* Slots 0 / 1 are the READER 1 / READER 2 terminals; 2 / 3 a second OSDP device on the same terminal (ReaderTerminals). *@
+        <select asp-for="Number" aria-describedby="reader-number-hint">
+            <option value="0">READER 1 terminal</option>
+            <option value="1">READER 2 terminal</option>
+            <option value="2">READER 1 terminal — second OSDP reader</option>
+            <option value="3">READER 2 terminal — second OSDP reader</option>
+        </select>
+        <span id="reader-number-hint" class="field-hint">The terminal on the board the reader is wired to. A second OSDP reader shares a terminal's line with the first: different OSDP address, same speed (to confirm on the bench).</span>
         <span asp-validation-for="Number" class="field-error"></span>
     </div>
     <div class="form-field">

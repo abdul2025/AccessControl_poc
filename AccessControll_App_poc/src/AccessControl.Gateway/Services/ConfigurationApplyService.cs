@@ -34,6 +34,9 @@ internal sealed partial class ConfigurationApplyService(
     /// <summary>How long a new session waits for its latest version to be compiled before event reporting is turned on anyway.</summary>
     private static readonly TimeSpan CompileWait = TimeSpan.FromSeconds(30);
 
+    /// <summary>How often a connected controller's clock is set again (spec §6.2: daily).</summary>
+    private static readonly TimeSpan ClockSyncInterval = TimeSpan.FromHours(24);
+
     private readonly ConcurrentDictionary<int, Session> _sessions = new();
     private readonly SemaphoreSlim _wake = new(0, int.MaxValue);
 
@@ -102,6 +105,8 @@ internal sealed partial class ConfigurationApplyService(
         {
             return;
         }
+
+        SyncClockDaily(session);
 
         ApplyTargetDto? target;
         try
@@ -228,6 +233,26 @@ internal sealed partial class ConfigurationApplyService(
         }
     }
 
+    /// <summary>
+    /// 302 every <see cref="ClockSyncInterval"/> while the controller stays connected (spec §6.2): an IP Client controller can
+    /// stay connected for weeks, and its clock time-stamps every event and evaluates every schedule. Never during a run,
+    /// so it cannot slip between the configuration commands.
+    /// </summary>
+    private void SyncClockDaily(Session session)
+    {
+        var now = timeProvider.GetUtcNow();
+        if (now - session.LastClockSyncUtc < ClockSyncInterval)
+        {
+            return;
+        }
+
+        session.LastClockSyncUtc = now;  // also after a refused post: retried on the next day, not every tick
+        if (acceptance.SyncClock(session.DriverScpId))
+        {
+            LogClockSynced(logger, session.DriverScpId);
+        }
+    }
+
     /// <summary>303 once per session, after its first run (spec §5.3: event reporting follows the configuration).</summary>
     private void EnableReporting(Session session)
     {
@@ -265,6 +290,9 @@ internal sealed partial class ConfigurationApplyService(
         public short ScpNumber { get; } = scpNumber;
 
         public DateTimeOffset StartedAtUtc { get; } = startedAtUtc;
+
+        /// <summary>The acceptance sequence sent 302 when the session started; read and written by the loop only.</summary>
+        public DateTimeOffset LastClockSyncUtc { get; set; } = startedAtUtc;
 
         public CancellationToken Token => _cancellation.Token;
 
@@ -327,6 +355,9 @@ internal sealed partial class ConfigurationApplyService(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "SCP {DriverScpId}: apply run for version {Version} failed with an error.")]
     private static partial void LogRunFailed(ILogger logger, int driverScpId, int version, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "SCP {DriverScpId}: daily clock sync (302) posted.")]
+    private static partial void LogClockSynced(ILogger logger, int driverScpId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Apply engine cycle failed; retrying on the next tick.")]
     private static partial void LogCycleFailed(ILogger logger, Exception exception);

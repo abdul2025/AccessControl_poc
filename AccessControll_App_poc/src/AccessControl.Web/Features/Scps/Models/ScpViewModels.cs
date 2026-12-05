@@ -29,7 +29,7 @@ public sealed class ScpFormViewModel : IValidatableObject
 
     [Required]
     [Range(ScpEntity.MinScpNumber, ScpEntity.MaxScpNumber)]
-    [Display(Name = "SCP Host assigning number")]
+    [Display(Name = "Controller number (SCP ID)")]
     public short? ScpNumber { get; set; }
 
     [Display(Name = "Model")]

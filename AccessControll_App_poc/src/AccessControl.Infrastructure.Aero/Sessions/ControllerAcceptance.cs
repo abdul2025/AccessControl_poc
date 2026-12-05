@@ -37,6 +37,13 @@ public sealed partial class ControllerAcceptance(AeroCommandWriter writer, ILogg
     public bool ProgramScpId(short driverScpId, short scpNumber) =>
         PostAll(driverScpId, [(AeroCommand.SetScpId, ControllerSessionCommands.SetScpId(driverScpId, scpNumber))]);
 
+    /// <summary>
+    /// 302 on its own: re-synchronises the controller clock to the host's UTC time while it stays connected (spec §6.2:
+    /// on every connect and daily). 1116 is needed only before the first 302 of a connection, which <see cref="Accept"/> sent.
+    /// </summary>
+    public bool SyncClock(short driverScpId) =>
+        PostAll(driverScpId, [(AeroCommand.TimeSet, ControllerSessionCommands.TimeSet(driverScpId))]);
+
     /// <summary>303 −2: transaction reporting is always off after an IP Client connect; resume from the last reported one.</summary>
     public bool EnableTransactionReporting(short driverScpId) =>
         PostAll(driverScpId, [(AeroCommand.SetTransactionLogIndex, ControllerSessionCommands.EnableTransactionReporting(driverScpId))]);
