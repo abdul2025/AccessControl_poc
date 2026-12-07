@@ -627,3 +627,13 @@ body {
 .cmd-group .table-card { margin: 0 0.9rem 0.9rem; }
 .cmd-group__sio th { padding-top: 0.45rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: #495057; background: #f8f9fa; }
 .cmd-row--clear td { background: #fffbeb; }
+
+/* Simulate a card read (Card reads): only the fields of the chosen "How" show; without :has every section shows. */
+.sim-choice { margin: 1rem 0; padding: 0; border: 0; }
+.sim-choice legend { margin-bottom: 0.4rem; font-weight: 600; font-size: 0.95rem; }
+.sim-choice__option { display: flex; gap: 0.6rem; align-items: flex-start; margin-bottom: 0.45rem; font-weight: 400; cursor: pointer; }
+.sim-choice__option input { margin-top: 0.25rem; }
+.sim-form:not(:has(#sim-input-layout:checked)) .sim-layout,
+.sim-form:not(:has(#sim-input-decoded:checked)) .sim-decoded,
+.sim-form:not(:has(#sim-input-bits:checked)) .sim-bits,
+.sim-form:has(#sim-input-bits:checked) .sim-card { display: none; }

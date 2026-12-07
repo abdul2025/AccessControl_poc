@@ -1,5 +1,7 @@
 using AccessControl.Application.Features.CardReads.DTOs;
 using AccessControl.Application.Features.CardReads.Ports;
+using AccessControl.Domain.Entities;
+using AccessControl.Domain.Enums.ControllerCommands;
 using AccessControl.Infrastructure.Persistence.Features.ScpProvisioning;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -101,6 +103,25 @@ internal sealed class CardReadRepository(AccessControlDbContext dbContext) : ICa
                     row.Read.FacilityCode,
                     row.Read.CardNumber,
                     row.Read.IssueCode)))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<SentSimulatedReadDto>> ListSimulatedReadsAsync(
+        IReadOnlyCollection<Guid> scpIds,
+        DateTimeOffset sinceUtc,
+        CancellationToken cancellationToken)
+    {
+        var commands = await dbContext.Set<ControllerCommand>()
+            .AsNoTracking()
+            .Where(command => scpIds.Contains(command.ScpId)
+                && (command.Kind == ControllerCommandKind.SimulateCardReadRaw || command.Kind == ControllerCommandKind.SimulateCardRead)
+                && command.Status == ControllerCommandStatus.Succeeded
+                && command.SentAtUtc >= sinceUtc)
+            .ToListAsync(cancellationToken);
+
+        return commands
+            .Where(command => command.SimulatedCard is not null && command.SentAtUtc is not null)
+            .Select(command => new SentSimulatedReadDto(command.ScpId, command.AcrNumber, command.SentAtUtc!.Value, command.SimulatedCard!))
             .ToList();
     }
 

@@ -36,10 +36,45 @@ public sealed class CardReadService(ICardReadRepository repository, ICardFormatS
         }
 
         var formats = await cardFormats.ListAsync(cancellationToken);
+        var simulated = await repository.ListSimulatedReadsAsync(
+            reads.Select(read => read.ScpId).Distinct().ToList(),
+            reads.Min(read => read.Read.ReceivedAtUtc) - SimulatedReadWindow,
+            cancellationToken);
         return reads
             .Select(read => new CardReadListItemDto(read.Id, read.ScpId, read.ScpName, read.ScpNumber, read.AccessPointName, read.Read,
-                Matches(read.Read, formats)))
+                Matches(read.Read, formats), simulated.Any(sent => Answers(read, sent))))
             .ToList();
+    }
+
+    /// <summary>How long after a simulated read was sent its transaction is expected (the Gateway receives it within seconds).</summary>
+    private static readonly TimeSpan SimulatedReadWindow = TimeSpan.FromSeconds(15);
+
+    /// <summary><c>SentAtUtc</c> is stored just after posting, so a fast transaction can be received a moment earlier.</summary>
+    private static readonly TimeSpan SentAtSlack = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// The read answers the simulated read: same controller and ACR, received within <see cref="SimulatedReadWindow"/>
+    /// after it was sent, and — where the read shows it — the same card: the same bits for a raw read (3:x), the same
+    /// card number for a decoded simulated read.
+    /// </summary>
+    private static bool Answers(StoredCardReadDto read, SentSimulatedReadDto sent)
+    {
+        var received = read.Read.ReceivedAtUtc;
+        if (read.ScpId != sent.ScpId || read.Read.AcrNumber != sent.AcrNumber
+            || received < sent.SentAtUtc - SentAtSlack || received > sent.SentAtUtc + SimulatedReadWindow)
+        {
+            return false;
+        }
+
+        if (read.Read.TransactionType == CardTransactionTypes.CardBin)
+        {
+            return sent.Card is { IsRaw: true, RawHex: { } hex, BitCount: { } bitCount }
+                && read.Read is { RawBits: { } rawBits, BitCount: { } readBitCount }
+                && readBitCount == bitCount
+                && WiegandDecoder.Bits(rawBits, readBitCount).SequenceEqual(WiegandEncoder.FromHex(hex, bitCount));
+        }
+
+        return sent.Card.IsRaw || read.Read.CardNumber is null || read.Read.CardNumber == sent.Card.CardNumber;
     }
 
     public Task<IReadOnlyList<CardReadScpOptionDto>> ListScpOptionsAsync(CancellationToken cancellationToken) =>

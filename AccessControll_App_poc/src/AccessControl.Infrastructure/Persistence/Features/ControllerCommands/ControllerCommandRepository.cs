@@ -39,18 +39,56 @@ internal sealed class ControllerCommandRepository(AccessControlDbContext dbConte
         return new ReaderLinkTargetDto(reader.Name, reader.Interface, reader.SecureChannel, acrNumber, reader.PublishedVersion);
     }
 
+    public async Task<SimulationTargetDto?> FindSimulationTargetAsync(Guid scpId, CancellationToken cancellationToken)
+    {
+        var scp = await dbContext.Scps
+            .AsNoTracking()
+            .Where(item => item.Id == scpId)
+            .Select(item => new { item.Name, item.ScpNumber })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (scp is null)
+        {
+            return null;
+        }
+
+        // Online = accepted on this connection, as for dispatching (ListPendingAsync).
+        var state = await dbContext.Set<ScpConnectionStateRecord>()
+            .AsNoTracking()
+            .Where(item => item.ScpId == scpId)
+            .Select(item => new { IsOnline = item.IsOnline && item.SessionScpNumber != null, item.AppliedVersion })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        var snapshotJson = state?.AppliedVersion is { } applied
+            ? await dbContext.Set<ScpConfigVersion>()
+                .AsNoTracking()
+                .Where(version => version.ScpId == scpId && version.Version == applied)
+                .Select(version => version.SnapshotJson)
+                .SingleOrDefaultAsync(cancellationToken)
+            : null;
+
+        return new SimulationTargetDto(scp.Name, scp.ScpNumber, state?.IsOnline ?? false, state?.AppliedVersion, snapshotJson);
+    }
+
     public Task<bool> HasOpenCommandAsync(Guid scpId, short acrNumber, CancellationToken cancellationToken) =>
         Commands.AnyAsync(
             command => command.ScpId == scpId && command.AcrNumber == acrNumber
                 && (command.Status == ControllerCommandStatus.Pending || command.Status == ControllerCommandStatus.Sent),
             cancellationToken);
 
-    public async Task<IReadOnlyList<ControllerCommandDto>> ListRecentAsync(Guid scpId, int maxCount, CancellationToken cancellationToken) =>
-        await Commands
+    public async Task<IReadOnlyList<ControllerCommandDto>> ListRecentAsync(
+        Guid scpId,
+        IReadOnlyCollection<ControllerCommandKind> kinds,
+        int maxCount,
+        CancellationToken cancellationToken)
+    {
+        var rows = await Commands
             .AsNoTracking()
-            .Where(command => command.ScpId == scpId)
+            .Where(command => command.ScpId == scpId && kinds.Contains(command.Kind))
             .OrderByDescending(command => command.RequestedAtUtc)
             .Take(maxCount)
+            .ToListAsync(cancellationToken);
+
+        return rows
             .Select(command => new ControllerCommandDto(
                 command.Id,
                 command.Kind,
@@ -60,8 +98,10 @@ internal sealed class ControllerCommandRepository(AccessControlDbContext dbConte
                 command.RequestedAtUtc,
                 command.RequestedBy,
                 command.CompletedAtUtc,
-                command.FailureReason))
-            .ToListAsync(cancellationToken);
+                command.FailureReason,
+                command.SimulatedCard))
+            .ToList();
+    }
 
     public async Task<IReadOnlyList<(ControllerCommand Command, int? DriverScpId)>> ListPendingAsync(CancellationToken cancellationToken)
     {

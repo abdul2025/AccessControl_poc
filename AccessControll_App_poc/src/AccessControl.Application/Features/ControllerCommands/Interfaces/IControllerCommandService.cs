@@ -12,5 +12,22 @@ public interface IControllerCommandService
     /// </summary>
     Task<Result> RequestReaderLinkingAsync(Guid scpId, Guid readerId, bool start, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<ControllerCommandDto>> ListRecentAsync(Guid scpId, CancellationToken cancellationToken);
+    /// <summary>The controller's latest reader linking requests.</summary>
+    Task<IReadOnlyList<ControllerCommandDto>> ListRecentReaderLinkingAsync(Guid scpId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The access points and card layouts a simulated read can use on this controller, from its applied configuration
+    /// (docs/plans/simulate-card-read.md).
+    /// </summary>
+    Task<Result<SimulationOptionsDto>> GetSimulationOptionsAsync(Guid scpId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Queues a host-simulated card read (342 raw bits or 331 decoded card) at one ACR. The controller handles it like a
+    /// real read: a valid card unlocks the door.
+    /// </summary>
+    /// <returns>What will be sent, for the confirmation message.</returns>
+    Task<Result<string>> RequestSimulatedCardReadAsync(Guid scpId, SimulateCardReadDto request, CancellationToken cancellationToken);
+
+    /// <summary>The controller's latest simulated card reads.</summary>
+    Task<IReadOnlyList<ControllerCommandDto>> ListRecentSimulatedReadsAsync(Guid scpId, CancellationToken cancellationToken);
 }

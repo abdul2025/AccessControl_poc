@@ -137,6 +137,26 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<short>("AcrNumber")
                         .HasColumnType("smallint");
 
+                    b.Property<short?>("CardBitCount")
+                        .HasColumnType("smallint");
+
+                    b.Property<long?>("CardFacilityCode")
+                        .HasColumnType("bigint");
+
+                    b.Property<short?>("CardFormatNumber")
+                        .HasColumnType("smallint");
+
+                    b.Property<long?>("CardIssueCode")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("CardNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CardRawHex")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<DateTimeOffset?>("CompletedAtUtc")
                         .HasColumnType("datetimeoffset");
 

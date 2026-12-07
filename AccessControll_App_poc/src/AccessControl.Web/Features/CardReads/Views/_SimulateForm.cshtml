@@ -1,0 +1,133 @@
+@model SimulateCardReadViewModel
+@{
+    var options = Model.Options!;
+    var formats = options.Layouts.Where(layout => layout.FormatNumber is not null).ToList();
+}
+
+@* Host-simulated card read: 342 (raw bits) / 331 (decoded card), SDK §8.24 / §8.17 — docs/plans/simulate-card-read.md.
+   The sections below the "How" choice show and hide with CSS (:has); without it all show and the server uses "How". *@
+<form asp-action="Simulate" method="post" novalidate data-modal-form class="sim-form">
+    <input type="hidden" asp-for="ScpId" />
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Card reads · SCP @options.ScpNumber · @options.ScpName</p>
+            <h2 class="modal-title" id="simulate-form-title">Simulate a card read</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+
+        @if (!options.IsOnline)
+        {
+            <p class="notice notice--warning">The controller is offline: a simulated read can only be sent while it is connected.</p>
+        }
+        else if (options.AppliedVersion is null)
+        {
+            <p class="notice notice--warning">Nothing is applied on this controller yet. Publish it and wait until it is In sync.</p>
+        }
+
+        <p class="notice notice--info">
+            The controller handles this card at the access point exactly like a card shown to its reader: if the card is
+            valid, <b>the door unlocks</b>. The reader itself is not used, so this tests the controller and the app, not the
+            reader or its wiring.
+        </p>
+
+        <div class="form-grid">
+            <div class="form-field form-field--full">
+                <label asp-for="AcrNumber"></label>
+                @if (options.AccessPoints.Count == 0)
+                {
+                    <p class="field-hint">The configuration applied on the controller has no access point. Add one with its reader and publish.</p>
+                }
+                else
+                {
+                    <select asp-for="AcrNumber">
+                        @foreach (var point in options.AccessPoints)
+                        {
+                            <option value="@point.AcrNumber">@point.Name (ACR @point.AcrNumber)</option>
+                        }
+                    </select>
+                }
+                <span asp-validation-for="AcrNumber" class="field-error"></span>
+            </div>
+        </div>
+
+        <fieldset class="sim-choice">
+            <legend>How</legend>
+            <label class="sim-choice__option">
+                <input type="radio" asp-for="Input" value="@SimulatedReadInput.Layout" id="sim-input-layout" />
+                <span><b>Card bits from a layout</b> — like a real reader (command 342). The controller's card formats decode them; with no matching format it reports the raw bits (3:1).</span>
+            </label>
+            <label class="sim-choice__option">
+                <input type="radio" asp-for="Input" value="@SimulatedReadInput.CustomBits" id="sim-input-bits" />
+                <span><b>Bits I type</b> — any bit count, in hex (command 342).</span>
+            </label>
+            <label class="sim-choice__option">
+                <input type="radio" asp-for="Input" value="@SimulatedReadInput.DecodedCard" id="sim-input-decoded" />
+                <span><b>A decoded card</b> — format, facility code and card number, no bit decoding (command 331). Needs a card format on the controller.</span>
+            </label>
+            <span asp-validation-for="Input" class="field-error"></span>
+        </fieldset>
+
+        <div class="form-grid">
+            <div class="form-field form-field--full sim-layout">
+                <label asp-for="LayoutKey"></label>
+                <select asp-for="LayoutKey">
+                    @foreach (var layout in options.Layouts)
+                    {
+                        <option value="@layout.Key">@layout.Name@(layout.FormatNumber is null ? " (HID preset, not on the controller)" : "")</option>
+                    }
+                </select>
+                <span class="field-hint">A format on the controller gives a decoded read (5:x / 6:x); a preset that is not on it gives the raw bits (3:1).</span>
+                <span asp-validation-for="LayoutKey" class="field-error"></span>
+            </div>
+
+            <div class="form-field form-field--full sim-decoded">
+                <label asp-for="FormatNumber"></label>
+                @if (formats.Count == 0)
+                {
+                    <p class="field-hint">The controller has no card format yet. Use "Card bits from a layout" with a HID preset, then add the format from the 3:1 read.</p>
+                }
+                else
+                {
+                    <select asp-for="FormatNumber">
+                        @foreach (var format in formats)
+                        {
+                            <option value="@format.FormatNumber">@format.Name</option>
+                        }
+                    </select>
+                }
+                <span asp-validation-for="FormatNumber" class="field-error"></span>
+            </div>
+
+            <div class="form-field sim-card">
+                <label asp-for="FacilityCode"></label>
+                <input asp-for="FacilityCode" inputmode="numeric" />
+                <span class="field-hint">Leave empty for a layout without a facility code (e.g. H10302). For a decoded card, empty = the format's facility code.</span>
+                <span asp-validation-for="FacilityCode" class="field-error"></span>
+            </div>
+            <div class="form-field sim-card">
+                <label asp-for="CardNumber"></label>
+                <input asp-for="CardNumber" inputmode="numeric" />
+                <span asp-validation-for="CardNumber" class="field-error"></span>
+            </div>
+
+            <div class="form-field sim-bits">
+                <label asp-for="BitCount"></label>
+                <input asp-for="BitCount" inputmode="numeric" />
+                <span asp-validation-for="BitCount" class="field-error"></span>
+            </div>
+            <div class="form-field sim-bits">
+                <label asp-for="RawHex"></label>
+                <input asp-for="RawHex" autocomplete="off" spellcheck="false" />
+                <span class="field-hint">First bit = the most significant bit of the first character; pad the last character with zeros (26 bits = 7 characters).</span>
+                <span asp-validation-for="RawHex" class="field-error"></span>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <a class="button button--secondary" asp-action="Index" asp-route-scpId="@Model.ScpId" data-bs-dismiss="@(ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true ? "modal" : null)">Cancel</a>
+        <button type="submit" class="button button--primary" disabled="@(options.AccessPoints.Count == 0)">Simulate the read</button>
+    </div>
+</form>

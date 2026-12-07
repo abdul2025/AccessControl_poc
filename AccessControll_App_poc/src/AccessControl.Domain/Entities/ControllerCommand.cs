@@ -14,6 +14,7 @@ public sealed class ControllerCommand : BaseEntity
     public const int TargetNameMaxLength = 200;
     public const int FailureReasonMaxLength = 500;
     public const int RequestedByMaxLength = 450;
+    public const string ValidationErrorCode = "ControllerCommand.Validation";
 
     public static readonly TimeSpan PendingLifetime = TimeSpan.FromMinutes(5);
 
@@ -42,6 +43,17 @@ public sealed class ControllerCommand : BaseEntity
     public DateTimeOffset? CompletedAtUtc { get; private set; }
     public string? FailureReason { get; private set; }
 
+    // The card of a simulated read (342 / 331); null for every other kind. Stored as plain columns, read as SimulatedCard.
+    public short? CardBitCount { get; private set; }
+    public string? CardRawHex { get; private set; }
+    public short? CardFormatNumber { get; private set; }
+    public long? CardFacilityCode { get; private set; }
+    public long? CardNumber { get; private set; }
+    public long? CardIssueCode { get; private set; }
+
+    public SimulatedCard? SimulatedCard =>
+        SimulatedCard.FromStored(CardBitCount, CardRawHex, CardFormatNumber, CardFacilityCode, CardNumber, CardIssueCode);
+
     public bool IsOpen => Status is ControllerCommandStatus.Pending or ControllerCommandStatus.Sent;
 
     public static ControllerCommand Request(
@@ -60,6 +72,34 @@ public sealed class ControllerCommand : BaseEntity
         RequestedAtUtc = nowUtc,
         RequestedBy = requestedBy,
     };
+
+    /// <summary>
+    /// A host-simulated card read at <paramref name="acrNumber"/>: 342 for raw bits, 331 for a decoded card. The
+    /// controller handles it like a real read — a valid card unlocks the door.
+    /// </summary>
+    public static ControllerCommand RequestSimulatedCardRead(
+        Guid scpId,
+        short acrNumber,
+        string targetName,
+        SimulatedCard card,
+        DateTimeOffset nowUtc,
+        string? requestedBy)
+    {
+        var command = Request(
+            scpId,
+            card.IsRaw ? ControllerCommandKind.SimulateCardReadRaw : ControllerCommandKind.SimulateCardRead,
+            acrNumber,
+            targetName,
+            nowUtc,
+            requestedBy);
+        command.CardBitCount = card.BitCount;
+        command.CardRawHex = card.RawHex;
+        command.CardFormatNumber = card.FormatNumber;
+        command.CardFacilityCode = card.FacilityCode;
+        command.CardNumber = card.CardNumber;
+        command.CardIssueCode = card.IssueCode;
+        return command;
+    }
 
     public void MarkSent(int sessionScpNumber, int driverTag, DateTimeOffset nowUtc)
     {

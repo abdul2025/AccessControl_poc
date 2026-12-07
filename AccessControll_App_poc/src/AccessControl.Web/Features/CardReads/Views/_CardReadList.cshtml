@@ -1,5 +1,45 @@
 @model CardReadListViewModel
 
+@if (Model.Simulations.Count > 0)
+{
+    <div class="table-card" style="margin-bottom: 1rem">
+        <table class="data-table">
+            <caption style="caption-side: top; text-align: left; padding: 0.5rem 0.75rem; font-weight: 600">
+                Simulated reads sent from the app
+                <span class="field-hint" style="font-weight: 400">· "Accepted" = the controller took the command; its answer is the read below, tagged Simulated</span>
+            </caption>
+            <thead>
+                <tr>
+                    <th scope="col">Requested</th>
+                    <th scope="col">Access point</th>
+                    <th scope="col">Card</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var simulation in Model.Simulations)
+                {
+                    <tr>
+                        <td><time datetime="@AuditDisplay.Iso(simulation.RequestedAtUtc)">@simulation.RequestedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss")</time></td>
+                        <td>@simulation.TargetName <span class="field-hint">(ACR @simulation.AcrNumber)</span></td>
+                        <td>
+                            <span class="field-hint">@(simulation.Card?.IsRaw == true ? "342 raw" : "331 decoded")</span>
+                            <code>@simulation.Card?.Describe()</code>
+                        </td>
+                        <td>
+                            <span class="status-badge status-badge--@SimulatedReadLabels.ToCss(simulation.Status)">@SimulatedReadLabels.ToLabel(simulation.Status)</span>
+                            @if (simulation.FailureReason is { } reason)
+                            {
+                                <div class="field-hint">@reason</div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
 <p class="field-hint">Latest @Model.Take reads · refreshes every 5 seconds · times in UTC</p>
 
 @if (Model.Reads.Count == 0)
@@ -34,6 +74,10 @@ else
                         </td>
                         <td>
                             <span class="status-badge status-badge--@CardReadLabels.ToCss(description.Outcome)">@CardReadLabels.ToLabel(description.Outcome)</span>
+                            @if (item.IsSimulated)
+                            {
+                                <span class="status-badge status-badge--neutral" title="Answer to a simulated read sent from the app (342 / 331), not a physical card">Simulated</span>
+                            }
                             <div>@description.Text@(description.Special ? " (special format)" : "")</div>
                             <span class="field-hint">[@read.TransactionType:@read.TransactionCode]</span>
                         </td>

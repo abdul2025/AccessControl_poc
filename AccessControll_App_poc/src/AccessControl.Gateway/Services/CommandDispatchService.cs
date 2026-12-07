@@ -21,6 +21,7 @@ namespace AccessControl.Gateway.Services;
 internal sealed partial class CommandDispatchService(
     IServiceScopeFactory scopeFactory,
     ReaderLinkingCommands readerLinking,
+    CardSimulationCommands cardSimulation,
     TimeProvider timeProvider,
     IHostApplicationLifetime lifetime,
     ILogger<CommandDispatchService> logger) : BackgroundService
@@ -137,6 +138,7 @@ internal sealed partial class CommandDispatchService(
         {
             ControllerCommandKind.StartReaderLinking => readerLinking.Start(driverScpId, command.AcrNumber),
             ControllerCommandKind.AbortReaderLinking => readerLinking.Abort(driverScpId, command.AcrNumber),
+            ControllerCommandKind.SimulateCardReadRaw or ControllerCommandKind.SimulateCardRead => PostSimulatedRead(driverScpId, command),
             _ => Result<int>.Failure("ControllerCommand.UnknownKind", $"Unknown command kind {command.Kind}."),
         };
 
@@ -158,6 +160,19 @@ internal sealed partial class CommandDispatchService(
         {
             await service.CompleteAsync(key.DriverScpId, key.Value, early.Ok, Reason(early.Status), cancellationToken);
         }
+    }
+
+    /// <summary>342 / 331 with <c>e_time</c> = now + <see cref="CardSimulationCommands.Validity"/>, so it can never run later.</summary>
+    private Result<int> PostSimulatedRead(short driverScpId, DispatchableCommandDto command)
+    {
+        if (command.Card is not { } card)
+        {
+            return Result<int>.Failure("ControllerCommand.MissingCard", "The simulated read has no card data.");
+        }
+
+        var expiresAtUtc = timeProvider.GetUtcNow() + CardSimulationCommands.Validity;
+        LogSimulatedRead(logger, command.DriverScpId, command.TargetName, CardSimulationCommands.Describe(driverScpId, command.AcrNumber, card, expiresAtUtc));
+        return cardSimulation.Post(driverScpId, command.AcrNumber, card, expiresAtUtc);
     }
 
     private void Complete((int ScpNumber, int Tag) key, bool ok, string status) =>
@@ -220,6 +235,9 @@ internal sealed partial class CommandDispatchService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "SCP {DriverScpId}: outbox {Kind} on ACR {AcrNumber} ('{Target}') posted (tag {Tag}).")]
     private static partial void LogPosted(ILogger logger, int driverScpId, ControllerCommandKind kind, short acrNumber, string target, int tag);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "SCP {DriverScpId}: simulated card read at '{Target}': {CommandText}")]
+    private static partial void LogSimulatedRead(ILogger logger, int driverScpId, string target, string commandText);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SCP {DriverScpId}: outbox {Kind} on ACR {AcrNumber} could not be posted. {Reason}")]
     private static partial void LogPostFailed(ILogger logger, int driverScpId, ControllerCommandKind kind, short acrNumber, string reason);

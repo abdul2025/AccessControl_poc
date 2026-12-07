@@ -23,7 +23,7 @@ public sealed partial class ScpsController
         }
 
         var normalized = WorkspaceViews.Normalize(view);
-        var commands = normalized == WorkspaceViews.Readers ? await commandService.ListRecentAsync(id, cancellationToken) : null;
+        var commands = normalized == WorkspaceViews.Readers ? await commandService.ListRecentReaderLinkingAsync(id, cancellationToken) : null;
         return View(nameof(Workspace), new ScpWorkspaceViewModel(result.Value!, normalized, commands));
     }
 

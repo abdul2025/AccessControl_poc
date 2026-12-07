@@ -25,6 +25,8 @@ public enum AeroCommand : short
     TimeSet = 302,
     SetTransactionLogIndex = 303,
     AcrMode = 308,
+    HostSimulatedCardRead = 331,
+    HostSimulatedCardReadRaw = 342,
     SetScpId = 318,
 
     // Status requests (spec §8.3; step 4c live status).

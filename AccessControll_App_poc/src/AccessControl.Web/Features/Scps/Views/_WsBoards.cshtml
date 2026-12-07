@@ -65,17 +65,48 @@
                         <dt>Readers</dt><dd>READERS 1-2 terminals; OSDP or Wiegand, 12 V DC up to 500 mA each</dd>
                         <dt>Relays</dt><dd>Form-C dry contacts: strike on NO + C, maglock on NC + C</dd>
                         <dt>Inputs</dt><dd>NO or NC, unsupervised or supervised (two 1 kΩ, 1 % resistors)</dd>
+                        <dt>IO module ports</dt>
+                        <dd>
+                            PORT 1 / PORT 2 (RS-485) start the bus to external boards. Set termination jumper J5 (port 1) /
+                            J9 (port 2) to IN only if the X1100 is an end of that bus.
+                            <strong>
+                                Which port a board is on is part of the HID commands (command 109 port); the order of the
+                                boards on the cable is not.
+                            </strong>
+                        </dd>
                     </dl>
-                    <p class="ws-source">Source: X1100 installation guide PLT-04233 §4, §5, §7 and specifications.</p>
+                    <p class="ws-source">Source: X1100 installation guide PLT-04233 §1, §3, §4, §5, §7 and specifications.</p>
                 }
                 else
                 {
-                    <p style="margin: 0 0 0.35rem; font-weight: 600">Set the board's DIP switches to address @sio.Panel.Address</p>
+                    <p style="margin: 0 0 0.35rem; font-weight: 600">DIP switches on this board</p>
+                    <p style="margin: 0 0 0.5rem; font-size: 0.9rem">
+                        Set switches 1-5 to address <strong>@sio.Panel.Address</strong> and 6-7 to
+                        <strong>@WorkspaceLabels.Rs485BaudText</strong>, exactly as drawn. Switch 8 is not used.
+                    </p>
                     <partial name="_IlluDip" model="sio.Panel.Address" />
                     <p class="ws-source">
-                        Switches 1-5 = address (binary), 6-7 = baud rate, 8 not used. Source: @sio.Source. The boards accept
-                        addresses 0-31 and a port takes up to 16 boards (SDK §6.2 / §6.3).
+                        Switches 1-5 = address in binary (1, 2, 4, 8, 16), 6-7 = speed, 8 not used. The speed must match
+                        the controller's port (command 108). Source: @sio.Source. The boards accept addresses 0-31 and a
+                        port takes up to 16 boards (SDK §6.2 / §6.3).
                     </p>
+                    <dl class="ws-facts" style="margin-top: 0.75rem">
+                        <dt>IO MODULE IN / OUT</dt>
+                        <dd>
+                            The same port, linked inside the board: one connection to @ScpLabels.ToLabel(sio.Panel.Port).
+                            Bring the bus in on either block; OUT only continues it to the next board (daisy chain).
+                            <strong>
+                                IN or OUT, and the board's place on the cable, make no difference to the HID commands: the
+                                controller finds the board by port and address only (command 109).
+                            </strong>
+                        </dd>
+                        <dt>Termination jumper</dt>
+                        <dd>
+                            IN only on the first and last device of the bus; OUT on every board in between. (Not the same as
+                            the IN / OUT terminals.)
+                        </dd>
+                    </dl>
+                    <p class="ws-source">Source: @sio.Source §2 "Communication wiring".</p>
                 }
             </div>
         </div>

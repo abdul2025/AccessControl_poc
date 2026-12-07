@@ -1,15 +1,18 @@
 using System.Text;
 using AccessControl.Application.Features.CardReads;
 using AccessControl.Application.Features.CardReads.DTOs;
+using AccessControl.Application.Features.ControllerCommands.DTOs;
 using AccessControl.Domain.Catalog;
 
 namespace AccessControl.Web.Features.CardReads.Models;
 
+/// <param name="Simulations">The selected controller's latest simulated reads (empty when no controller is selected).</param>
 public sealed record CardReadListViewModel(
     IReadOnlyList<CardReadListItemDto> Reads,
     IReadOnlyList<CardReadScpOptionDto> Scps,
     Guid? ScpId,
-    int Take);
+    int Take,
+    IReadOnlyList<ControllerCommandDto> Simulations);
 
 public static class CardReadLabels
 {

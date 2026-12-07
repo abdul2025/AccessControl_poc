@@ -25,7 +25,7 @@ public sealed class ControllerCommandDispatchService(
             }
             else if (driverScpId is { } online)
             {
-                dispatchable.Add(new DispatchableCommandDto(command.Id, online, command.Kind, command.AcrNumber, command.TargetName));
+                dispatchable.Add(new DispatchableCommandDto(command.Id, online, command.Kind, command.AcrNumber, command.TargetName, command.SimulatedCard));
             }
         }
 

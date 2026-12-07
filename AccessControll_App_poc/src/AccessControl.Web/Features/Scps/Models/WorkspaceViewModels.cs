@@ -183,6 +183,15 @@ public static class WorkspaceLabels
 
     /// <summary>Binary DIP positions for an RS-485 address: switch 1 = 1, 2 = 2, 3 = 4, 4 = 8, 5 = 16.</summary>
     public static bool DipOn(int address, int switchNumber) => ((address >> (switchNumber - 1)) & 1) == 1;
+
+    /// <summary>
+    /// Speed of the RS-485 IO module ports: command 108 sends baud −1 = 115,200 bps (SDK §6.2; spec §6.4). On the
+    /// boards' DIP switches 6-7 that is OFF / OFF (install guides: 9,600 = ON/OFF, 19,200 = OFF/ON, 38,400 = ON/ON).
+    /// </summary>
+    public const string Rs485BaudText = "115,200 bps";
+
+    /// <summary>Switches 6-7 for <see cref="Rs485BaudText"/> as bits (switch 6 = 1, switch 7 = 2): both OFF.</summary>
+    public const int Rs485BaudDip = 0;
 }
 
 /// <summary>What the door plan drawing shows; <c>null</c> = not chosen (drawn dashed).</summary>

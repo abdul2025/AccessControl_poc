@@ -19,6 +19,10 @@ internal sealed class ControllerCommandConfiguration : IEntityTypeConfiguration<
         builder.Property(command => command.FailureReason).HasMaxLength(ControllerCommand.FailureReasonMaxLength);
         builder.Ignore(command => command.IsOpen);
 
+        // Simulated card read (342 / 331): null for every other kind.
+        builder.Property(command => command.CardRawHex).HasMaxLength(SimulatedCard.MaxRawHexLength).IsUnicode(false);
+        builder.Ignore(command => command.SimulatedCard);
+
         // History of what was asked of a controller: controllers are only soft-deleted, so nothing cascades.
         builder.HasOne<Scp>().WithMany().HasForeignKey(command => command.ScpId).OnDelete(DeleteBehavior.Restrict);
 

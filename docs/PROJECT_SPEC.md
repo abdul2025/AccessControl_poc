@@ -40,7 +40,7 @@ Requirements from the workshops that this POC must prove are technically achieva
 
 ### 1.3 Out of scope (for this POC)
 
-Visitor management, attendance rules, ERP/Fusion/TeamSmart/Yaqeen/Elm integrations, IDCube migration, mobile credentials, SIO expansion boards (X100/X200/X300), anti-passback, elevator control, OSDP file transfer (reader firmware update).
+Visitor management, attendance rules, ERP/Fusion/TeamSmart/Yaqeen/Elm integrations, IDCube migration, mobile credentials, bench testing of SIO expansion boards (X100/X200/X300 — they can be configured in the MVC since step 3a and are compiled like the internal SIO, but no board is on the bench; 2026-12-06), anti-passback, elevator control, OSDP file transfer (reader firmware update).
 
 ---
 
@@ -174,7 +174,8 @@ AccessControl.Application/
   Features/{Feature}/              Service, Errors, DTOs/, Interfaces/, Ports/   (code-style slice)
   Features/ControllerCommands/     outbox (2026-11-30, first kind: OSDP reader linking): ControllerCommandService (Web: queue
                                    intent, list recent), ControllerCommandDispatchService (Gateway: Pending → Sent → Succeeded /
-                                   Failed), Ports/IControllerCommandRepository; later features add kinds (unlock, mode, LED)
+                                   Failed), Ports/IControllerCommandRepository; 2026-12-05: simulated card read (342 / 331,
+                                   §8.4); later features add kinds (unlock, mode, LED)
   Hardware/Ports/                  IControllerDriver   — implemented by Infrastructure.Aero; added in step 4, when Application's
                                    provisioning first needs the driver (step 1 keeps all driver logic inside Infrastructure.Aero)
   DependencyInjection.cs           AddApplication()
@@ -585,6 +586,22 @@ allow addresses **0–31**; the SDK §6.2 table limits a port to **16** boards. 
 external boards; HID's samples number the internal SIO 32 with `nSio` 33 to reach 32 — not worth a re-initialization
 for the POC.
 
+**IO MODULE IN / OUT and termination (2026-12-06):** on the X100 / X200 / X300 the IO MODULE **IN** and **OUT**
+terminals "are the same port and are internally connected" (install guides §2): one RS-485 connection per board, OUT only
+continues the bus to the next board (daisy chain). The I/O boards view therefore draws one connection per board and does
+not mark OUT as used — the physical order on the cable is not known to the host. The termination jumper's IN / OUT is a
+different thing: **IN** (terminated) only on the first and last device of the bus, **OUT** on the boards in between; the
+X1100's J5 (port 1) / J9 (port 2) go to IN only if the X1100 is an end of the bus (X1100 guide step 1). Shown as a hint in
+the I/O boards view. **IN vs OUT and the cable order make no difference to the SDK commands** (shown in bold on each SIO
+card): 108 configures a whole port and 109 identifies a board by `port` + `address` only (SDK §1.2.1 multi-drop, §6.2,
+§6.3); 404 reports no topology, only `com_status`, `com_retries` and identity per board. Recording the cable order
+(documentation only) was considered and is on hold until real boards are on the bench.
+
+**Board DIP switches (2026-12-06):** switches 1–5 = RS-485 address in binary (switch 1 = 1 … switch 5 = 16), 6–7 = speed,
+8 not used (X100 / X200 / X300 install guides, DIP switch configuration). The compiler's 108 for the RS-485 ports sends
+baud **−1 = 115,200 bps** (SDK §6.2), so every external board needs **6 OFF, 7 OFF** (9,600 = ON/OFF, 19,200 = OFF/ON,
+38,400 = ON/ON). Each SIO card in the I/O boards view draws all eight switches with ON / OFF for its address and speed.
+
 **Door inputs are never monitor points (2026-11-30):** a door contact or exit button is read by its door's ACR (9:x door
 events, 8:x REX). A monitor point on the same input would report every door cycle a second time as 7:x. The domain
 clears *Monitored* when an input becomes a door contact / exit button and refuses to monitor it while a door uses it;
@@ -756,7 +773,7 @@ Unknown types are persisted raw and logged, never dropped.
 | 308 / 334 | ACR mode (locked, card only, card+PIN …) / temporary mode |
 | 309 / 310 | forced-open / held-open mask |
 | 329 | host response (host-decided access, if used) |
-| 331 / 342 | host-simulated card read (testing without a physical card) |
+| 331 / 342 | host-simulated card read (testing without a physical card). **Implemented 2026-12-05** (plan `docs/plans/simulate-card-read.md`): Card reads → *Simulate a card read* queues `SimulateCardReadRaw` (342, bits built from a layout with parity, or typed in hex) or `SimulateCardRead` (331, format + facility + card) in the outbox for one ACR of the **applied** configuration; `e_time` = post time + 60 s; the answer (3:x / 5:x / 6:x) is tagged *Simulated*. A valid card unlocks the door. Bench: open item 21 |
 
 ---
 
@@ -820,6 +837,7 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | 20 | Bench-verify the **4c apply engine** (2026-12-03): (a) first connect → run log 1853 / 1851 / configuration / 1852 / 211 all OK, *In sync*; reconnect → UpToDate, nothing downloaded; (b) the 1853 reply's `nRecords` equals the 1107 counts (SIO 32, MP 615, CP 388, ACR 64) — if the X1100 reports other numbers the "re-initialize required" rule needs adjusting; (c) the 1851 reply returns the 40-byte marker at offset 0 (`MemoryReadReply` is logged in hex); (d) pull the cable mid-download → Interrupted, next connect downloads again; (e) publish while online → run within ~5 s | NERA on receipt |
 | 16 | ✅ **Decided 2026-11-25: option A, implemented in 4a** — 19 sent at driver start (range 10000–10999), `Scp.MaxScpNumber` = 9999, sessions addressed by driver ID and identified by serial; bench: a pending controller should receive an ID from the range (item 17). Background: the driver gives an IP Client controller its programmed ID if free, else the first free ID (SDK §14.11), so a factory-new controller (ID 1) can take an ID equal to a record's SCP number while that controller is offline, and a later **1013** for an IP Server record with that number would conflict. Proposal: send **19** at driver start with default flags and range **10000–10999**; lower `Scp.MaxScpNumber` from 16383 to **9999** (today's domain limit overlaps the range — dev data: SCP 1234, fine); create IP Server SCPs before the listener opens; always address a session by its driver ID and identify by serial (§5.0 rules 3–5). Alternative: flag **No Hw ID** (always assign from the range) — no collisions at all, but driver IDs then never equal record numbers and **318** loses its purpose. | Decision: us (4a); bench: NERA |
 | 18 | Bench-verify the 2026-11-30 SDK-review changes: (a) 308 after 115 changes the current ACR mode (407 mode); (b) a cleared ACR (115 all links −1, 308 mode 1) neither reads nor unlocks; 113 / 114 with SIO −1 stop the point; 109 `enable` 0 stops polling a removed board; (c) 112 LED mode 10 clears an OSDP slot before a Wiegand 112; (d) Secure Channel VL70LF: flags + 0x08, Link reader (308 mode 29) pairs it, reader online with Secure Channel in 407, and how long linking mode stays open | NERA on receipt |
+| 21 | Bench-verify the **simulated card read** (2026-12-05, §8.4): (a) 342 H10301 with no card format → 3:1 with exactly the bits sent (bit order in `raw_data`) and command status OK; (b) after publishing H10301 → 5:5 with the decoded facility / card; (c) 331 with format 0 → the same 5:5 without a 3:1; (d) a 342 / 331 whose `e_time` has passed → NAK, or accepted and ignored?; (e) still works with the reader unplugged?; (f) after cardholders (part 3): 6:x granted, the strike operates | NERA on receipt |
 | 17 | Bench-confirm **mixed mode** (low risk — SDK §5.3.2 shows both channel types in one driver): one IP Client and one IP Server X1100 on the same Gateway at the same time, both accepted and reporting events; a pending controller receives an ID from the cmd 19 range | NERA on receipt |
 | 19 | **Which controller model arrives: X1100 or X1100C** (added 2026-12-02). The POC targets the X1100 (internal SIO model **196**, hardware ID 217, product/device ID 3; `HardwareCatalog`). The **X1100C** (install guide PLT-08293 A.4, Aug 2026) has the same I/O and capacity (4 readers, 7 inputs, 4 relays; 64 readers / 615 inputs / 388 outputs; 32 IO modules) and the same DIP switches 1–3, plus **DIP 4 ON = "reports and functions like an X1100"** for host software not updated for the X1100C line. HID's documents disagree on its identity: the Getting Started guide's real ID report shows an X1100C as device ID **4**, hardware ID **109** (AES132 crypto), whereas SDK PLT-04238 B.5 does not list hardware ID 109 and gives product ID 4 to the **X1050C** (§11.25; internal SIO model 197). On receipt: (a) note the model on the label; (b) for an X1100C, first try **DIP 4 ON** (X1100 mode) so the POC's model 196 assumptions hold; (c) record the first ID report (device ID, hardware ID, firmware) with DIP 4 OFF and ON, and the model the internal SIO reports in its 404 status, and whether 109 with model 196 is accepted; (d) decide whether to support native X1100C mode (catalog entry + ID mapping) or require DIP 4. Do not assume device 3 / hardware 217 in code. Also not in scope: **X1050C** (single door, 1 reader port / 2 inputs / 2 relays, PoE, no IO module ports; "contact HID sales for availability") | NERA on receipt; decision (d): us |
 

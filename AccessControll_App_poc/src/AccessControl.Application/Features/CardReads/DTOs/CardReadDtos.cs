@@ -26,6 +26,10 @@ public sealed record CardReadDto(
     long? IssueCode);
 
 /// <summary>A stored card read with the controller and access point it came from.</summary>
+/// <param name="IsSimulated">
+/// It answers a simulated read sent from the app (342 / 331): the controller's transaction does not say so, so it is
+/// matched by controller, access point, time and card data (docs/plans/simulate-card-read.md decision 6).
+/// </param>
 public sealed record CardReadListItemDto(
     long Id,
     Guid ScpId,
@@ -33,7 +37,8 @@ public sealed record CardReadListItemDto(
     short ScpNumber,
     string? AccessPointName,
     CardReadDto Read,
-    IReadOnlyList<CardLayoutMatchDto> Matches)
+    IReadOnlyList<CardLayoutMatchDto> Matches,
+    bool IsSimulated = false)
 {
     public CardReadDescription Description { get; } = CardReadText.Describe(Read.TransactionType, Read.TransactionCode);
 

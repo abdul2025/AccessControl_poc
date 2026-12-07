@@ -14,7 +14,7 @@ internal static class HardwareConfigurationCommands
     public const short NotUsed = -1;
 
     private const int InternalPortBaud = 0;          // not used on the internal port
-    private const int Rs485DefaultBaud = -1;         // driver default (guide ch. 04, AeroChat sample)
+    private const int Rs485DefaultBaud = -1;         // = 115,200 bps (SDK §6.2; guide ch. 04, AeroChat sample); boards' DIP 6-7 OFF / OFF
     private const int SioReplyTimeMilliseconds = 90; // HID default
     private const short SioErrorMax = 3;             // e_max: retries before the SIO is reported offline
 

@@ -9,14 +9,27 @@
             <p class="eyebrow">Monitoring</p>
             <h1 id="reads-title">Card reads</h1>
         </div>
-        <a class="button button--secondary" asp-controller="CardFormats" asp-action="Index">Card formats</a>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
+            @if (Model.ScpId is { } selectedScpId)
+            {
+                <a class="button button--primary" asp-action="Simulate" asp-route-scpId="@selectedScpId" data-modal>Simulate a card read</a>
+            }
+            else
+            {
+                @* A simulated read goes to one controller: shown, but not clickable until one is chosen in the filter below. *@
+                <button type="button" class="button button--primary" disabled title="Choose a controller below first" aria-describedby="simulate-hint">Simulate a card read</button>
+                <span id="simulate-hint" class="field-hint" style="align-self: center">Choose a controller first</span>
+            }
+            <a class="button button--secondary" asp-controller="CardFormats" asp-action="Index">Card formats</a>
+        </div>
     </div>
 
     <p class="notice notice--info">
-        Every card presented at a reader, as the controller reported it. While no card format matches, the controller sends
+        Every card presented at a configured reader, as the controller reported it. While no card format matches, the controller sends
         the raw bits (3:1): each raw read below is tried against HID's formats and yours, so you can see which layout gives
         valid parity and sensible numbers — then add it as a card format and publish. After publishing, the same card comes
         back decoded, e.g. "Not in the card file" with its facility code and card number.
+        No card at hand? Choose a controller and <b>simulate a card read</b>: the controller handles it like a real one.
     </p>
 
     <form class="filter-bar" asp-action="Index" method="get" aria-label="Filter card reads">
