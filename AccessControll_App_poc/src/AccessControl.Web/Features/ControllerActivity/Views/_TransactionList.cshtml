@@ -1,0 +1,71 @@
+@model ControllerActivityViewModel
+@{
+    var results = Model.Transactions!;
+}
+
+<p class="field-hint">
+    Page @results.Page · newest first@(Model.LiveRefresh ? " · refreshes every 5 seconds (paused while a detail is open)" : "") ·
+    <b>[type:code]</b> as in HID's SDK; the detail holds the type's own fields
+</p>
+
+@if (results.Items.Count == 0)
+{
+    <p class="empty-state">
+        No transactions@(Model.Query.Page > 1 ? " on this page" : " yet"). A controller sends them once it is accepted, its
+        configuration has been applied and event reporting is on (command 303) — card reads, door and input changes, the exit
+        button, board and host communication all appear here.
+    </p>
+}
+else
+{
+    <div class="table-card">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">Occurred</th>
+                    <th scope="col">Controller</th>
+                    <th scope="col">Transaction</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">Serial</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in results.Items)
+                {
+                    var transaction = item.Transaction;
+                    <tr>
+                        <td>
+                            <time datetime="@AuditDisplay.Iso(transaction.OccurredAtUtc)">@ActivityLabels.Time(transaction.OccurredAtUtc)</time>
+                            <div class="field-hint" title="When the Gateway received it">received @ActivityLabels.Time(transaction.ReceivedAtUtc)</div>
+                        </td>
+                        <td>@ActivityLabels.Controller(item.ScpName, item.ScpNumber, transaction.ScpId is null ? transaction.DriverScpNumber : null)</td>
+                        <td>
+                            <code>@ActivityLabels.Code(transaction)</code>
+                            @ActivityLabels.TypeName(transaction.TransactionType, transaction.TransactionTypeName)
+                            @if (item.Meaning is { } meaning)
+                            {
+                                <span class="status-badge status-badge--@ActivityLabels.MeaningCss(transaction.TransactionCode, transaction.SourceType)">@meaning</span>
+                            }
+                            @if (transaction.Detail is { } detail)
+                            {
+                                <details>
+                                    <summary class="field-hint">Detail</summary>
+                                    <pre class="activity-detail">@ActivityLabels.Pretty(detail)</pre>
+                                </details>
+                            }
+                        </td>
+                        <td>
+                            @(item.Source ?? $"type {transaction.SourceType} · #{transaction.SourceNumber}")
+                            <div class="field-hint" title="HID source type and number@(item.LabelVersion is { } labelVersion ? $"; names from configuration v{labelVersion}" : "")">
+                                source type @transaction.SourceType · #@transaction.SourceNumber@(item.LabelVersion is { } v ? $" · v{v}" : "")
+                            </div>
+                        </td>
+                        <td>#@transaction.TransactionSerial</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<partial name="_ActivityPager" model="Model" />

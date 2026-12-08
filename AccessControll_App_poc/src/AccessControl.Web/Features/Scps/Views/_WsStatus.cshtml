@@ -18,7 +18,13 @@
             This page refreshes every 5 seconds.
         </p>
     </div>
-    <span class="ws-card__sub" data-refreshed>@(hasReport ? $"Last report {AuditDisplay.Format(ws.StatusReportedAtUtc)}" : "No report yet")</span>
+    <div style="text-align: right">
+        <span class="ws-card__sub" data-refreshed>@(hasReport ? $"Last report {AuditDisplay.Format(ws.StatusReportedAtUtc)}" : "No report yet")</span>
+        <p style="margin: 0.35rem 0 0; font-size: 0.9rem">
+            <a asp-controller="ControllerActivity" asp-action="Index" asp-route-tab="transactions" asp-route-scpId="@scp.Id">Transactions of this controller</a> ·
+            <a asp-controller="ControllerActivity" asp-action="Index" asp-route-tab="messages" asp-route-scpId="@scp.Id">Driver messages</a>
+        </p>
+    </div>
 </div>
 
 <div class="ws-stats">

@@ -10,7 +10,8 @@ namespace AccessControl.Gateway.Services;
 
 /// <summary>
 /// Consumes driver replies: tracks controller sessions, accepts connections, matches command statuses to
-/// posted commands and logs every reply as structured data. Step 2 replaces the logging with persistence.
+/// posted commands, logs every reply as structured data and hands every reply to <see cref="ActivityRecorder"/>, which
+/// stores it in the controller activity log (docs/plans/step-9a-part1-controller-activity-log.md).
 /// </summary>
 internal sealed partial class ReplyProcessingService(
     AeroMessagePump pump,
@@ -18,6 +19,7 @@ internal sealed partial class ReplyProcessingService(
     ControllerProvisioningService provisioning,
     HardwareStatusService hardwareStatus,
     CardReadRecorder cardReads,
+    ActivityRecorder activity,
     CommandDispatchService commandDispatch,
     ConfigurationApplyService configurationApply,
     PendingCommandRegistry pendingCommands,
@@ -55,8 +57,10 @@ internal sealed partial class ReplyProcessingService(
                 var newSession = sessions.OnCommStatus(status);
                 LogCommStatus(logger, status.ScpNumber, status.ChannelId, AeroCodes.CommStatus(status.Status),
                     AeroCodes.CommError(status.ErrorCode), status.PreviousPrimaryComm, status.CurrentPrimaryComm, newSession);
+                activity.OnCommStatus(status, newSession);
                 if (!status.IsOnline)
                 {
+                    activity.OnConnectionLost(status.ScpNumber);
                     // Cancel the apply run first, then end its waiting command, so the run ends as Interrupted.
                     configurationApply.OnConnectionLost(status.ScpNumber);
                     pendingCommands.FailAll(status.ScpNumber);
@@ -72,6 +76,7 @@ internal sealed partial class ReplyProcessingService(
                 LogIdReport(logger, report.ScpNumber, report.SerialNumber, report.DeviceId, report.DeviceVersion,
                     report.FirmwareVersion, report.MacAddress, report.ProgrammedScpId, report.CardsStored, report.CardCapacity,
                     report.DipSwitchesCurrent, report.TlsStatus, report.FirmwareAdvisory, clockOffset.TotalSeconds);
+                activity.OnIdReport(report);
                 // Once per connection: the driver may repeat the ID report while the controller connects.
                 if (sessions.TryBeginAcceptance(report.ScpNumber))
                 {
@@ -83,6 +88,7 @@ internal sealed partial class ReplyProcessingService(
             case CommandStatusReply commandStatus:
                 var posted = pendingCommands.Complete(commandStatus);
                 var commandName = posted?.Command.Describe() ?? "(not posted by the Gateway)";
+                activity.OnCommandStatus(commandStatus, posted?.Command.Describe());
                 if (commandStatus.IsOk)
                 {
                     LogCommandOk(logger, commandStatus.ScpNumber, commandName, commandStatus.Tag);
@@ -97,36 +103,49 @@ internal sealed partial class ReplyProcessingService(
 
             case NakReply nak:
                 LogNak(logger, nak.ScpNumber, AeroCodes.NakReason(nak.Reason), nak.Reason, nak.DescriptionCode, nak.Data, nak.CommandBytes);
+                activity.OnNak(nak);
                 break;
 
             case TransactionReply transaction:
                 LogTransaction(logger, transaction.ScpNumber, transaction.SerialNumber, transaction.TransactionType,
                     transaction.TransactionCode, transaction.SourceType, transaction.SourceNumber, transaction.OccurredAtUtc);
+                activity.OnTransaction(transaction);
                 hardwareStatus.OnTransaction(transaction);
                 cardReads.OnTransaction(transaction);
                 break;
 
             case MemoryReadReply memoryRead:
                 LogMemoryRead(logger, memoryRead.ScpNumber, memoryRead.Base, memoryRead.Size, Convert.ToHexString(memoryRead.Data));
+                activity.OnMemoryRead(memoryRead);
                 dataReplies.Deliver(memoryRead);
                 break;
 
             case StructureStatusReply structureStatus:
                 LogStructureStatus(logger, structureStatus.ScpNumber, string.Join(", ", structureStatus.Structures.Select(structure =>
                     $"type {structure.StructureType}: {structure.Records} records x {structure.RecordSize} B, {structure.Active} active")));
+                activity.OnStructureStatus(structureStatus);
                 dataReplies.Deliver(structureStatus);
                 break;
 
+            case TransactionLogStatusReply logStatus:
+                LogTransactionLogStatus(logger, logStatus.ScpNumber, logStatus.Oldest, logStatus.LastReported, logStatus.LastLogged,
+                    logStatus.Capacity, logStatus.ReportingDisabled);
+                activity.OnTransactionLogStatus(logStatus);
+                break;
+
             case SioStatusReply sioStatus:
+                activity.OnSioStatus(sioStatus);
                 hardwareStatus.OnSioStatus(sioStatus);
                 break;
 
             case AcrStatusReply acrStatus:
+                activity.OnAcrStatus(acrStatus);
                 hardwareStatus.OnAcrStatus(acrStatus);
                 break;
 
             case OtherReply other:
                 LogOtherReply(logger, other.ScpNumber, other.ReplyType);
+                activity.OnOtherReply(other);
                 break;
         }
     }
@@ -142,6 +161,7 @@ internal sealed partial class ReplyProcessingService(
                 foreach (var command in pendingCommands.RemoveExpired(timeProvider.GetUtcNow(), timeout))
                 {
                     LogCommandUnanswered(logger, command.ScpNumber, command.Command.Describe(), command.Tag, timeout.TotalSeconds);
+                    activity.OnCommandUnanswered(command.ScpNumber, command.Command.Describe(), command.Tag, timeout.TotalSeconds);
                     commandDispatch.OnCommandUnanswered(command.ScpNumber, command.Tag);
                 }
             }
@@ -177,6 +197,11 @@ internal sealed partial class ReplyProcessingService(
         Message = "SCP {ScpNumber} transaction #{SerialNumber} [{TransactionType}:{TransactionCode}] source {SourceType}-{SourceNumber} at {OccurredAtUtc:u}.")]
     private static partial void LogTransaction(ILogger logger, int scpNumber, int serialNumber, int transactionType,
         int transactionCode, int sourceType, int sourceNumber, DateTimeOffset occurredAtUtc);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "SCP {ScpNumber} transaction log: oldest #{Oldest}, last reported #{LastReported}, last logged #{LastLogged}, capacity {Capacity}, reporting disabled {ReportingDisabled}.")]
+    private static partial void LogTransactionLogStatus(ILogger logger, int scpNumber, int oldest, int lastReported, int lastLogged,
+        int capacity, bool reportingDisabled);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "SCP {ScpNumber} memory read (1851): offset {Offset}, {Size} bytes {Data}.")]
     private static partial void LogMemoryRead(ILogger logger, int scpNumber, int offset, int size, string data);

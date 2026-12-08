@@ -66,4 +66,13 @@ public static class AeroCodes
         8 => "Controller in degraded mode",
         _ => "Invalid command type",
     };
+
+    /// <summary>The wrapper's name for a reply type (<c>enSCPReplyCmndStatus</c> …); null when the wrapper has none.</summary>
+    public static string? ReplyTypeName(int replyType) => WrapperName(typeof(HID.Aero.ScpdNet.Wrapper.enSCPReplyType), replyType);
+
+    /// <summary>The wrapper's name for a transaction type (<c>tranTypeCoSDoor</c> …); null when the wrapper has none.</summary>
+    public static string? TransactionTypeName(int transactionType) => WrapperName(typeof(HID.Aero.ScpdNet.Wrapper.tranType), transactionType);
+
+    /// <summary><see cref="Enum.ToObject(Type, long)"/> first, so the lookup works whatever the enum's underlying type.</summary>
+    private static string? WrapperName(Type enumType, int value) => Enum.GetName(enumType, Enum.ToObject(enumType, value));
 }

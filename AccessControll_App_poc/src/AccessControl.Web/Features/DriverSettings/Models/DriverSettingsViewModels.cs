@@ -1,3 +1,4 @@
+using AccessControl.Application.Features.ControllerActivity.DTOs;
 using AccessControl.Application.Features.DriverSettings.DTOs;
 using AccessControl.Web.Features.PendingScps.Models;
 
@@ -5,8 +6,15 @@ namespace AccessControl.Web.Features.DriverSettings.Models;
 
 /// <param name="State">The Gateway's last report; <c>null</c> when it has never started against this database.</param>
 /// <param name="AvailableControllers">The Available controllers section.</param>
-public sealed record DriverSettingsViewModel(DriverStateDto? State, DateTimeOffset NowUtc, PendingScpListViewModel AvailableControllers)
+/// <param name="LatestMessages">The newest rows of the activity log's driver messages (status replies left out).</param>
+public sealed record DriverSettingsViewModel(
+    DriverStateDto? State,
+    DateTimeOffset NowUtc,
+    PendingScpListViewModel AvailableControllers,
+    IReadOnlyList<DriverMessageListItemDto> LatestMessages)
 {
+    public const int LatestMessageCount = 15;
+
     /// <summary>The page reloads itself at this interval, so the status follows the Gateway's heartbeat.</summary>
     public static readonly TimeSpan RefreshInterval = DriverStateDto.HeartbeatInterval;
 

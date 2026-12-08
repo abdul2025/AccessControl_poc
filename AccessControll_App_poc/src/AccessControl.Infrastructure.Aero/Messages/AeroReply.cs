@@ -79,7 +79,8 @@ public sealed record NakReply(int ScpNumber, DateTimeOffset ReceivedAtUtc, int R
 
 /// <summary>
 /// Controller event (reply type 7); notation [TransactionType:TransactionCode] as in SDK §11.10. <see cref="Card"/> is set
-/// for card reads (3:x, 5:x, 6:x and their 52 / 64-bit variants).
+/// for card reads (3:x, 5:x, 6:x and their 52 / 64-bit variants). <see cref="DetailJson"/> is the type's own body as the
+/// wrapper reports it (field names unchanged), for every type that has one (<see cref="TransactionDetailMapper"/>).
 /// </summary>
 public sealed record TransactionReply(
     int ScpNumber,
@@ -90,7 +91,25 @@ public sealed record TransactionReply(
     int SourceNumber,
     int TransactionType,
     int TransactionCode,
-    CardTransactionData? Card = null) : AeroReply(ScpNumber, ReceivedAtUtc);
+    CardTransactionData? Card = null,
+    string? DetailJson = null) : AeroReply(ScpNumber, ReceivedAtUtc)
+{
+    /// <summary>The wrapper's name for the type (<c>tranTypeCoSDoor</c> …); null for a type the wrapper does not know.</summary>
+    public string? TransactionTypeName => AeroCodes.TransactionTypeName(TransactionType);
+}
+
+/// <summary>
+/// Transaction log status (reply type 6, SDK §11.14): the controller's buffer — capacity, the oldest, last reported and
+/// last logged transaction — and whether reporting is disabled (until 303).
+/// </summary>
+public sealed record TransactionLogStatusReply(
+    int ScpNumber,
+    DateTimeOffset ReceivedAtUtc,
+    int Capacity,
+    int Oldest,
+    int LastReported,
+    int LastLogged,
+    bool ReportingDisabled) : AeroReply(ScpNumber, ReceivedAtUtc);
 
 /// <summary>
 /// The card part of a card transaction (SDK §11.10.4–11.10.7), as reported:
@@ -140,5 +159,9 @@ public sealed record AcrStatusReply(
     short DoorStatus,
     short AccessPointStatus) : AeroReply(ScpNumber, ReceivedAtUtc);
 
-/// <summary>Any reply type the Gateway does not interpret yet (status replies, web config …).</summary>
-public sealed record OtherReply(int ScpNumber, DateTimeOffset ReceivedAtUtc, int ReplyType) : AeroReply(ScpNumber, ReceivedAtUtc);
+/// <summary>
+/// Any reply type the Gateway does not interpret yet (status replies, web config …). <see cref="DetailJson"/> is the
+/// matching wrapper body when the reply type has one (<see cref="OtherReplyBodies"/>), so nothing is lost.
+/// </summary>
+public sealed record OtherReply(int ScpNumber, DateTimeOffset ReceivedAtUtc, int ReplyType, string? DetailJson = null)
+    : AeroReply(ScpNumber, ReceivedAtUtc);

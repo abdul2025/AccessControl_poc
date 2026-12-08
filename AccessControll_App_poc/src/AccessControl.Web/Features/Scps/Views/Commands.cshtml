@@ -80,6 +80,17 @@
                         controller and this one no longer has (spec §3.7 rule 3a).
                     </p>
                 }
+                @if (!phase.Any(command => command.CommandNumber == 113))
+                {
+                    <p class="notice notice--info">
+                        <strong>No monitor points (113).</strong> No input outside the access points is ticked
+                        <em>Monitored</em> in this version, so the controller reports no input change (7:x) — tamper, AC fail
+                        and battery fail included. Door contacts and exit buttons are not monitor points: they report through
+                        their access point (9:x door, 8:x exit button). To add 113s, tick <em>Monitored</em> on the wired
+                        inputs in the <a asp-action="Workspace" asp-route-id="@Model.ScpId" asp-route-view="points">workspace</a>
+                        and publish.
+                    </p>
+                }
                 <div class="cmd-toc__actions">
                     <button type="button" class="button button--secondary" data-cmd-toggle="open">Expand all</button>
                     <button type="button" class="button button--secondary" data-cmd-toggle="close">Collapse all</button>

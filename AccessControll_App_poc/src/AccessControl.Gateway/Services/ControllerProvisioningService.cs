@@ -23,6 +23,7 @@ internal sealed partial class ControllerProvisioningService(
     IServiceScopeFactory scopeFactory,
     ControllerAcceptance acceptance,
     ConfigurationApplyService configurationApply,
+    ActivityRecorder activity,
     IHostApplicationLifetime lifetime,
     ILogger<ControllerProvisioningService> logger)
 {
@@ -46,6 +47,7 @@ internal sealed partial class ControllerProvisioningService(
             catch (Exception exception)
             {
                 LogFailed(logger, exception);
+            activity.OnDriverLifecycle($"Handling a controller connection failed: {exception.GetType().Name}. See the Gateway log.", isProblem: true);
             }
         }, stopping);
     }
@@ -76,23 +78,41 @@ internal sealed partial class ControllerProvisioningService(
         {
             case IdentifyOutcome.Unknown:
                 LogAvailable(logger, report.ScpNumber, report.SerialNumber, identity.DeviceName, report.FirmwareVersion, report.MacAddress);
+                activity.OnProvisioning(report.ScpNumber, null,
+                    $"Serial {report.SerialNumber} ({identity.DeviceName}, firmware {report.FirmwareVersion}) is not linked to a controller record: listed under Available controllers, not accepted.",
+                    isProblem: false, new { report.SerialNumber, Outcome = "Available" });
                 return;
 
             case IdentifyOutcome.Rejected:
                 LogRejected(logger, report.ScpNumber, report.SerialNumber);
+                activity.OnProvisioning(report.ScpNumber, null,
+                    $"Serial {report.SerialNumber} was rejected by a user: ignored.", isProblem: false, new { report.SerialNumber, Outcome = "Rejected" });
                 return;
 
             case IdentifyOutcome.WrongConnectionMode:
                 LogWrongMode(logger, report.ScpNumber, report.SerialNumber, result.Match!.ScpNumber, result.Match.Name);
+                activity.OnProvisioning(report.ScpNumber, result.Match.ScpId,
+                    $"Serial {report.SerialNumber} belongs to SCP {result.Match.ScpNumber} '{result.Match.Name}', an IP Server record: not accepted. Fix the controller's Host Comm setting or the record's connection mode.",
+                    isProblem: true, new { report.SerialNumber, Outcome = "WrongConnectionMode" });
                 return;
         }
 
         var match = result.Match!;
         LogAccepting(logger, report.ScpNumber, report.SerialNumber, match.ScpNumber, match.Name);
+
+        // Before the first command is posted, so its command status (and every later transaction) is attributed.
+        activity.OnAccepted(report.ScpNumber, match.ScpId, match.ScpNumber);
         if (!acceptance.Accept(driverScpId, match.Allocation))
         {
+            activity.OnProvisioning(report.ScpNumber, match.ScpId,
+                $"Serial {report.SerialNumber} is SCP {match.ScpNumber} '{match.Name}', but the acceptance commands (1107 / 1105 / 1116 / 302) could not be posted.",
+                isProblem: true, new { report.SerialNumber, Outcome = "AcceptFailed" });
             return;
         }
+
+        activity.OnProvisioning(report.ScpNumber, match.ScpId,
+            $"Serial {report.SerialNumber} is SCP {match.ScpNumber} '{match.Name}': accepted (1107 / 1105 / 1116 / 302 posted).",
+            isProblem: false, new { report.SerialNumber, Outcome = "Accepted", match.ScpNumber, match.Name });
 
         await provisioning.RecordConnectedAsync(match.ScpId, identity, cancellationToken);
 
@@ -102,6 +122,9 @@ internal sealed partial class ControllerProvisioningService(
             // Whether the driver uses it only after a reconnect is open item 12 — the session continues meanwhile.
             LogProgrammingScpId(logger, report.ScpNumber, report.ProgrammedScpId, match.ScpNumber);
             acceptance.ProgramScpId(driverScpId, match.ScpNumber);
+            activity.OnProvisioning(report.ScpNumber, match.ScpId,
+                $"The controller stores SCP ID {report.ProgrammedScpId}; 318 posted to store {match.ScpNumber} (used from its next connection).",
+                isProblem: false, new { report.ProgrammedScpId, match.ScpNumber });
         }
         else if (report.ScpNumber != match.ScpNumber)
         {

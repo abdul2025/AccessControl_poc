@@ -1,0 +1,65 @@
+@model ControllerActivityViewModel
+@{
+    var results = Model.Messages!;
+}
+
+<p class="field-hint">
+    Page @results.Page · newest first@(Model.LiveRefresh ? " · refreshes every 5 seconds (paused while a detail is open)" : "")
+    @(Model.Query.Status || Model.Query.Kind == DriverMessageKind.StatusReply ? "" : " · status replies hidden")
+</p>
+
+@if (results.Items.Count == 0)
+{
+    <p class="empty-state">
+        No messages@(Model.Query.Page > 1 ? " on this page" : Model.Query.Problems ? " that are problems" : " yet").
+        The Gateway records its driver starting and stopping, and every reply once a controller calls in.
+    </p>
+}
+else
+{
+    <div class="table-card">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">Received</th>
+                    <th scope="col">Controller</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col">Message</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in results.Items)
+                {
+                    var message = item.Message;
+                    <tr>
+                        <td><time datetime="@AuditDisplay.Iso(message.ReceivedAtUtc)">@ActivityLabels.Time(message.ReceivedAtUtc)</time></td>
+                        <td>@ActivityLabels.Controller(item.ScpName, item.ScpNumber, message.ScpId is null ? message.DriverScpNumber : null)</td>
+                        <td>
+                            <span class="status-badge status-badge--@ActivityLabels.ToCss(message)">@ActivityLabels.ToLabel(message.Kind)</span>
+                            @if (message.IsProblem)
+                            {
+                                <div class="field-hint">problem</div>
+                            }
+                        </td>
+                        <td>
+                            @message.Summary
+                            @if (message.ReplyType is { } replyType)
+                            {
+                                <span class="field-hint" title="HID reply type">· reply @replyType@(message.ReplyTypeName is { } name ? $" {name}" : "")</span>
+                            }
+                            @if (message.Detail is { } detail)
+                            {
+                                <details>
+                                    <summary class="field-hint">Detail</summary>
+                                    <pre class="activity-detail">@ActivityLabels.Pretty(detail)</pre>
+                                </details>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<partial name="_ActivityPager" model="Model" />

@@ -20,6 +20,26 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
     /// <summary>When commands 11, 19 and 12 were accepted; <c>null</c> while the driver is not started.</summary>
     public DateTimeOffset? StartedAtUtc { get; private set; }
 
+    /// <summary>Full path of HID's driver debug file (<see cref="AeroOptions.DebugFilePath"/>); <c>null</c> when it is off.</summary>
+    public string? DebugFile { get; private set; }
+
+    /// <summary>
+    /// A relative path is taken from the Gateway's folder, not the working directory: a Windows service runs in
+    /// System32, and the native driver would write there. The folder is created; the driver appends to the file (SDK
+    /// driver debug functions), so it is meant for development and the sandbox only.
+    /// </summary>
+    private static string ResolveDebugFile(string configuredPath)
+    {
+        var path = Path.IsPathRooted(configuredPath) ? configuredPath : Path.Combine(AppContext.BaseDirectory, configuredPath);
+        var fullPath = Path.GetFullPath(path);
+        if (Path.GetDirectoryName(fullPath) is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+        }
+
+        return fullPath;
+    }
+
     public void Start()
     {
         lock (_gate)
@@ -36,8 +56,10 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
 
             if (!string.IsNullOrWhiteSpace(settings.DebugFilePath))
             {
-                SCPDLL.scpDebugSetFile((int)enSCPDebugLevel.enSCPDebugToFile, settings.DebugFilePath);
-                LogDebugFileEnabled(logger, settings.DebugFilePath);
+                var debugFile = ResolveDebugFile(settings.DebugFilePath);
+                SCPDLL.scpDebugSetFile((int)enSCPDebugLevel.enSCPDebugToFile, debugFile);
+                DebugFile = debugFile;
+                LogDebugFileEnabled(logger, debugFile);
             }
 
             Post(AeroCommand.SystemLevelSpecification, new CC_SYS

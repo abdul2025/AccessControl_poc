@@ -186,6 +186,16 @@ public static class ScpWorkspaceBuilder
             }
         }
 
+        // The compiler sends 113 only for monitored inputs outside the access points (door contacts and exit buttons
+        // report through their ACR), so with none the controller reports no input change at all.
+        if (!sios.Any(sio => sio.Inputs.Any(point => point.Monitored && point.Door is null)))
+        {
+            checks.Add(new(CheckSeverity.Note, "inputs",
+                "no input outside the access points is monitored, so this version sends no monitor point (command 113) and "
+                + "the controller reports no input change (7:x), tamper, AC fail and battery fail included. Door contacts and "
+                + "exit buttons still report through their access point. Tick Monitored on the inputs that are wired."));
+        }
+
         var reportedAt = states.Count == 0 ? (DateTimeOffset?)null : states.Max(row => row.ReportedAtUtc);
         return new ScpWorkspaceDto(scp, sios, readers, doors, checks, changes, reportedAt);
     }

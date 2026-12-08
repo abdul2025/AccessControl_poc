@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using AccessControl.Application.Features.Scps;
 using AccessControl.Application.Features.Scps.DTOs;
 using AccessControl.Domain.Catalog;
 using AccessControl.Domain.Enums.Scps;
@@ -364,18 +365,9 @@ public static class ScpConfigurationCompiler
                 .Where(door => door.DoorContact?.Sio == sio.Number && door.ExitButton?.Sio == sio.Number)
                 .Select(door => (door.DoorContact!.Number, door.ExitButton!.Number))));
 
-    private static Dictionary<short, int> Offsets(IEnumerable<SnapshotSio> sios, Func<SioModelSpec, int> count)
-    {
-        var offsets = new Dictionary<short, int>();
-        var next = 0;
-        foreach (var sio in sios)
-        {
-            offsets[sio.Number] = next;
-            next += count(HardwareCatalog.For(sio.Model));
-        }
-
-        return offsets;
-    }
+    /// <summary>The shared rule (<see cref="ScpPointNumbering"/>): the activity log reads source numbers back with it.</summary>
+    private static Dictionary<short, int> Offsets(IEnumerable<SnapshotSio> sios, Func<SioModelSpec, int> count) =>
+        ScpPointNumbering.Offsets(sios, count);
 
     private static List<short> Stale(IEnumerable<short> earlier, IReadOnlySet<short> current) =>
         earlier.Where(number => !current.Contains(number)).Distinct().Order().ToList();

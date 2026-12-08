@@ -1,0 +1,52 @@
+@using AccessControl.Application.Features.ControllerActivity.DTOs
+@using AccessControl.Web.Features.ControllerActivity.Models
+@model IReadOnlyList<DriverMessageListItemDto>
+
+<section class="panel panel--compact" aria-labelledby="latest-messages-title" style="margin-top: 1.5rem">
+    <header class="panel__header">
+        <div>
+            <h2 id="latest-messages-title" class="panel__title">Latest driver messages</h2>
+            <p class="panel__subtitle">
+                The driver starting and stopping, controllers connecting, being accepted, and every command's answer — newest
+                first, times in UTC. Status replies are left out.
+            </p>
+        </div>
+        <a class="button button--secondary" asp-controller="ControllerActivity" asp-action="Index" asp-route-tab="@ActivityTabs.Messages">All activity</a>
+    </header>
+
+    @if (Model.Count == 0)
+    {
+        <p class="empty-state">Nothing recorded yet: the Gateway records its first message when its driver starts.</p>
+    }
+    else
+    {
+        <div class="table-card">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Received</th>
+                        <th scope="col">Controller</th>
+                        <th scope="col">Kind</th>
+                        <th scope="col">Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        var message = item.Message;
+                        <tr>
+                            <td><time datetime="@AuditDisplay.Iso(message.ReceivedAtUtc)">@ActivityLabels.Time(message.ReceivedAtUtc)</time></td>
+                            <td>@ActivityLabels.Controller(item.ScpName, item.ScpNumber, message.ScpId is null ? message.DriverScpNumber : null)</td>
+                            <td><span class="status-badge status-badge--@ActivityLabels.ToCss(message)">@ActivityLabels.ToLabel(message.Kind)</span></td>
+                            <td>@message.Summary</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="panel__footnote">
+            <a asp-controller="ControllerActivity" asp-action="Index" asp-route-tab="@ActivityTabs.Messages" asp-route-problems="true">Problems only</a> ·
+            <a asp-controller="ControllerActivity" asp-action="Index" asp-route-tab="@ActivityTabs.Transactions">Transactions</a>
+        </p>
+    }
+</section>

@@ -1,5 +1,10 @@
 # Step 9a: events and alarms (first slice of step 9)
 
+> **2026-12-07:** items A and B and §3 (table, Gateway recorder, transaction body decoding) are replaced by
+> `docs/plans/step-9a-part1-controller-activity-log.md`, **implemented**: every transaction is stored in
+> `ControllerTransactions` and every other driver reply in `DriverMessages`. What remains here is **part 2**:
+> classification, alarm severity and the Events page, built on those rows.
+
 Proposed 2026-12-05. Closes gap 2 / R4 of `AccessControll_App_poc/HID-CONFIGURATION-REVIEW.md`: door forced / held
 open, tamper, AC / battery fail and boards going offline reach the Gateway but only its log. Binding references:
 `docs/PROJECT_SPEC.md` §3.5 (reply handling), §8.2 (transaction types; "unknown types are persisted raw and logged,

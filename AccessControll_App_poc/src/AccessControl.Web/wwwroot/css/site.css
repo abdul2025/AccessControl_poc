@@ -637,3 +637,15 @@ body {
 .sim-form:not(:has(#sim-input-decoded:checked)) .sim-decoded,
 .sim-form:not(:has(#sim-input-bits:checked)) .sim-bits,
 .sim-form:has(#sim-input-bits:checked) .sim-card { display: none; }
+/* Activity page: a transaction's or message's stored fields (JSON), opened per row. */
+.activity-detail {
+  max-height: 24rem;
+  margin: 0.4rem 0 0;
+  padding: 0.5rem 0.75rem;
+  overflow: auto;
+  font-size: 0.8rem;
+  white-space: pre;
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 0.4rem;
+}

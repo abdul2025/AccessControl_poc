@@ -1,0 +1,123 @@
+@model ControllerActivityViewModel
+@{
+    ViewData["Title"] = "Activity";
+    var query = Model.Query;
+    var tabs = new[]
+    {
+        (Tab: ActivityTabs.Transactions, Label: "Transactions"),
+        (Tab: ActivityTabs.Messages, Label: "Driver & controller messages"),
+    };
+}
+
+<section aria-labelledby="activity-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Monitoring</p>
+            <h1 id="activity-title">Activity</h1>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
+            <a class="button button--secondary" asp-controller="CardReads" asp-action="Index">Card reads</a>
+            <a class="button button--secondary" asp-controller="DriverSettings" asp-action="Index">HID Gateway driver</a>
+        </div>
+    </div>
+
+    <p class="notice notice--info">
+        Everything the HID driver handed the Gateway, stored as it arrived. <b>Transactions</b> are the controllers' events —
+        card reads, door and input changes, exit button, board and host communication — with HID's type and code and the
+        type's own fields. <b>Driver &amp; controller messages</b> are everything else: controllers connecting and dropping,
+        ID reports, which controllers were accepted, every command's answer (OK or NAK) and commands left unanswered.
+        Times in UTC.
+    </p>
+
+    <nav class="view-tabs" aria-label="Activity" style="margin-bottom: 1rem">
+        @foreach (var tab in tabs)
+        {
+            var current = tab.Tab == query.CurrentTab;
+            <a class="view-tabs__tab @(current ? "view-tabs__tab--current" : null)" aria-current="@(current ? "page" : null)"
+               asp-action="Index" asp-all-route-data="query.RouteValues(tab: tab.Tab)">@tab.Label</a>
+        }
+    </nav>
+
+    <form class="filter-bar" asp-action="Index" method="get" aria-label="Filter activity">
+        <input type="hidden" name="tab" value="@query.CurrentTab" />
+        <div class="filter-bar__field">
+            <label for="activity-scp">Controller</label>
+            <select id="activity-scp" name="scpId">
+                <option value="">All controllers</option>
+                @foreach (var scp in Model.Scps)
+                {
+                    <option value="@scp.Id" selected="@(scp.Id == query.ScpId)">SCP @scp.ScpNumber · @scp.Name</option>
+                }
+            </select>
+        </div>
+        <div class="filter-bar__field">
+            <label for="activity-from">Received from (UTC)</label>
+            <input id="activity-from" name="from" type="datetime-local" value="@query.From?.ToString("yyyy-MM-ddTHH:mm")" />
+        </div>
+        <div class="filter-bar__field">
+            <label for="activity-to">to (UTC)</label>
+            <input id="activity-to" name="to" type="datetime-local" value="@query.To?.ToString("yyyy-MM-ddTHH:mm")" />
+        </div>
+        @if (Model.IsTransactionsTab)
+        {
+            <div class="filter-bar__field">
+                <label for="activity-type">Type</label>
+                <select id="activity-type" name="type">
+                    <option value="">All types</option>
+                    @foreach (var type in Model.TransactionTypes)
+                    {
+                        <option value="@type.TransactionType" selected="@(type.TransactionType == query.Type)">@type.TransactionType · @ActivityLabels.TypeName(type.TransactionType, type.Name)</option>
+                    }
+                </select>
+            </div>
+            <div class="filter-bar__field">
+                <label for="activity-source">Source</label>
+                <select id="activity-source" name="source">
+                    <option value="">All sources</option>
+                    @foreach (var group in ActivityLabels.SourceGroups)
+                    {
+                        <option value="@group" selected="@(group == query.Source)">@ActivityLabels.ToLabel(group)</option>
+                    }
+                </select>
+            </div>
+        }
+        else
+        {
+            <div class="filter-bar__field">
+                <label for="activity-kind">Kind</label>
+                <select id="activity-kind" name="kind">
+                    <option value="">All kinds</option>
+                    @foreach (var kind in ActivityLabels.Kinds)
+                    {
+                        <option value="@kind" selected="@(kind == query.Kind)">@ActivityLabels.ToLabel(kind)</option>
+                    }
+                </select>
+            </div>
+            <div class="filter-bar__field">
+                <label><input type="checkbox" name="problems" value="true" checked="@query.Problems" /> Problems only</label>
+                <label title="Board and door status answers (404 / 407) follow every change of state; hidden unless asked for">
+                    <input type="checkbox" name="status" value="true" checked="@query.Status" /> Include status replies
+                </label>
+            </div>
+        }
+        <div class="filter-bar__actions">
+            <button type="submit" class="button button--primary">Apply</button>
+            <a class="button button--secondary" asp-action="Index" asp-route-tab="@query.CurrentTab">Clear</a>
+        </div>
+    </form>
+
+    <div aria-live="polite" data-live-refresh="@(Model.LiveRefresh ? Url.Action("List", query.RouteValues()) : null)">
+        @if (Model.IsTransactionsTab)
+        {
+            <partial name="_TransactionList" model="Model" />
+        }
+        else
+        {
+            <partial name="_MessageList" model="Model" />
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/live-refresh.js" asp-append-version="true"></script>
+}

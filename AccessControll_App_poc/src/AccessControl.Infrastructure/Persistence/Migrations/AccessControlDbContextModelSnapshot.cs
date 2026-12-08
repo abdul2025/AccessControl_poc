@@ -813,6 +813,110 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.ToTable("CardReads", (string)null);
                 });
 
+            modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.ControllerActivity.ControllerTransactionRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DriverScpNumber")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ReceivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ScpId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<short>("SourceNumber")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("SourceType")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("TransactionCode")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("TransactionSerial")
+                        .HasColumnType("int");
+
+                    b.Property<short>("TransactionType")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("TransactionTypeName")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScpId", "Id");
+
+                    b.HasIndex("TransactionType", "Id");
+
+                    b.HasIndex("ScpId", "TransactionSerial", "OccurredAtUtc")
+                        .IsUnique()
+                        .HasFilter("[ScpId] IS NOT NULL");
+
+                    b.ToTable("ControllerTransactions", (string)null);
+                });
+
+            modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.ControllerActivity.DriverMessageRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("DriverScpNumber")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsProblem")
+                        .HasColumnType("bit");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateTimeOffset>("ReceivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("ReplyType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReplyTypeName")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid?>("ScpId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsProblem", "Id");
+
+                    b.HasIndex("Kind", "Id");
+
+                    b.HasIndex("ScpId", "Id");
+
+                    b.ToTable("DriverMessages", (string)null);
+                });
+
             modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.DriverSettings.GatewayDriverStateRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -1176,6 +1280,22 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ScpId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.ControllerActivity.ControllerTransactionRecord", b =>
+                {
+                    b.HasOne("AccessControl.Domain.Entities.Scp", null)
+                        .WithMany()
+                        .HasForeignKey("ScpId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.ControllerActivity.DriverMessageRecord", b =>
+                {
+                    b.HasOne("AccessControl.Domain.Entities.Scp", null)
+                        .WithMany()
+                        .HasForeignKey("ScpId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.ScpHardwareStatus.ScpHardwareStateRecord", b =>

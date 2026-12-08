@@ -13,7 +13,8 @@
 
     let busy = false;
     const refresh = async () => {
-      if (busy || document.hidden) {
+      // Paused while the user reads an opened detail (Activity page): a refresh would close it.
+      if (busy || document.hidden || region.querySelector("details[open]")) {
         return;
       }
 

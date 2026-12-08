@@ -21,6 +21,12 @@ builder.Services.Replace(ServiceDescriptor.Scoped<ICurrentUser, GatewayCurrentUs
 // Decides accept / list as available for every controller that calls in (spec §5.0; milestone 4a).
 builder.Services.AddSingleton<ControllerProvisioningService>();
 
+// Controller activity log (docs/plans/step-9a-part1-controller-activity-log.md): every transaction and every other driver
+// reply is queued by ActivityRecorder and stored by ActivityWriterService. The writer is the FIRST hosted service so it
+// stops LAST (hosted services stop in reverse): it still stores the driver-stopped row and drains the queue.
+builder.Services.AddSingleton<ActivityRecorder>();
+builder.Services.AddHostedService<ActivityWriterService>();
+
 // Order matters: the driver starts before replies are processed and stops after (hosted services stop in reverse).
 builder.Services.AddHostedService<DriverLifetimeService>();
 builder.Services.AddHostedService<ReplyProcessingService>();
