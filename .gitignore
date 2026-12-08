@@ -17,3 +17,7 @@ obj/
 # Local secrets
 .env
 appsettings.*.local.json
+
+# Research reports and notes (paraphrase HID-confidential documents; local only)
+/reports/
+/research_notes/
