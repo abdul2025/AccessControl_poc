@@ -5,7 +5,7 @@ namespace AccessControl.Infrastructure.Aero.Messages;
 /// <summary>
 /// For reply types the Gateway does not decode yet (<see cref="OtherReply"/>): the matching <c>SCPReplyMessage</c> body,
 /// written as JSON so the reply is stored complete (docs/plans/step-9a-part1-controller-activity-log.md §3.2). Each
-/// reply type is paired with the wrapper field of the same name (HIDAeroWrap64.dll 4.7.1.41); a type with no body, or
+/// reply type is paired with the wrapper field of the same name (HIDAeroWrap64.dll 4.7.1.32, SDK package 4.7.1.41); a type with no body, or
 /// one the wrapper left empty, gives no detail — the reply type number and name are still stored.
 /// </summary>
 internal static class OtherReplyBodies

@@ -34,4 +34,17 @@ internal sealed class GatewayDriverStateRecord
     public int Port { get; set; }
     public int ReplyTimeoutMilliseconds { get; set; }
     public int RetryIntervalMilliseconds { get; set; }
+
+    // The HID Aero SDK the Gateway runs (DriverSdkDto); null on rows written before it was reported.
+    public const int SdkVersionMaxLength = 40;
+    public const int SdkPathMaxLength = 400;
+    public const int SdkProductVersionMaxLength = 200;
+
+    public string? SdkVersion { get; set; }
+    public string? SdkDriverPath { get; set; }
+    public string? SdkDriverFileVersion { get; set; }
+    public string? SdkDriverProductVersion { get; set; }
+    public string? SdkWrapperPath { get; set; }
+    public string? SdkWrapperFileVersion { get; set; }
+    public string? SdkWrapperAssemblyVersion { get; set; }
 }

@@ -28,6 +28,11 @@
     <None Include="$(AeroSdkDir)HIDAeroNet64.dll" Link="HIDAeroNet64.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The SDK package this build used, read back at runtime by Driver/AeroSdkInfo (shown on the Gateway driver page). -->
+    <AssemblyMetadata Include="AeroSdkVersion" Value="$(AeroSdkVersion)" />
+  </ItemGroup>
+
   <Target Name="CheckAeroSdkDir" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(AeroSdkDir)HIDAeroWrap64.dll') Or !Exists('$(AeroSdkDir)HIDAeroNet64.dll')"
            Text="HID Aero SDK $(AeroSdkVersion) not found. Put HIDAeroNet64.dll and HIDAeroWrap64.dll in $(AeroSdkDir)" />

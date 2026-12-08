@@ -19,5 +19,13 @@ internal sealed class GatewayDriverStateConfiguration : IEntityTypeConfiguration
             .HasDefaultValue(string.Empty)
             .IsRequired();
         builder.Property(state => state.ChannelSecurity).HasMaxLength(GatewayDriverStateRecord.ChannelSecurityMaxLength).IsRequired();
+
+        builder.Property(state => state.SdkVersion).HasMaxLength(GatewayDriverStateRecord.SdkVersionMaxLength).IsUnicode(false);
+        builder.Property(state => state.SdkDriverPath).HasMaxLength(GatewayDriverStateRecord.SdkPathMaxLength);
+        builder.Property(state => state.SdkDriverFileVersion).HasMaxLength(GatewayDriverStateRecord.SdkVersionMaxLength).IsUnicode(false);
+        builder.Property(state => state.SdkDriverProductVersion).HasMaxLength(GatewayDriverStateRecord.SdkProductVersionMaxLength);
+        builder.Property(state => state.SdkWrapperPath).HasMaxLength(GatewayDriverStateRecord.SdkPathMaxLength);
+        builder.Property(state => state.SdkWrapperFileVersion).HasMaxLength(GatewayDriverStateRecord.SdkVersionMaxLength).IsUnicode(false);
+        builder.Property(state => state.SdkWrapperAssemblyVersion).HasMaxLength(GatewayDriverStateRecord.SdkVersionMaxLength).IsUnicode(false);
     }
 }

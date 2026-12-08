@@ -19,6 +19,7 @@
     <div class="section-heading">
         <div>
             <p class="eyebrow">Configuration</p>
+            <partial name="_SdkVersions" model="state?.Started" />
             <h1 id="driver-title">Gateway driver</h1>
         </div>
         <p class="field-hint driver-refresh" aria-live="off">Refreshes every @((int)DriverSettingsViewModel.RefreshInterval.TotalSeconds) s</p>

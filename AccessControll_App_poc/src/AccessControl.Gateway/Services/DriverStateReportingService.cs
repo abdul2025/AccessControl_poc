@@ -43,7 +43,8 @@ internal sealed partial class DriverStateReportingService(
             AeroCodes.IpClientChannelType(settings.ChannelType),
             settings.Port,
             settings.ReplyTimeoutMilliseconds,
-            settings.RetryIntervalMilliseconds);
+            settings.RetryIntervalMilliseconds,
+            driver.Sdk);
 
         using var timer = new PeriodicTimer(DriverStateDto.HeartbeatInterval);
         do

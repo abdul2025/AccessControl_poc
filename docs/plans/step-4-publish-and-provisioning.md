@@ -11,7 +11,7 @@
 | **Date** | 2026-11-24 |
 | **Spec** | `docs/PROJECT_SPEC.md` §3.3, §3.4, §3.7, §5, §6, §7, §9, §12 |
 | **Overview** | [`step-4-sdk-commands.md`](step-4-sdk-commands.md) (flow, command reference, translation rules) — this plan adds the file-level detail |
-| **Sources** | HID Aero SDK Specification PLT-04238 §5.13–5.15, §6.5, §6.7, §8.1.3, §8.2 · Getting Started guide ch. 04 · AeroChat sample · wrapper 4.7.1.41 (reflection) |
+| **Sources** | HID Aero SDK Specification PLT-04238 §5.13–5.15, §6.5, §6.7, §8.1.3, §8.2 · Getting Started guide ch. 04 · AeroChat sample · wrapper 4.7.1.32 from SDK package 4.7.1.41 (reflection) |
 | **Verification** | `dotnet build` + manual checks (no test project) |
 
 ---
@@ -63,7 +63,7 @@ card formats and later steps.
 | Replies | Pump → channel; `ReplyProcessingService` only logs. NAK is not matched to a tag | `Messages/AeroReplyMapper.cs`, `Gateway/Services/ReplyProcessingService.cs` |
 | Session | One acceptance per connection | `Sessions/ControllerSessionTracker.cs` |
 | Values | 1107 / 1105 from `ControllerAllocationDefaults` + **global** `AeroOptions.GmtOffsetSeconds`; the stored `Scp.Allocation` is ignored | `Commands/ControllerSessionCommands.cs`, `AeroOptions.cs` |
-| Wrapper 4.7.1.41 | `enCfgCmnd` has 108–115, 318 (`CC_SCPID`), 1851 `enCcMemRead` (`CC_READ`), 1852 `enCcRMS` (structure not named), 1853 `enCcStrSRq` (`CC_STRSRQ`), 211 `enCcDualPortControl` (`CC_DUALPORTCONTROL`), 209 `enCcConfigSave` (`CC_CONFIGSAVE`). Structures: `CC_MSP1`, `CC_SIO`, `CC_IP`, `CC_OP`, `CC_RDR`, `CC_MP`, `CC_CP`, `CC_ACR` | `lib/HIDAero/4.7.1.41/HIDAeroWrap64.dll` |
+| Wrapper 4.7.1.32 (SDK package 4.7.1.41) | `enCfgCmnd` has 108–115, 318 (`CC_SCPID`), 1851 `enCcMemRead` (`CC_READ`), 1852 `enCcRMS` (structure not named), 1853 `enCcStrSRq` (`CC_STRSRQ`), 211 `enCcDualPortControl` (`CC_DUALPORTCONTROL`), 209 `enCcConfigSave` (`CC_CONFIGSAVE`). Structures: `CC_MSP1`, `CC_SIO`, `CC_IP`, `CC_OP`, `CC_RDR`, `CC_MP`, `CC_CP`, `CC_ACR` | `lib/HIDAero/4.7.1.41/HIDAeroWrap64.dll` |
 | Domain | `Scp.SyncStatus`, `PublishedVersion`, `AppliedVersion` exist but never change; `CanChangeScpNumber` depends on `SyncStatus` | `Domain/Entities/Scp.cs`, `Enums/Scps/ScpSyncStatus.cs` |
 | Door | One `Number` (0–63), `EntryReaderId`, optional `ExitReaderId`, `HeldOpenSeconds` (seconds) | `Domain/Entities/Door.cs`, `Scp.ReadersAndDoors.cs` |
 | Aggregate load | `GetForUpdateAsync` includes SIOs, points, readers, doors (split query) | `Infrastructure/Persistence/Features/Scps/ScpRepository.cs` |

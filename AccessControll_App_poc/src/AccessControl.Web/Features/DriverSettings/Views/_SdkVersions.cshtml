@@ -1,0 +1,40 @@
+@model DriverStartedDto?
+@{
+    // The HID Aero SDK the Gateway runs (spec §2.1): one package, named after its driver version, holding the native
+    // driver and the .NET wrapper. Reported by the Gateway at driver start from the files it loaded.
+    var sdk = Model?.Sdk;
+    var mismatch = sdk?.SdkVersion is { } package && Model!.DriverVersion != package;
+}
+
+<table class="sdk-table" aria-label="HID Aero SDK versions">
+    @if (sdk is null)
+    {
+        <tr>
+            <th scope="row">SDK version</th>
+            <td colspan="2" class="field-hint">@(Model is null ? "shown once the Gateway has started" : "reported at the next Gateway start")</td>
+        </tr>
+    }
+    else
+    {
+        <tr>
+            <th scope="row" title="AeroSdkVersion build setting — lib/HIDAero/&lt;version&gt;/ holds both DLLs below">SDK version</th>
+            @* <td class="sdk-table__version">@(sdk.SdkVersion ?? "unknown")</td>
+            <td class="sdk-table__file">
+                @if (mismatch)
+                {
+                    <span class="status-badge status-badge--warning" title="The running driver reports @Model!.DriverVersion">driver reports @Model!.DriverVersion</span>
+                }
+            </td> *@
+        </tr>
+        <tr>
+            <th scope="row">└ Native driver</th>
+            <td class="sdk-table__version" title="@sdk.DriverProductVersion">@(sdk.DriverFileVersion ?? "unknown")</td>
+            <td class="sdk-table__file" title="@sdk.DriverPath">HIDAeroNet64.dll</td>
+        </tr>
+        <tr>
+            <th scope="row">└ .NET wrapper</th>
+            <td class="sdk-table__version" title="Assembly version @sdk.WrapperAssemblyVersion">@(sdk.WrapperFileVersion ?? sdk.WrapperAssemblyVersion ?? "unknown")</td>
+            <td class="sdk-table__file" title="@sdk.WrapperPath">HIDAeroWrap64.dll</td>
+        </tr>
+    }
+</table>

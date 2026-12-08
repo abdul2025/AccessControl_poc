@@ -46,6 +46,7 @@ internal sealed class DriverLifetimeService(
                 settings.ReplyTimeoutMilliseconds,
                 settings.RetryIntervalMilliseconds,
                 DebugFile = driver.DebugFile,
+                driver.Sdk,
             });
         return Task.CompletedTask;
     }

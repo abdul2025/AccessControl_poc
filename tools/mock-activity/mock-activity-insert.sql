@@ -3,7 +3,7 @@ SET XACT_ABORT ON;
 -- MOCK activity log for SCP 1 'Building One' (12a4e548-…): one sandbox session, right after its latest publish.
 -- Markers: every DriverMessages.Summary starts with "[MOCK] "; every ControllerTransactions row has serial 900001+ and
 -- "mock":true in Detail. Remove with mock-activity-delete.sql.
--- Codes follow HID's AeroChat sample tables (Description.cs) and the wrapper's field / reply-type names (4.7.1.41).
+-- Codes follow HID's AeroChat sample tables (Description.cs) and the wrapper's field / reply-type names (HIDAeroWrap64 4.7.1.32, SDK package 4.7.1.41).
 DECLARE @scp uniqueidentifier = '12a4e548-de82-4cf2-6841-08df52e93a8a';
 -- The session starts 30 s after this controller's latest publish (so every row is named from that version) and is
 -- compressed to end about a minute before now.

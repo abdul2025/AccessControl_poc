@@ -10,7 +10,7 @@ Binding references: `docs/PROJECT_SPEC.md` §3.5 (reply handling: the reply loop
 loop: transactions persisted, last serial per controller, 303 to resume), §8.2 ("unknown types are persisted raw and
 logged, never dropped"), §5.3 (303 −2 after the first apply run); SDK Specification PLT-04238 B.5 §11.2 (transaction
 reporting), §11.8 (command 303), §11.10 (transaction bodies), §11.14 (transaction log status), driver debug functions
-(`scpDebugSetFile`); wrapper `HIDAeroWrap64.dll` 4.7.1.41 (field names below were read from the assembly by
+(`scpDebugSetFile`); wrapper `HIDAeroWrap64.dll` 4.7.1.32 (SDK package 4.7.1.41) (field names below were read from the assembly by
 reflection on 2026-12-07). The SDK specification is HID confidential: this plan cites it by section and uses its field
 names only.
 

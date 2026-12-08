@@ -7,7 +7,7 @@ namespace AccessControl.Application.Features.ControllerActivity;
 
 /// <summary>
 /// Readable source and meaning of a stored transaction. Source type values are the wrapper's <c>tranSrc</c> enum
-/// (HIDAeroWrap64 4.7.1.41, read from the assembly 2026-12-07); the Web cannot reference the wrapper, so they are copied
+/// (HIDAeroWrap64 4.7.1.32 from SDK package 4.7.1.41, read from the assembly 2026-12-07); the Web cannot reference the wrapper, so they are copied
 /// here. Source numbers are read back through the controller's published configuration
 /// (<see cref="ScpPointNumbering"/> for inputs and relays, door / exit ACR numbers for access points).
 /// </summary>

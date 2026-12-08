@@ -5,7 +5,7 @@ namespace AccessControl.Infrastructure.Aero.Messages;
 /// <summary>
 /// Picks a transaction's body from <c>SCPReplyMessage.tran</c> — one field per transaction type — and writes it as JSON
 /// (docs/plans/step-9a-part1-controller-activity-log.md §3.3). Types from the wrapper's <c>tranType</c> enum, fields from
-/// <c>SCPReplyTransaction</c> (HIDAeroWrap64.dll 4.7.1.41), bodies per SDK §11.10. A type without a body here (or one
+/// <c>SCPReplyTransaction</c> (HIDAeroWrap64.dll 4.7.1.32, SDK package 4.7.1.41), bodies per SDK §11.10. A type without a body here (or one
 /// the wrapper left empty) gives no detail; the transaction itself is still stored.
 /// </summary>
 internal static class TransactionDetailMapper

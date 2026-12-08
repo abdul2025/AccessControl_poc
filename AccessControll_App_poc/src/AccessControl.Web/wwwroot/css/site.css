@@ -649,3 +649,16 @@ body {
   border: 1px solid #e9ecef;
   border-radius: 0.4rem;
 }
+
+/* Gateway driver page: HID Aero SDK versions, between the "Configuration" eyebrow and the page title. */
+.sdk-table {
+  margin: 0.15rem 0 0.45rem;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.sdk-table th,
+.sdk-table td { padding: 0.05rem 0.9rem 0.05rem 0; text-align: left; vertical-align: baseline; }
+.sdk-table th { font-weight: 600; color: #495057; white-space: nowrap; }
+.sdk-table__version { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.sdk-table__file { color: #6c757d; }

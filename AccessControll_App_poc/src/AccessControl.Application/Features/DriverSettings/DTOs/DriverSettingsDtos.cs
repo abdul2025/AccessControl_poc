@@ -22,7 +22,24 @@ public sealed record DriverStartedDto(
     string ChannelSecurity,
     int Port,
     int ReplyTimeoutMilliseconds,
-    int RetryIntervalMilliseconds);
+    int RetryIntervalMilliseconds,
+    DriverSdkDto? Sdk = null);
+
+/// <summary>
+/// The HID Aero SDK the Gateway runs: one package, named after its driver version, holding the native driver and the
+/// .NET wrapper (both copied from <c>lib/HIDAero/&lt;AeroSdkVersion&gt;/</c> at build). Read by the Gateway at driver start
+/// from the files it loaded; every value is null on rows written before the Gateway reported it.
+/// </summary>
+/// <param name="SdkVersion">The <c>AeroSdkVersion</c> build setting the Gateway was built with.</param>
+/// <param name="DriverProductVersion">The native driver's product version text (it also carries "DLL_AES_VER = …").</param>
+public sealed record DriverSdkDto(
+    string? SdkVersion,
+    string? DriverPath,
+    string? DriverFileVersion,
+    string? DriverProductVersion,
+    string? WrapperPath,
+    string? WrapperFileVersion,
+    string? WrapperAssemblyVersion);
 
 /// <summary>What the Web knows about the Gateway's driver: the values of its last start and whether it still runs.</summary>
 public sealed record DriverStateDto(DriverStartedDto Started, DateTimeOffset LastHeartbeatAtUtc, DateTimeOffset? StoppedAtUtc)

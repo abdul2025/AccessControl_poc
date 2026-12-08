@@ -1,3 +1,4 @@
+using AccessControl.Application.Features.DriverSettings.DTOs;
 using AccessControl.Infrastructure.Aero.Commands;
 using HID.Aero.ScpdNet.Wrapper;
 using Microsoft.Extensions.Logging;
@@ -16,6 +17,9 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
 
     /// <summary>The driver's API version (e.g. 4.7.1.41) once started; <c>null</c> before.</summary>
     public string? DriverVersion { get; private set; }
+
+    /// <summary>The SDK package and the driver / wrapper files this process loaded; <c>null</c> before start.</summary>
+    public DriverSdkDto? Sdk { get; private set; }
 
     /// <summary>When commands 11, 19 and 12 were accepted; <c>null</c> while the driver is not started.</summary>
     public DateTimeOffset? StartedAtUtc { get; private set; }
@@ -53,6 +57,7 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
             var fileVersion = NativeDriverGuard.EnsureLoadable();
             var version = SCPDLL.scpGetDllVersion();
             LogDriverLoaded(logger, fileVersion, FormatPackedVersion(version));
+            Sdk = AeroSdkInfo.Read();
 
             if (!string.IsNullOrWhiteSpace(settings.DebugFilePath))
             {
@@ -109,7 +114,7 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
                 return;
             }
 
-            // 203's structure (CC_SCP_DOWN, SDK §3.5) is not in wrapper 4.7.1.41, so this is the one string command.
+            // 203's structure (CC_SCP_DOWN, SDK §3.5) is not in wrapper 4.7.1.32 (SDK package 4.7.1.41), so this is the one string command.
             // The trailing 0 is the SDK's dummy argument: a text command without an argument is discarded (§3.5.1);
             // HID's AeroChat sends "203 0" too.
             var accepted = SCPDLL.scpConfigCommand($"{(short)AeroCommand.Shutdown} 0");

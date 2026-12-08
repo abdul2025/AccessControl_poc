@@ -7,7 +7,7 @@ decision → transaction → Gateway → Card reads page* can be tested now, and
 
 Binding references: `docs/PROJECT_SPEC.md` §3.3 / §3.7 rule 9 (command outbox), §7.4 (card formats, card reads), §8.4
 (331 / 342 listed as "host-simulated card read"); SDK Specification PLT-04238 B.5 **§8.17 (command 331)**, **§8.24
-(command 342)**, §8.22 (command 339, keypad — not in scope); wrapper `HIDAeroWrap64.dll` 4.7.1.41. The SDK
+(command 342)**, §8.22 (command 339, keypad — not in scope); wrapper `HIDAeroWrap64.dll` 4.7.1.32 (SDK package 4.7.1.41). The SDK
 specification is HID confidential: this plan cites it by section and uses its field names only.
 
 ## 1. What HID defines (checked in the SDK and the wrapper, 2026-12-05)

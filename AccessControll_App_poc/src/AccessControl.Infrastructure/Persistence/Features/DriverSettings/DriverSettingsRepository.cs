@@ -24,7 +24,17 @@ internal sealed class DriverSettingsRepository(AccessControlDbContext dbContext)
                     state.ChannelSecurity,
                     state.Port,
                     state.ReplyTimeoutMilliseconds,
-                    state.RetryIntervalMilliseconds),
+                    state.RetryIntervalMilliseconds,
+                    state.SdkVersion == null && state.SdkDriverFileVersion == null && state.SdkWrapperAssemblyVersion == null
+                        ? null
+                        : new DriverSdkDto(
+                            state.SdkVersion,
+                            state.SdkDriverPath,
+                            state.SdkDriverFileVersion,
+                            state.SdkDriverProductVersion,
+                            state.SdkWrapperPath,
+                            state.SdkWrapperFileVersion,
+                            state.SdkWrapperAssemblyVersion)),
                 state.LastHeartbeatAtUtc,
                 state.StoppedAtUtc))
             .SingleOrDefaultAsync(cancellationToken);
@@ -55,6 +65,15 @@ internal sealed class DriverSettingsRepository(AccessControlDbContext dbContext)
         state.ReplyTimeoutMilliseconds = started.ReplyTimeoutMilliseconds;
         state.RetryIntervalMilliseconds = started.RetryIntervalMilliseconds;
 
+        var sdk = started.Sdk;
+        state.SdkVersion = Cut(sdk?.SdkVersion, GatewayDriverStateRecord.SdkVersionMaxLength);
+        state.SdkDriverPath = Cut(sdk?.DriverPath, GatewayDriverStateRecord.SdkPathMaxLength);
+        state.SdkDriverFileVersion = Cut(sdk?.DriverFileVersion, GatewayDriverStateRecord.SdkVersionMaxLength);
+        state.SdkDriverProductVersion = Cut(sdk?.DriverProductVersion, GatewayDriverStateRecord.SdkProductVersionMaxLength);
+        state.SdkWrapperPath = Cut(sdk?.WrapperPath, GatewayDriverStateRecord.SdkPathMaxLength);
+        state.SdkWrapperFileVersion = Cut(sdk?.WrapperFileVersion, GatewayDriverStateRecord.SdkVersionMaxLength);
+        state.SdkWrapperAssemblyVersion = Cut(sdk?.WrapperAssemblyVersion, GatewayDriverStateRecord.SdkVersionMaxLength);
+
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -68,4 +87,6 @@ internal sealed class DriverSettingsRepository(AccessControlDbContext dbContext)
                 cancellationToken);
 
     private static string Truncate(string value, int maxLength) => value.Length <= maxLength ? value : value[..maxLength];
+
+    private static string? Cut(string? value, int maxLength) => value is null ? null : Truncate(value, maxLength);
 }

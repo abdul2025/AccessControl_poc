@@ -1,7 +1,7 @@
 # AccessControll_poc — Project Specification
 
-> **Status:** Draft v0.3 · 2026-11-22 (2026-11-29: driver settings shown in the Web, §5.3; 2026-11-30: hardware review against the SDK — clearing removed objects §3.7 rule 3a, 308 after 115 §6.1, OSDP Secure Channel linking §7.1, reader terminal rules §7.1, door inputs never monitored §6.4, first outbox command §3.3) — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
-> **Scope:** Proof of concept — use the HID Aero SDK to **establish** a connection with, **configure**, and **communicate** with an HID Aero **X1100** controller driving a **VL70LF** reader.
+> **Status:** Draft v0.3 · 2026-11-22 (2026-12-08: VL70LF identified as the HID Amico face-recognition reader; face enrolment added as step 12 — §1.3, §2, §3.2, §3.5, §3.6, §7.7, §10, §11, §12; 2026-11-29: driver settings shown in the Web, §5.3; 2026-11-30: hardware review against the SDK — clearing removed objects §3.7 rule 3a, 308 after 115 §6.1, OSDP Secure Channel linking §7.1, reader terminal rules §7.1, door inputs never monitored §6.4, first outbox command §3.3) — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
+> **Scope:** Proof of concept — use the HID Aero SDK to **establish** a connection with, **configure**, and **communicate** with an HID Aero **X1100** controller driving a **VL70LF** reader (HID Amico face-recognition reader, §2).
 > This document is the binding reference for all work in this repository. When code and this spec disagree, fix one of them explicitly — never silently.
 
 ---
@@ -42,6 +42,8 @@ Requirements from the workshops that this POC must prove are technically achieva
 
 Visitor management, attendance rules, ERP/Fusion/TeamSmart/Yaqeen/Elm integrations, IDCube migration, mobile credentials, bench testing of SIO expansion boards (X100/X200/X300 — they can be configured in the MVC since step 3a and are compiled like the internal SIO, but no board is on the bench; 2026-12-06), anti-passback, elevator control, OSDP file transfer (reader firmware update).
 
+**Face recognition is in scope** (decided 2026-12-08) as build step 12 (§3.6, §7.7): faces enrolled on the VL70LF, matched by the reader, access decided by the controller on the person's card number. Mobile credentials stay out of scope.
+
 ---
 
 ## 2. Hardware and software baseline
@@ -49,9 +51,9 @@ Visitor management, attendance rules, ERP/Fusion/TeamSmart/Yaqeen/Elm integratio
 | Item | Value | Notes |
 |---|---|---|
 | Controller (SCP) | HID Aero **X1100** (X1100A / X1100C) | Internal SIO: 2 reader ports, 7 inputs, 4 outputs (SIO model **196**). Max per SCP: 64 readers/doors, 615 inputs, 388 outputs. |
-| Reader | **VL70LF** (model list in the MVC: **VL70LF**, **HID Signo** — `ReaderModel`, 2026-11-26; Signo is the only reader the HID Aero installation guides show, for both OSDP and Wiegand wiring) | ⚠ Not described in the HID document set. Interface (OSDP vs Wiegand), OSDP address/baud, keypad, and card technology are **open items** (§12). Spec assumes **OSDP over RS-485** as the target, Wiegand as fallback. |
+| Reader | **VL70LF** (model list in the MVC: **VL70LF**, **HID Signo** — `ReaderModel`, 2026-11-26; Signo is the only reader the HID Aero installation guides show, for both OSDP and Wiegand wiring) | **Identified 2026-12-08:** the VL70LF is the **HID Amico 7" biometric face-recognition reader** (part VL70LF-000-0000; 3.5" sibling VL35LF; North American launch July 2026). Not in the HID Aero document set; described by HID user guide **PLT-07752** and the Amico datasheet. Documented: **OSDP v2** on one RS-485 port (shared with the External Access Module) with a setting that allows only a secure OSDP channel, native Wiegand, **PoE power only** (not powered from the X1100 reader port), its **own face database** (50,000 faces; 100,000 licensed), a **REST API** offered by HID to partner software, cards (Seos, iCLASS, MIFARE, DESFire, Prox), PIN, QR, HID Mobile Access. Spec keeps **OSDP over RS-485** as the target, Wiegand as fallback. **Unconfirmed:** that it works with Aero, and what it sends on a face match (§12 items 1, 24). Sources: [PLT-07752 user guide](https://www.assaabloy.com/tw/zh-tw/content-fragments/products/biometric-facial-recognition-readers/hid-amico-biometric-facial-recognition-readers/product-assets/PLT-07752%20A.2%20-%20HID%20Amico%20Biometric%20Readers%20VL35LF%20and%20VL70LF%20User%20Guide.pdf), [datasheet](https://www.assaabloy.com/tw/zh-tw/content-fragments/products/biometric-facial-recognition-readers/hid-amico-biometric-facial-recognition-readers/product-assets/pacs-amico-facial-recognition-reader-ds-en_1.pdf), [launch, SecurityInfoWatch 2026-07-16](https://www.securityinfowatch.com/access-identity/access-control/product/55391362/hid-global-hid-expands-biometric-access-portfolio-with-north-american-launch-of-amico-facial-recognition-readers); capacities and PoE from a reseller page ([CSPL](https://csplsoftware.com/hid-amico-technical-specifications.php), lower confidence). |
 | Driver (native) | `HIDAeroNet64.dll` | **In use: 4.7.1.41** (`lib/HIDAero/4.7.1.41/`). Target: 4.8.1.3 from `HID Doc/Extracted/Driver/Driver/HID_aero_4_8_1_3.zip` — every file in it is password-protected (§12). |
-| .NET wrapper | `HIDAeroWrap64.dll` | **In use: 4.7.1.32**, targets **netstandard 2.0**. Namespace `HID.Aero.ScpdNet.Wrapper`. |
+| .NET wrapper | `HIDAeroWrap64.dll` | **In use: 4.7.1.32**, targets **netstandard 2.0**. Namespace `HID.Aero.ScpdNet.Wrapper`. Driver and wrapper ship together as one SDK package, named after the driver version (here **4.7.1.41**; build setting `AeroSdkVersion`). Since 2026-12-08 the Gateway reports the package, both file versions and the loaded paths at every driver start (`GatewayDriverStates.Sdk*`, migration `AddDriverSdkVersions`); the Gateway driver page shows them under "Configuration", with a warning when the running driver differs from the package. |
 | Host OS / arch | **Windows x64 only** | Driver is a native Windows DLL. Every project that loads it must target `x64`, and the DLLs must sit next to the executable (Copy to Output Directory). |
 | Host framework | .NET 10, ASP.NET Core | Per `.claude/skills/code-style`. |
 | Controller config UI | X1100 Configuration Manager (web) | Default `admin` / `password` after toggling DIP 1. **Must be changed** on first use. |
@@ -128,8 +130,9 @@ AccessControll_poc/                  repository root
   AccessControl.Application/         -> Domain
   AccessControl.Infrastructure/      -> Application, Domain      EF Core, SQL Server, auditing (portable, AnyCPU)
   AccessControl.Infrastructure.Aero/ -> Application, Domain      ONLY project that references HIDAeroWrap64 (x64)
+  AccessControl.Infrastructure.Amico/ -> Application, Domain     VL70LF (HID Amico) REST client — planned, step 12; not created yet
   AccessControl.Web/                 -> Application, Infrastructure                 MVC admin + monitoring UI
-  AccessControl.Gateway/             -> Application, Infrastructure, Infrastructure.Aero
+  AccessControl.Gateway/             -> Application, Infrastructure, Infrastructure.Aero (+ Infrastructure.Amico from step 12)
                                         Worker Service, x64, runs as Windows Service
 ```
 
@@ -137,6 +140,7 @@ Dependency rules (in addition to code-style §1):
 - `Web` **must not** reference `Infrastructure.Aero` → it never loads the driver and can run anywhere.
 - `Application` defines hardware ports; it never sees Aero types, command numbers or `CC_*` structures.
 - `Api` host is **not** built for the POC; add it later for ERP / IDM / visitor integrations (code-style Api rules apply).
+- **Readers with their own database (VL70LF, step 12):** the Gateway is the only host that talks to them, because it sits on the same network as the controllers and readers. Web writes intent ("enrol face of person X", "remove person X") to the existing `ControllerCommands` outbox, as for controller commands; the Gateway sends it to every VL70LF through `Infrastructure.Amico`. `Application` defines the reader port; it never sees Amico API types.
 
 ### 3.3 Runtime flow
 
@@ -230,6 +234,7 @@ AccessControl.Web/
 7. **Time.** Controller timestamps are **UTC epoch seconds**. Store as `DateTimeOffset …AtUtc`; convert for display only. Use `TimeProvider` in host code.
 8. Native-DLL failures (DllNotFound, BadImageFormat) must fail fast at startup with a clear message (x86/x64 mismatch is the usual cause).
 9. Only `AccessControl.Infrastructure.Aero` references the wrapper; only `AccessControl.Gateway` loads it. Exactly one Gateway instance per controller estate (it owns TCP 3001).
+10. Only `AccessControl.Infrastructure.Amico` calls the VL70LF REST API; only `AccessControl.Gateway` loads it (step 12). Face photos never travel through the controller or the driver.
 
 ### 3.6 Build order
 
@@ -251,6 +256,7 @@ Each step is finished across all layers and builds cleanly before the next (code
 | 9 | **Access events** (live list, filters) — **9a part 1 ✅ code (2026-12-07), bench pending:** controller activity log (`docs/plans/step-9a-part1-controller-activity-log.md`): every transaction in `ControllerTransactions` (type, code, serial, source, the type's fields as JSON; unique per controller + serial + time) and every other driver reply plus the Gateway's own notes in `DriverMessages` (connection, ID report, acceptance, command status / NAK / unanswered, transaction log status, serial gap, status replies, driver start / stop); written by one batched background writer in the Gateway (reply loop never waits for SQL); `/ControllerActivity` page (two tabs, filters, live page 1), *Latest driver messages* on the Gateway driver page, links from the workspace Live status; driver debug file in Development. Part 2 (classification, alarms, Events page): `docs/plans/step-9a-events-and-alarms.md` | granted/denied, door alarms | §8.2 |
 | 10 | **Door commands** (unlock, mode, LED) | 311 / 308 / 315 via outbox | §8.4 |
 | 11 | Bench checklist | POC sign-off | §11 |
+| 12 | **Face enrolment (VL70LF)** — added 2026-12-08, **not started**: needs step 8 (a face is linked to the person's card number) and the answers to §12 items 24–26. Delivers: photo capture / upload with recorded consent, `Infrastructure.Amico` REST client, Gateway sync of people + faces to every VL70LF through the outbox, enrolment status per person and reader, removal on suspend / delete, reader health. The detailed plan (`docs/plans/step-12-face-enrolment-vl70lf.md`) is written once the VL70LF REST API documentation is available — not before | faces recognised at the VL70LF, decided by the X1100 | §7.7 |
 
 Steps 2–10 each touch Web + Application + Infrastructure; steps 1, 4–8, 10 also add command builders in Infrastructure.Aero. Steps 5–7 use the same publish pattern as step 4.
 
@@ -451,7 +457,7 @@ X1100 / X1100C meaning (install guides step 6; bit 3 = switch 4 is assumed, the 
 cards stored / capacity, clock offset vs the Gateway, hardware version (`device_ver`) and driver SCP ID. Rows stored
 before that migration show "not recorded yet" (hardware version 0) until the next call-in; a linked row is no longer
 refreshed, so it keeps the values from before it was linked. Not
-available: the controller's IP (no reply carries it) and `hardware_id` (not in wrapper 4.7.1.41). Editing them in the Web
+available: the controller's IP (no reply carries it) and `hardware_id` (not in wrapper 4.7.1.32). Editing them in the Web
 (option A: database-owned values, restart banner) is deferred. `Aero:Port` is limited to 1–32767 because command 12
 `cPort` is a `short`.
 
@@ -712,6 +718,27 @@ Max 8 formats per ACR; each facility code is a separate format.
 - **8304** add/update card (requires firmware ≥ 1.30.0 and driver ≥ 4.7.1.32; otherwise 5304). Fields follow the 1105 layout.
 - **3305** delete card, **1709** read card record, **3323** use limit, **343** card cleanup.
 - Suspension = clear active flag or set deactivation time; replacement = new issue code (one active card per employee — MoM).
+- A **face** (§7.7) is an extra way to present a person's card, not a separate credential: it is enrolled against the person's card number and is suspended, replaced and deleted together with that card.
+
+### 7.7 Face recognition — VL70LF (step 12, added 2026-12-08)
+
+The X1100 decides only on card numbers; it knows nothing about faces. Intended flow (**inference** from the VL70LF documents — to be confirmed on the bench, §12 item 24):
+
+```
+Web ──(cardholder + card number)──► outbox ──► Gateway ──8304──► X1100          (step 8, unchanged)
+Web ──(person + face photo + same card number)──► outbox ──► Gateway ──REST──► every VL70LF (own face database)
+
+Face shown ─► VL70LF matches ─► sends that person's card number over OSDP ─► X1100 grants / denies ─► transaction ─► Gateway
+```
+
+Rules:
+
+1. **Unchanged:** reader 112 (OSDP), ACR 115, card formats 1102 (the format the VL70LF sends on a match must be defined — §7.4), access levels, cards 8304, transactions. A face match must produce the same 5:x / 6:x transactions as a card.
+2. **One card number per person** is the link between our cardholder, the controller's card record and the reader's face record. Enrolling a face needs an active card number (step 8).
+3. **Every VL70LF holds every enrolled person** unless §12 item 25 shows a reason to filter by access level; access is still decided by the controller.
+4. **Sync, not trust:** the Gateway keeps an enrolment status per person and reader (pending / enrolled / failed / removed) and re-sends after a reader comes back; suspend / delete removes the face from every reader first, then the card.
+5. **No new controller commands.** Face data never goes to the controller or the driver (§3.5 rule 10).
+6. Biometric handling follows §10.
 
 ---
 
@@ -794,6 +821,12 @@ Minimum tables for the POC: `Sites` ✅, `Scps` ✅ (connection mode, serial, IP
 - SIO ↔ SCP traffic is AES-encrypted by default.
 - Change the controller's default web credentials; never commit controller passwords, IPs of production sites, or certificates. Use user-secrets / environment variables (`Aero__…`).
 - The HID SDK specification is **HID confidential (NDA)**: do not publish it, its text, or the driver package outside the project.
+- **Biometric data (face recognition, step 12)** — project rules, not legal advice; the legal basis and retention period are §12 item 26:
+  - record the person's **consent** (who, when, consent text version) before a face is enrolled; no consent → no face;
+  - face photos are kept **only as long as needed** to enrol the readers, encrypted when stored, and deleted after enrolment unless item 26 decides otherwise;
+  - only specific roles may capture or view photos; every view, enrolment and deletion is audited;
+  - when a person is deleted or leaves, the face is removed from **every** VL70LF and the removal is confirmed per reader;
+  - the VL70LF REST credentials are secrets (user-secrets / environment variables), never committed; use HTTPS to the reader where it supports it.
 
 ---
 
@@ -812,6 +845,9 @@ Minimum tables for the POC: `Sites` ✅, `Scps` ✅ (connection mode, serial, IP
 | 9 | Door held open > `dc_held` | 9:x with held-open status |
 | 10 | Unplug network 5 min, swipe cards, reconnect | buffered transactions received once, in order |
 | 11 | Reboot controller | host reconnects and reconfigures without manual action |
+| 12 | VL70LF face match (step 12) — enrolled face | the person's card number arrives as a 5:x / 6:x transaction like a card; granted; strike operates |
+| 13 | VL70LF — unknown face | what the reader shows and whether anything reaches the controller (no card number expected) — record it |
+| 14 | VL70LF — person suspended / deleted | face removed from every reader; the face is no longer matched and the card is denied |
 
 Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Extracted/Tools/Tools`), AeroChat sample.
 
@@ -821,7 +857,10 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | **VL70LF** datasheet: OSDP or Wiegand, OSDP address/baud/Secure Channel support, keypad, LED/buzzer, card technologies and output format | SANS / NERA |
+| 1 | **VL70LF** details — **partly answered 2026-12-08** (§2: HID Amico face reader, OSDP v2 + Secure Channel setting, Wiegand, PoE, PIN keypad on screen, card technologies; HID user guide PLT-07752). Still open: OSDP address / baud range, LED / buzzer control from the controller, and the **output format** (bit length, layout) for a card and for a face match | SANS / NERA / HID |
+| 24 | **VL70LF with Aero and face-match output** (added 2026-12-08): (a) does HID support the VL70LF on Aero X1100 over OSDP (no public statement found)? (b) on a face match, does it send the enrolled person's card number, in which format / bit length, and does that fit our 4-byte card number (§6.3)? (c) is face + card / face + PIN done in the reader, and how does that relate to the ACR `default_mode` (§7.3)? (d) what does the controller receive for an unknown face? | HID / NERA on receipt |
+| 25 | **VL70LF REST API** (added 2026-12-08): documentation, how partners obtain it (HID says it offers a free REST API to partner software), authentication, endpoints to add / update / remove a person with face photo and card number, photo requirements, limits, events back (enrolled / failed), capacity (50,000 faces, 100,000 licensed), template-on-card option, HTTPS. **Step 12's plan waits for this** | HID / SANS |
+| 26 | **Biometric data policy** (added 2026-12-08): applicable law and legal basis, consent text, photo retention period after enrolment, who may capture / view, how long reader-side face records stay after a person leaves | SANS Security / legal |
 | 2 | Controller variant and firmware (X1100A vs X1100C; ≥ 1.30.0 for cmd 8304) | NERA on receipt |
 | 3 | Bench wiring: which inputs/outputs are door contact, REX, strike | NERA |
 | 4 | Sample cards and their bit layouts / facility codes | SANS |

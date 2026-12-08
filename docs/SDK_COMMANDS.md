@@ -6,7 +6,7 @@
 | **Scope** | Every SDK command the POC sends or plans to send to the HID Aero driver / X1100, with what it does and the values we use |
 | **Binding reference** | `docs/PROJECT_SPEC.md` (§5 startup, §6 configuration, §7 access control, §8 status / control) |
 | **Detail** | Translation rules: [`plans/step-4-sdk-commands.md`](plans/step-4-sdk-commands.md) §6 · Lifecycle: [`plans/configuration-lifecycle-explained.md`](plans/configuration-lifecycle-explained.md) |
-| **Sources** | HID Aero SDK Specification PLT-04238 (HID confidential — paraphrased here, never quoted) · Getting Started guide ch. 03–05 · HID `aero_config_files` samples · AeroChat sample · wrapper `HIDAeroWrap64.dll` 4.7.1.41 |
+| **Sources** | HID Aero SDK Specification PLT-04238 (HID confidential — paraphrased here, never quoted) · Getting Started guide ch. 03–05 · HID `aero_config_files` samples · AeroChat sample · wrapper `HIDAeroWrap64.dll` 4.7.1.32 (SDK package 4.7.1.41) |
 
 **Status legend:** ✅ sent by the Gateway today · 🧪 built and shown on the Commands page, sent from milestone 4c ·
 ⏳ planned (step / milestone named) · ⛔ deliberately not used.
