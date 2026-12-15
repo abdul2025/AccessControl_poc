@@ -21,3 +21,6 @@ appsettings.*.local.json
 # Research reports and notes (paraphrase HID-confidential documents; local only)
 /reports/
 /research_notes/
+
+# Text extracted from the HID PDFs (SDK specification is HID confidential; local only)
+/docs/hid-text/

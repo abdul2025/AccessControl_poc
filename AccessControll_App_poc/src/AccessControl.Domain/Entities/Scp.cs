@@ -404,7 +404,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
         return Result.Success();
     }
 
-    private static bool IsValidHost(string host) =>
+    public static bool IsValidHost(string host) =>
         IPAddress.TryParse(host, out _) || Uri.CheckHostName(host) == UriHostNameType.Dns;
 
     private static Result Invalid(string message) => Result.Failure(ValidationErrorCode, message);

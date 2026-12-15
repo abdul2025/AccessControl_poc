@@ -69,6 +69,12 @@ internal sealed class ScpConnectionStateRecord
     public string? FirmwareVersion { get; set; }
     public string? MacAddress { get; set; }
     public int? ReportedScpId { get; set; }
+
+    /// <summary>
+    /// Serial from the ID report of the accepted session. For an IP Server record without a serial, the first one
+    /// pins the identity: a different controller at that address is not accepted (step 4e).
+    /// </summary>
+    public int? ReportedSerialNumber { get; set; }
     public double? ClockOffsetSeconds { get; set; }
     public DateTimeOffset? LastIdReportAtUtc { get; set; }
 

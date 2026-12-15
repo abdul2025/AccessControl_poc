@@ -1,0 +1,51 @@
+@model ScpSelectViewModel
+@using AccessControl.Web.Features.DriverSettings
+@{
+    var isModal = ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true;
+}
+
+@* Step 1 of adding a controller: choose the physical controller. Step 2 is the Create form. *@
+<div class="modal-header">
+    <div>
+        <p class="eyebrow">Controllers</p>
+        <h2 class="modal-title" id="scp-select-title">Select an available controller</h2>
+    </div>
+    <partial name="_FormCloseButton" />
+</div>
+<div class="modal-body">
+    <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+    @if (Model.Controllers.Count == 0)
+    {
+        <div class="empty-state">
+            <p class="empty-state__title">No available controller.</p>
+            <p class="empty-state__hint">
+                An IP Client controller appears by itself when it calls the Gateway. An IP Server controller has to be
+                connected by its address first.
+            </p>
+        </div>
+    }
+    else
+    {
+        <ul class="select-list">
+            @foreach (var controller in Model.Controllers)
+            {
+                <li>
+                    <a class="select-list__item" asp-action="Create" asp-route-pendingId="@controller.Id" asp-route-siteId="@Model.SiteId" data-modal>
+                        <span>
+                            <strong>Serial @controller.SerialNumber</strong>
+                            <span class="cell-sub">@controller.DeviceName · firmware @controller.FirmwareVersion · <code>@controller.MacAddress</code></span>
+                        </span>
+                        <span class="select-list__mode">
+                            @ScpLabels.ToLabel(controller.ConnectionMode)
+                            <span class="cell-sub">@(controller.Address ?? $"stored SCP ID {controller.ReportedScpId}")</span>
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+</div>
+<div class="modal-footer">
+    <a class="button button--secondary" asp-action="Index" data-bs-dismiss="@(isModal ? "modal" : null)">Cancel</a>
+    <a class="button button--secondary" asp-controller="DriverSettings" asp-action="Index" asp-fragment="@DriverSettingsController.AvailableControllersFragment">Open available controllers</a>
+</div>

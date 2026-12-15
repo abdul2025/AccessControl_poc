@@ -1,0 +1,7 @@
+@model ConnectFormViewModel
+@{ ViewData["Title"] = "Connect IP Server controller"; }
+
+@* Full-page fallback when JavaScript is unavailable; the same form opens in a modal otherwise. *@
+<section class="form-card form-card--page" aria-labelledby="connect-form-title">
+    <partial name="_ConnectForm" model="Model" />
+</section>

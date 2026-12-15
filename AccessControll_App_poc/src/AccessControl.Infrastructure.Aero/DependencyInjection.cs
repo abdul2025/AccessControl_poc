@@ -23,10 +23,13 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .Validate(options => options.IsIpClientIdRangeValid,
                 $"{AeroOptions.SectionName}:{nameof(AeroOptions.IpClientIdRangeHigh)} - {nameof(AeroOptions.IpClientIdRangeLow)} + 1 must exceed {nameof(AeroOptions.MaxControllers)} (SDK command 19).")
+            .Validate(options => options.ChannelId < options.MaxControllers,
+                $"{AeroOptions.SectionName}:{nameof(AeroOptions.ChannelId)} must be below {nameof(AeroOptions.MaxControllers)}: IP Server channels are numbered from 1 up to it (step 4e).")
             .ValidateOnStart();
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<AeroDriver>();
+        services.AddSingleton<IpServerConnections>();
         services.AddSingleton<PendingCommandRegistry>();
         services.AddSingleton<AeroCommandWriter>();
         services.AddSingleton<AeroMessagePump>();

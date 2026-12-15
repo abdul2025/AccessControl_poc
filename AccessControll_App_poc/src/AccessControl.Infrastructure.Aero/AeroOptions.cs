@@ -58,6 +58,18 @@ public sealed class AeroOptions
 
     public bool IsIpClientIdRangeValid => IpClientIdRangeHigh - IpClientIdRangeLow + 1 > MaxControllers;
 
+    /// <summary>
+    /// Command 12 <c>cType</c> of each IP Server channel (SDK §5.3; step 4e): 4 = TLS if the controller offers it,
+    /// 260 = TLS required, 516 = certificate verification, 772 = both, 1284 = mutual TLS. The IP Client values are not
+    /// valid here.
+    /// </summary>
+    [AllowedValues(4, 260, 516, 772, 1284)]
+    public int IpServerChannelType { get; set; } = 4;
+
+    /// <summary>Command 12 <c>timer2</c> of an IP Server channel: how often the driver redials (SDK: 10000–20000 ms).</summary>
+    [Range(1000, 300000)]
+    public int IpServerRetryIntervalMilliseconds { get; set; } = 15000;
+
     /// <summary>Seconds to wait for a command status reply before a posted command is reported as unanswered.</summary>
     [Range(5, 300)]
     public int CommandStatusTimeoutSeconds { get; set; } = 30;

@@ -22,7 +22,7 @@
             <partial name="_SdkVersions" model="state?.Started" />
             <h1 id="driver-title">Gateway driver</h1>
         </div>
-        <p class="field-hint driver-refresh" aria-live="off">Refreshes every @((int)DriverSettingsViewModel.RefreshInterval.TotalSeconds) s</p>
+        <p class="field-hint driver-refresh" aria-live="off">Refreshes every @((int)Model.PageRefreshInterval.TotalSeconds) s</p>
     </div>
 
     <div class="status-hero status-hero--@tone" role="status">
@@ -194,6 +194,6 @@
             if (document.visibilityState === "visible" && !busy) {
                 location.reload();
             }
-        }, @((int)DriverSettingsViewModel.RefreshInterval.TotalMilliseconds));
+        }, @((int)Model.PageRefreshInterval.TotalMilliseconds));
     </script>
 }

@@ -26,11 +26,28 @@ public interface IScpProvisioningRepository
     /// <summary>Tracked; null when the serial never called in before.</summary>
     Task<PendingScp?> GetPendingBySerialAsync(int serialNumber, CancellationToken cancellationToken);
 
+    /// <summary>Tracked; null when the row was removed.</summary>
+    Task<PendingScp?> GetPendingByIdAsync(Guid id, CancellationToken cancellationToken);
+
     void AddPending(PendingScp pending);
 
-    /// <summary>Creates or updates the controller's connection state: online, identity, session's driver ID, matched at.</summary>
+    void RemovePending(PendingScp pending);
+
+    Task<IReadOnlyList<PendingIpServerDto>> ListPendingIpServersAsync(CancellationToken cancellationToken);
+
+    /// <summary>IP Server records with an address, ordered by SCP number.</summary>
+    Task<IReadOnlyList<IpServerTargetDto>> ListIpServerTargetsAsync(CancellationToken cancellationToken);
+
+    /// <summary>The IP Server record with its own serial and the serial reported at its first acceptance; null if gone.</summary>
+    Task<IpServerIdentityDto?> GetIpServerIdentityAsync(Guid scpId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Creates or updates the controller's connection state: online, identity, session's driver ID, matched at, and the
+    /// reported serial.
+    /// </summary>
     Task RecordConnectedAsync(
         Guid scpId,
+        int serialNumber,
         ControllerIdentity identity,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);

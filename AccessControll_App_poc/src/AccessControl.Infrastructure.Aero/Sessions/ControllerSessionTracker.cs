@@ -65,5 +65,11 @@ public sealed class ControllerSessionTracker
         return claimed;
     }
 
+    /// <summary>The host removed the connection itself (IP Server 208): the next online status starts a new session.</summary>
+    public void MarkOffline(int scpNumber) => _sessions[scpNumber] = new SessionState(Online: false, AcceptanceStarted: false);
+
+    /// <summary>The driver last reported this SCP online.</summary>
+    public bool IsOnline(int scpNumber) => _sessions.TryGetValue(scpNumber, out var state) && state.Online;
+
     private sealed record SessionState(bool Online, bool AcceptanceStarted);
 }

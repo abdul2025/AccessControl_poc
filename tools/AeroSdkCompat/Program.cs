@@ -5,6 +5,7 @@
 //   dotnet run -- --listen             also open the IP Client channel (44, port 3001) and wait for an X1100
 //   dotnet run -- --listen --accept    additionally send 1107 when the ID report arrives (keeps the controller connected)
 //   dotnet run -- --seconds 10         stop the pump automatically after 10 s instead of waiting for a key
+//   dotnet run -- --ipserver 192.168.0.251   IP Server: 12 / 1013 / 207 to that address (SCP 9998, channel 1), then 208 / 015 / 014
 //   dotnet run -p:AeroSdkVersion=4.8.1.3 -- ...   test another driver build from lib/HIDAero/<version>/
 //
 // Command values follow docs/PROJECT_SPEC.md §5.3 / §6.3.
@@ -138,6 +139,30 @@ if (options.Listen)
     });
 }
 
+// 6b. IP Server (step 4e): the same structures the Gateway posts — 12 (cType 4) → 1013 (CC_NEWSCP_LN) → 207. The driver then
+// dials the controller every 15 s; CommStatus replies show whether it answers.
+const short ProbeIpServerScp = 9998;
+const short ProbeIpServerChannel = 1;
+var ipServerAttached = false;
+if (options.IpServerHost is { } ipServerHost)
+{
+    ipServerAttached = Run("IP Server cmds 12 / 1013 / 207 (structures)", () =>
+    {
+        Post(enCfgCmnd.enCcCreateChannel, new CC_CHANNEL
+        {
+            nChannelId = ProbeIpServerChannel, cType = 4, cPort = 0, baud_rate = 0, timer1 = 3000, timer2 = 15000, cModemId = null!, cRTSMode = 0,
+        });
+        Post(enCfgCmnd.enCcCreateScpLn, new CC_NEWSCP_LN
+        {
+            nSCPId = ProbeIpServerScp, address = 0, nCommAccess = 4 + 256, e_max = 3, poll_delay = 5000,
+            cCommString = Chars(ipServerHost, 128), cPswdString = Chars("", 16), offline_time = 15000,
+            nAltPortEnable = 0, nAltPortCommAccess = 0, nAltPortE_max = 0, nAltPortPoll_delay = 0, cAltPortCommString = Chars("", 128),
+        });
+        Post(enCfgCmnd.enCcAttachScp, new CC_ATTACHSCP { nSCPId = ProbeIpServerScp, nChannelId = ProbeIpServerChannel, nToAltPort = 0 });
+        return $"SCP {ProbeIpServerScp} on channel {ProbeIpServerChannel} dialling \"{ipServerHost}\"";
+    });
+}
+
 // 7. Message pump: GetMessage marshals the large SCPReply union — the riskiest part for .NET (Core) compatibility.
 var stopHint = options.AutoStopSeconds > 0
     ? $"stops automatically after {options.AutoStopSeconds}s (or press Q / Esc / Ctrl+C)"
@@ -196,6 +221,20 @@ if (options.Listen)
         : "No ID report received (no controller connected, or controller not configured for IP Client to this host)");
 }
 
+if (ipServerAttached)
+{
+    Run("IP Server cmds 208 / 015 / 014 (remove)", () =>
+    {
+        Post(enCfgCmnd.enCcDetachScp, new CC_ATTACHSCP { nSCPId = ProbeIpServerScp, nChannelId = ProbeIpServerChannel, nToAltPort = 0 });
+        Post(enCfgCmnd.enCcDeleteScp, new CC_NEWSCP
+        {
+            nSCPId = ProbeIpServerScp, cCommString = Chars("", 32), cPswdString = Chars("", 16), cAltPortCommString = Chars("", 32),
+        });
+        Post(enCfgCmnd.enCcDeleteChannel, new CC_CHANNEL { nChannelId = ProbeIpServerChannel, cModemId = null! });
+        return "Detached, SCP and channel deleted";
+    });
+}
+
 // 8. Shutdown (command 203)
 Run("Shutdown cmd 203", () =>
 {
@@ -214,6 +253,21 @@ int Summarize()
         ? $"RESULT: COMPATIBLE — all {results.Count} checks passed."
         : $"RESULT: {failed} of {results.Count} checks failed.");
     return failed == 0 ? 0 : 1;
+}
+
+static void Post(enCfgCmnd command, IConfigCommand payload)
+{
+    if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
+    {
+        throw new InvalidOperationException($"{command} refused by the driver. Post error: {SCPDLL.scpGetPostError()}");
+    }
+}
+
+static char[] Chars(string value, int length)
+{
+    var chars = new char[length];
+    value.CopyTo(0, chars, 0, Math.Min(value.Length, length - 1));
+    return chars;
 }
 
 static bool StopKeyPressed()
@@ -254,7 +308,8 @@ static void AcceptController(int scpId)
 }
 
 /// <param name="AutoStopSeconds">0 = run the message pump until the user stops it.</param>
-internal sealed record ProbeOptions(bool Listen, bool Accept, int AutoStopSeconds)
+/// <param name="IpServerHost">1013 address string ("192.168.0.251", or "192.168.0.251.3333" for another port); null = no IP Server test.</param>
+internal sealed record ProbeOptions(bool Listen, bool Accept, int AutoStopSeconds, string? IpServerHost)
 {
     public static ProbeOptions Parse(string[] args)
     {
@@ -265,6 +320,9 @@ internal sealed record ProbeOptions(bool Listen, bool Accept, int AutoStopSecond
             autoStopSeconds = seconds;
         }
 
-        return new ProbeOptions(args.Contains("--listen"), args.Contains("--accept"), autoStopSeconds);
+        var ipServerIndex = Array.IndexOf(args, "--ipserver");
+        var ipServerHost = ipServerIndex >= 0 && ipServerIndex + 1 < args.Length ? args[ipServerIndex + 1] : null;
+
+        return new ProbeOptions(args.Contains("--listen"), args.Contains("--accept"), autoStopSeconds, ipServerHost);
     }
 }

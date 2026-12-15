@@ -1,0 +1,40 @@
+@model ConnectFormViewModel
+@{
+    var isModal = ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true;
+}
+
+<form asp-action="Connect" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Available controllers</p>
+            <h2 class="modal-title" id="connect-form-title">Connect IP Server controller</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+
+        <div class="form-grid">
+            <div class="form-field">
+                <label asp-for="IpAddress"></label>
+                <input asp-for="IpAddress" autocomplete="off" placeholder="192.168.0.251" aria-describedby="connect-ip-hint" />
+                <span id="connect-ip-hint" class="field-hint">As set on the controller (factory default 192.168.0.251).</span>
+                <span asp-validation-for="IpAddress" class="field-error"></span>
+            </div>
+            <div class="form-field">
+                <label asp-for="Port"></label>
+                <input asp-for="Port" type="number" min="1" max="65535" aria-describedby="connect-port-hint" />
+                <span id="connect-port-hint" class="field-hint">The controller's Host Comm port (default @AccessControl.Domain.Entities.Scp.DefaultPort).</span>
+                <span asp-validation-for="Port" class="field-error"></span>
+            </div>
+        </div>
+        <p class="field-hint">
+            The Gateway connects, reads the serial, model, firmware and stored SCP ID from the controller, and disconnects.
+            Nothing is configured on it. You create the controller from the list afterwards.
+        </p>
+    </div>
+    <div class="modal-footer">
+        <a class="button button--secondary" asp-controller="DriverSettings" asp-action="Index" asp-fragment="available-controllers" data-bs-dismiss="@(isModal ? "modal" : null)">Cancel</a>
+        <button type="submit" class="button button--primary">Connect</button>
+    </div>
+</form>

@@ -8,14 +8,14 @@
     };
 }
 
-@* Actions (Link, Reject, Restore) belong to PendingScpsController; they come back here afterwards. *@
+@* Actions (Connect, Link, Reject, Restore …) belong to PendingScpsController; they come back here afterwards. *@
 <section class="panel" id="@DriverSettingsController.AvailableControllersFragment" aria-labelledby="available-title">
     <header class="panel__header">
         <div>
             <h2 id="available-title" class="panel__title">Available controllers</h2>
             <p class="panel__subtitle">
-                IP Client controllers that call the Gateway but are on no controller record. They are not accepted and keep
-                calling back — create a controller from one or link it, and the Gateway accepts it on its next call-in.
+                Physical controllers that are on no controller record yet. Every controller is created from this list;
+                until then nothing is configured on it.
             </p>
         </div>
         <nav class="view-tabs" aria-label="Show controllers">
@@ -31,6 +31,27 @@
         </nav>
     </header>
 
+    @if (Model.View == PendingScpView.Available)
+    {
+        <div class="connect-grid">
+            <article class="connect-card" aria-labelledby="ip-client-title">
+                <h3 id="ip-client-title" class="connect-card__title">IP Client — found automatically</h3>
+                <p class="connect-card__text">
+                    The controller calls the Gateway. Set this server as its Host IP in the Configuration Manager and it
+                    appears below by itself.
+                </p>
+            </article>
+            <article class="connect-card" aria-labelledby="ip-server-title">
+                <h3 id="ip-server-title" class="connect-card__title">IP Server — connect by address</h3>
+                <p class="connect-card__text">
+                    The Gateway calls the controller, so it cannot be discovered. Enter its IP address; the Gateway reads its
+                    serial and details and lists it below.
+                </p>
+                <a class="button button--primary button--small connect-card__action" asp-controller="PendingScps" asp-action="Connect" data-modal>Connect IP Server controller</a>
+            </article>
+        </div>
+    }
+
     @if (Model.Items.Count == 0)
     {
         <div class="empty-state">
@@ -39,13 +60,13 @@
                 {
                     PendingScpView.Linked => "No controller has been linked yet.",
                     PendingScpView.Rejected => "No rejected controllers.",
-                    _ => "No unlinked controller is calling in.",
+                    _ => "No available controller.",
                 })
             </p>
             @if (Model.View == PendingScpView.Available)
             {
                 <p class="empty-state__hint">
-                    Controllers appear here once the Gateway is running and an X1100 with this server as its Host IP is on the network.
+                    They appear here while the Gateway is running: IP Client controllers by themselves, IP Server controllers once you connect them.
                 </p>
             }
         </div>
@@ -68,15 +89,16 @@
                     @foreach (var item in Model.Items)
                     {
                         var attention = ControllerReportDisplay.Attention(item);
+                        var title = item.SerialNumber is { } serial ? $"serial {serial}" : $"the controller at {item.Address}";
                         var detailId = $"controller-detail-{item.Id:N}";
                         <tr>
                             <th scope="row">
                                 <div class="controller-cell">
                                     <button type="button" class="row-toggle" aria-expanded="false" aria-controls="@detailId" data-info-toggle
-                                            aria-label="Show the ID report details of serial @item.SerialNumber"></button>
+                                            aria-label="Show the ID report details of @title"></button>
                                     <div>
-                                        <span class="controller-cell__serial">@item.SerialNumber</span>
-                                        <span class="cell-sub">@item.DeviceName</span>
+                                        <span class="controller-cell__serial">@(item.SerialNumber?.ToString() ?? "Serial not read yet")</span>
+                                        <span class="cell-sub">@ScpLabels.ToLabel(item.ConnectionMode)@(item.DeviceName.Length > 0 ? $" · {item.DeviceName}" : "")</span>
                                         @if (attention.Count > 0)
                                         {
                                             <span class="attention-chips">
@@ -90,15 +112,22 @@
                                 </div>
                             </th>
                             <td>
-                                <code>@item.MacAddress</code>
-                                <span class="cell-sub">Firmware @item.FirmwareVersion</span>
+                                @if (item.Address is { } address)
+                                {
+                                    <code>@address</code>
+                                }
+                                @if (item.SerialNumber is not null)
+                                {
+                                    <code class="@(item.Address is null ? null : "cell-sub")">@item.MacAddress</code>
+                                    <span class="cell-sub">Firmware @item.FirmwareVersion</span>
+                                }
                             </td>
-                            <td class="cell-number">@item.ReportedScpId</td>
+                            <td class="cell-number">@(item.SerialNumber is null ? "—" : item.ReportedScpId)</td>
                             <td>
                                 <time datetime="@AuditDisplay.Iso(item.LastSeenAtUtc)" title="Last seen @AuditDisplay.Format(item.LastSeenAtUtc)">
                                     @ControllerReportDisplay.Ago(item.LastSeenAtUtc, Model.NowUtc)
                                 </time>
-                                <span class="cell-sub">First @AuditDisplay.Format(item.FirstSeenAtUtc)</span>
+                                <span class="cell-sub">@(item.IsIpServer ? "Added" : "First") @AuditDisplay.Format(item.FirstSeenAtUtc)</span>
                             </td>
                             <td>
                                 @if (item.LinkedScp is { } linked)
@@ -120,15 +149,33 @@
                                 @if (item.LinkedScp is null && item.Status == PendingScpStatus.Pending)
                                 {
                                     <div class="row-actions">
+                                        @if (item.IsAvailable)
+                                        {
                                         <a class="button button--primary button--small" asp-controller="Scps" asp-action="Create"
                                            asp-route-pendingId="@item.Id" data-modal
-                                           aria-label="Create a controller for serial @item.SerialNumber">Create controller</a>
+                                           aria-label="Create a controller for @title">Create controller</a>
+                                        }
+                                        @if (item.IsIpServer)
+                                        {
+                                        @if (!item.IsConnecting)
+                                        {
+                                        <form asp-controller="PendingScps" asp-action="Reconnect" asp-route-id="@item.Id" method="post">
+                                            <button type="submit" class="button button--secondary button--small" aria-label="Read @title again">Read again</button>
+                                        </form>
+                                        }
+                                        <form asp-controller="PendingScps" asp-action="Remove" asp-route-id="@item.Id" method="post">
+                                            <button type="submit" class="link-button link-button--muted" aria-label="Remove @title">Remove</button>
+                                        </form>
+                                        }
+                                        else
+                                        {
                                         <a class="button button--secondary button--small" asp-controller="PendingScps" asp-action="Link"
                                            asp-route-id="@item.Id" data-modal
                                            aria-label="Link serial @item.SerialNumber to an existing controller">Link to existing</a>
                                         <form asp-controller="PendingScps" asp-action="Reject" asp-route-id="@item.Id" method="post">
                                             <button type="submit" class="link-button link-button--muted" aria-label="Reject serial @item.SerialNumber">Reject</button>
                                         </form>
+                                        }
                                     </div>
                                 }
                                 else if (item.LinkedScp is null)
@@ -144,7 +191,7 @@
                                 @if (!item.HasReportDetails)
                                 {
                                     <p class="detail-row__intro">
-                                        Not recorded yet: these details are stored from the next ID report. A linked controller no longer
+                                        Not recorded yet: these details come from the controller's ID report. A linked controller no longer
                                         updates this row — see its own page.
                                     </p>
                                 }
@@ -215,7 +262,7 @@
                                             <dt>Driver SCP ID</dt>
                                             <dd>
                                                 @item.DriverScpId
-                                                <span class="detail-tile__hint">The ID the driver gave this connection; ≥ 10000 when the stored ID was already in use (command 19 range).</span>
+                                                <span class="detail-tile__hint">The ID the driver gave this connection; @(item.IsIpServer ? "temporary, used only to read these details." : "≥ 10000 when the stored ID was already in use (command 19 range).")</span>
                                             </dd>
                                         </div>
                                     </dl>
@@ -226,13 +273,5 @@
                 </tbody>
             </table>
         </div>
-    }
-
-    @if (Model.View == PendingScpView.Available)
-    {
-        <p class="panel__footnote">
-            IP Server controllers cannot be discovered: create them with their IP on the
-            <a asp-controller="Scps" asp-action="Index">Controllers</a> page.
-        </p>
     }
 </section>

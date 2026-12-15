@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using AccessControl.Application.Features.PendingScps.DTOs;
+using AccessControl.Domain.Entities;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
@@ -11,6 +12,19 @@ public sealed record PendingScpListViewModel(
     PendingScpView View,
     PendingScpCountsDto Counts,
     DateTimeOffset NowUtc);
+
+/// <summary>Connect an IP Server controller by address: adds it to the available controllers, not to the controllers.</summary>
+public sealed class ConnectFormViewModel
+{
+    [Required(ErrorMessage = "Enter the controller's IP address or host name.")]
+    [StringLength(Scp.HostMaxLength)]
+    [Display(Name = "IP address or host name")]
+    public string? IpAddress { get; set; }
+
+    [Required(ErrorMessage = "Enter the port.")]
+    [Range(1, 65535)]
+    public int? Port { get; set; } = Scp.DefaultPort;
+}
 
 public sealed class LinkFormViewModel
 {

@@ -5,7 +5,14 @@ public enum AeroCommand : short
 {
     SystemLevelSpecification = 11,
     CreateChannel = 12,
+    DeleteChannel = 14,
+    DeleteScp = 15,
     IpClientIdAssignment = 19,
+
+    // IP Server connections (spec §5.4; step 4e): the driver connects out to the controller.
+    CreateScp = 1013,
+    AttachScp = 207,
+    DetachScp = 208,
 
     // Hardware configuration, sent in this order (SDK §5.15, Getting Started ch. 04).
     SioDriver = 108,

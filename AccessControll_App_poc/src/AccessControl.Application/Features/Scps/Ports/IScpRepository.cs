@@ -49,8 +49,8 @@ public interface IScpRepository
     /// </summary>
     Task<bool> IsIdentityLockedAsync(Guid scpId, int? serialNumber, CancellationToken cancellationToken);
 
-    /// <summary>The serial of an available controller (pending, not rejected, on no record); <c>null</c> otherwise.</summary>
-    Task<int?> GetAvailablePendingSerialAsync(Guid pendingScpId, CancellationToken cancellationToken);
+    /// <summary>The identity of an available controller (identified, not rejected, on no record); <c>null</c> otherwise.</summary>
+    Task<PendingScpIdentityDto?> GetAvailablePendingAsync(Guid pendingScpId, CancellationToken cancellationToken);
 
     Task<bool> NameExistsInSiteAsync(Guid siteId, string name, Guid? excludeId, CancellationToken cancellationToken);
 

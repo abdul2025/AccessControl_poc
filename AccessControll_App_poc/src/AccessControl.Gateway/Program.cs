@@ -27,8 +27,13 @@ builder.Services.AddSingleton<ControllerProvisioningService>();
 builder.Services.AddSingleton<ActivityRecorder>();
 builder.Services.AddHostedService<ActivityWriterService>();
 
+// IP Server controllers (step 4e): connected by DriverLifetimeService before the IP Client listener opens, then kept
+// equal to the records every 10 s. Same singleton-plus-hosted-service pattern.
+builder.Services.AddSingleton<IpServerConnectionService>();
+
 // Order matters: the driver starts before replies are processed and stops after (hosted services stop in reverse).
 builder.Services.AddHostedService<DriverLifetimeService>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<IpServerConnectionService>());
 builder.Services.AddHostedService<ReplyProcessingService>();
 
 // Live hardware state for the Web's controller workspace: 404 / 407 every 30 s and after change-of-state events (step 4c).

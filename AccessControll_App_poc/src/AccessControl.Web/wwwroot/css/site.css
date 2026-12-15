@@ -662,3 +662,17 @@ body {
 .sdk-table th { font-weight: 600; color: #495057; white-space: nowrap; }
 .sdk-table__version { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .sdk-table__file { color: #6c757d; }
+
+/* Available controllers: the two ways a controller gets on the list. */
+.connect-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.connect-card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 1rem; background: #fbfcfd; border: 1px solid #e9ecef; border-radius: 0.6rem; }
+.connect-card__title { margin: 0; font-size: 1rem; font-weight: 600; }
+.connect-card__text { margin: 0; font-size: 0.88rem; color: #495057; }
+.connect-card__action { margin-top: auto; }
+
+/* Add controller, step 1: choose an available controller. */
+.select-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.select-list__item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 0.9rem; color: inherit; text-decoration: none; border: 1px solid #dee2e6; border-radius: 0.6rem; }
+.select-list__item:hover { background: #f8f9fa; border-color: #adb5bd; }
+.select-list__item:focus-visible { outline: 2px solid #0d6efd; outline-offset: 1px; }
+.select-list__mode { text-align: right; font-weight: 500; }

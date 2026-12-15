@@ -71,8 +71,8 @@ public sealed class ScpFormViewModel : IValidatableObject
     public bool CanChangeScpNumber { get; set; } = true;
 
     /// <summary>
-    /// Create from an available controller. Posted back (hidden) so the service can take serial, connection mode and
-    /// model from that controller; the posted values of those fields are ignored.
+    /// Create only, always set: the available controller the record is for. Posted back (hidden); the service takes
+    /// serial, connection mode, address and model from that controller, so they are never posted.
     /// </summary>
     public Guid? PendingScpId { get; set; }
 
@@ -98,12 +98,15 @@ public sealed class ScpFormViewModel : IValidatableObject
     /// <summary>Quick field-level feedback for the mode-dependent fields; the domain enforces the same rules.</summary>
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (ConnectionMode == Domain.Enums.Scps.ConnectionMode.IpServer && string.IsNullOrWhiteSpace(IpAddress))
+        if (PendingScpId is null && ConnectionMode == Domain.Enums.Scps.ConnectionMode.IpServer && string.IsNullOrWhiteSpace(IpAddress))
         {
             yield return new ValidationResult("IP address or host name is required for an IP Server controller.", [nameof(IpAddress)]);
         }
     }
 }
+
+/// <summary>Adding a controller, step 1: the available controllers one can be created from.</summary>
+public sealed record ScpSelectViewModel(IReadOnlyList<PendingScpDto> Controllers, Guid? SiteId);
 
 public sealed record ScpDetailsViewModel(ScpDto Scp, string RowVersion)
 {

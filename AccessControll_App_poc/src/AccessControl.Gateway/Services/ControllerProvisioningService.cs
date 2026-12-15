@@ -1,6 +1,8 @@
 using AccessControl.Application.Features.ScpProvisioning.DTOs;
 using AccessControl.Application.Features.ScpProvisioning.Interfaces;
 using AccessControl.Domain.Entities;
+using AccessControl.Domain.Enums.Scps;
+using AccessControl.Infrastructure.Aero.Driver;
 using AccessControl.Infrastructure.Aero.Messages;
 using AccessControl.Infrastructure.Aero.Sessions;
 
@@ -17,11 +19,14 @@ namespace AccessControl.Gateway.Services;
 /// 318 when the SCP ID stored in the controller differs from the record; then the apply engine
 /// (<see cref="ConfigurationApplyService"/>) verifies / downloads the configuration and sends 303.</item>
 /// </list>
-/// Runs on its own task per ID report, so the driver's reply loop never waits for the database.
+/// An available IP Server controller (connected by address, no record yet) only has its ID report stored and is then
+/// disconnected. Runs on its own task per ID report, so the driver's reply loop never waits for the database.
 /// </summary>
 internal sealed partial class ControllerProvisioningService(
     IServiceScopeFactory scopeFactory,
     ControllerAcceptance acceptance,
+    IpServerConnections ipServers,
+    ControllerSessionTracker sessions,
     ConfigurationApplyService configurationApply,
     ActivityRecorder activity,
     IHostApplicationLifetime lifetime,
@@ -30,6 +35,20 @@ internal sealed partial class ControllerProvisioningService(
     public void OnIdReport(IdReportReply report) => Run(token => HandleIdReportAsync(report, token));
 
     public void OnConnectionLost(int driverScpId) => Run(token => HandleConnectionLostAsync(driverScpId, token));
+
+    /// <summary>An available IP Server controller did not answer; shown on its row while the driver keeps retrying.</summary>
+    public void OnNoAnswer(int driverScpId, string reason)
+    {
+        if (ipServers.FindByScpNumber(driverScpId) is { IsIdentityOnly: true } connection)
+        {
+            Run(async token =>
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<IScpProvisioningService>()
+                    .RecordPendingNoAnswerAsync(connection.ScpId, reason, token);
+            });
+        }
+    }
 
     private void Run(Func<CancellationToken, Task> work)
     {
@@ -72,6 +91,20 @@ internal sealed partial class ControllerProvisioningService(
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var provisioning = scope.ServiceProvider.GetRequiredService<IScpProvisioningService>();
+
+        // IP Server: the Gateway created this SCP (1013) for one record, so the record is known; only the serial is checked.
+        if (ipServers.FindByScpNumber(report.ScpNumber) is { } ipServer)
+        {
+            if (ipServer.IsIdentityOnly)
+            {
+                await HandleAvailableIpServerAsync(report, identity, ipServer, provisioning, cancellationToken);
+                return;
+            }
+
+            await HandleIpServerIdReportAsync(report, identity, ipServer, provisioning, cancellationToken);
+            return;
+        }
+
         var result = await provisioning.IdentifyAsync(report.SerialNumber, identity, cancellationToken);
 
         switch (result.Outcome)
@@ -98,23 +131,10 @@ internal sealed partial class ControllerProvisioningService(
         }
 
         var match = result.Match!;
-        LogAccepting(logger, report.ScpNumber, report.SerialNumber, match.ScpNumber, match.Name);
-
-        // Before the first command is posted, so its command status (and every later transaction) is attributed.
-        activity.OnAccepted(report.ScpNumber, match.ScpId, match.ScpNumber);
-        if (!acceptance.Accept(driverScpId, match.Allocation))
+        if (!await AcceptAsync(report, identity, match, provisioning, cancellationToken))
         {
-            activity.OnProvisioning(report.ScpNumber, match.ScpId,
-                $"Serial {report.SerialNumber} is SCP {match.ScpNumber} '{match.Name}', but the acceptance commands (1107 / 1105 / 1116 / 302) could not be posted.",
-                isProblem: true, new { report.SerialNumber, Outcome = "AcceptFailed" });
             return;
         }
-
-        activity.OnProvisioning(report.ScpNumber, match.ScpId,
-            $"Serial {report.SerialNumber} is SCP {match.ScpNumber} '{match.Name}': accepted (1107 / 1105 / 1116 / 302 posted).",
-            isProblem: false, new { report.SerialNumber, Outcome = "Accepted", match.ScpNumber, match.Name });
-
-        await provisioning.RecordConnectedAsync(match.ScpId, identity, cancellationToken);
 
         if (report.ProgrammedScpId != match.ScpNumber)
         {
@@ -134,6 +154,106 @@ internal sealed partial class ControllerProvisioningService(
         // Verify / download the published configuration, then 303 (milestone 4c).
         configurationApply.OnAccepted(driverScpId, match.ScpId, match.ScpNumber);
     }
+
+    /// <summary>
+    /// An available IP Server controller answered: store its identity and disconnect, so it is not held by a Gateway
+    /// that does not manage it yet. When storing fails the row still waits, and the next sync connects again.
+    /// </summary>
+    private async Task HandleAvailableIpServerAsync(
+        IdReportReply report,
+        ControllerIdentity identity,
+        IpServerConnection connection,
+        IScpProvisioningService provisioning,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var answered = await provisioning.RecordPendingAnsweredAsync(
+                connection.ScpId, report.SerialNumber, connection.Host, connection.Port, identity, cancellationToken);
+            if (!answered.IsListed)
+            {
+                return;
+            }
+
+            activity.OnProvisioning(report.ScpNumber, null,
+                $"Available controllers: serial {report.SerialNumber} ({identity.DeviceName}, firmware {report.FirmwareVersion}) answered at {connection.Host}:{connection.Port}; "
+                + (answered.Linked is { } linked
+                    ? $"it already belongs to SCP {linked.ScpNumber} '{linked.Name}'."
+                    : "a controller can now be created from it. Disconnected again, nothing configured."),
+                isProblem: false, new { report.SerialNumber, connection.Host, connection.Port, Outcome = "IpServerIdentified" });
+        }
+        finally
+        {
+            ipServers.Disconnect(connection.ScpId);
+            sessions.MarkOffline(connection.ScpNumber);
+        }
+    }
+
+    /// <summary>
+    /// IP Server (step 4e): the driver ID is the record's number, so no lookup by serial and no 318 (the host chooses the
+    /// SCP ID in 1013). The serial must be the record's, or the one reported at the first acceptance.
+    /// </summary>
+    private async Task HandleIpServerIdReportAsync(
+        IdReportReply report,
+        ControllerIdentity identity,
+        IpServerConnection connection,
+        IScpProvisioningService provisioning,
+        CancellationToken cancellationToken)
+    {
+        var result = await provisioning.IdentifyIpServerAsync(connection.ScpId, report.SerialNumber, cancellationToken);
+        switch (result.Outcome)
+        {
+            case IdentifyOutcome.Unknown:
+                // Deleted or switched to IP Client a moment ago: IpServerConnectionService removes the connection next.
+                activity.OnProvisioning(report.ScpNumber, connection.ScpId,
+                    $"IP Server: serial {report.SerialNumber} answered at {connection.Host}:{connection.Port}, but SCP {connection.ScpNumber} is no longer an IP Server record: not accepted.",
+                    isProblem: true, new { report.SerialNumber, Outcome = "IpServerRecordGone" });
+                return;
+
+            case IdentifyOutcome.SerialMismatch:
+                LogSerialMismatch(logger, report.ScpNumber, connection.Host, report.SerialNumber, result.ExpectedSerialNumber);
+                activity.OnProvisioning(report.ScpNumber, connection.ScpId,
+                    $"IP Server: the controller at {connection.Host}:{connection.Port} reports serial {report.SerialNumber}, but SCP {connection.ScpNumber} '{connection.Name}' is serial {result.ExpectedSerialNumber}: not accepted, nothing configured. Check the record's address.",
+                    isProblem: true, new { report.SerialNumber, Expected = result.ExpectedSerialNumber, Outcome = "SerialMismatch" });
+                return;
+        }
+
+        var match = result.Match!;
+        if (await AcceptAsync(report, identity, match, provisioning, cancellationToken))
+        {
+            configurationApply.OnAccepted((short)report.ScpNumber, match.ScpId, match.ScpNumber);
+        }
+    }
+
+    /// <summary>1107 → 1105 → 1116 → 302 and the connection state; false when the commands could not be posted.</summary>
+    private async Task<bool> AcceptAsync(
+        IdReportReply report,
+        ControllerIdentity identity,
+        ScpMatchDto match,
+        IScpProvisioningService provisioning,
+        CancellationToken cancellationToken)
+    {
+        LogAccepting(logger, report.ScpNumber, report.SerialNumber, match.ScpNumber, match.Name);
+
+        // Before the first command is posted, so its command status (and every later transaction) is attributed.
+        activity.OnAccepted(report.ScpNumber, match.ScpId, match.ScpNumber);
+        if (!acceptance.Accept((short)report.ScpNumber, match.Allocation))
+        {
+            activity.OnProvisioning(report.ScpNumber, match.ScpId,
+                $"Serial {report.SerialNumber} is SCP {match.ScpNumber} '{match.Name}', but the acceptance commands (1107 / 1105 / 1116 / 302) could not be posted.",
+                isProblem: true, new { report.SerialNumber, Outcome = "AcceptFailed" });
+            return false;
+        }
+
+        activity.OnProvisioning(report.ScpNumber, match.ScpId,
+            $"Serial {report.SerialNumber} is SCP {match.ScpNumber} '{match.Name}' ({ModeLabel(match.ConnectionMode)}): accepted (1107 / 1105 / 1116 / 302 posted).",
+            isProblem: false, new { report.SerialNumber, Outcome = "Accepted", match.ScpNumber, match.Name, match.ConnectionMode });
+
+        await provisioning.RecordConnectedAsync(match.ScpId, report.SerialNumber, identity, cancellationToken);
+        return true;
+    }
+
+    private static string ModeLabel(ConnectionMode mode) => mode == ConnectionMode.IpServer ? "IP Server" : "IP Client";
 
     private async Task HandleConnectionLostAsync(int driverScpId, CancellationToken cancellationToken)
     {
@@ -155,6 +275,10 @@ internal sealed partial class ControllerProvisioningService(
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "SCP {DriverScpId}: serial {SerialNumber} belongs to SCP {ScpNumber} '{Name}', which is an IP Server controller — not accepted. Fix the controller's Host Comm setting or the record's connection mode.")]
     private static partial void LogWrongMode(ILogger logger, int driverScpId, int serialNumber, short scpNumber, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "SCP {DriverScpId}: the IP Server controller at {Host} reports serial {SerialNumber}, expected {ExpectedSerial} — not accepted.")]
+    private static partial void LogSerialMismatch(ILogger logger, int driverScpId, string host, int serialNumber, int? expectedSerial);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "SCP {DriverScpId}: serial {SerialNumber} is SCP {ScpNumber} '{Name}' — accepting.")]
     private static partial void LogAccepting(ILogger logger, int driverScpId, int serialNumber, short scpNumber, string name);

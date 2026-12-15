@@ -10,9 +10,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace AccessControl.Web.Features.PendingScps;
 
 /// <summary>
-/// Available controllers (spec §5.0): physical IP Client controllers that called the Gateway with a serial no controller
-/// record carries. The user creates a controller from one (serial pre-filled), links one to an existing record, or
-/// rejects it. Nothing is sent to hardware from here — the Gateway acts on the controller's next call-in. The list is
+/// Available controllers (spec §5.0): physical controllers on no controller record — IP Client ones that called the
+/// Gateway, and IP Server ones the user connects to here by address. The user creates a controller from one, links an
+/// IP Client one to an existing record, or rejects / removes it. Nothing is sent to hardware from here — the Gateway acts on the list. The list is
 /// a section of the Gateway driver page (<see cref="DriverSettingsController"/>); this controller owns its actions.
 /// </summary>
 public sealed class PendingScpsController(IPendingScpService pendingScpService) : ModalFormController
@@ -20,6 +20,52 @@ public sealed class PendingScpsController(IPendingScpService pendingScpService) 
     /// <summary>The list moved to the Gateway driver page; old links and bookmarks land on its section.</summary>
     [HttpGet]
     public IActionResult Index(PendingScpView view = PendingScpView.Available) => RedirectToList(view);
+
+    [HttpGet]
+    public IActionResult Connect() => FormView(nameof(Connect), new ConnectFormViewModel());
+
+    [HttpPost]
+    public async Task<IActionResult> Connect(ConnectFormViewModel form, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return FormView(nameof(Connect), form, StatusCodes.Status422UnprocessableEntity);
+        }
+
+        var result = await pendingScpService.ConnectIpServerAsync(form.IpAddress, form.Port, cancellationToken);
+        if (result.IsFailure)
+        {
+            ModelState.AddModelError(nameof(ConnectFormViewModel.IpAddress), result.ErrorMessage!);
+            return FormView(nameof(Connect), form, result.ErrorCode == PendingScpErrors.AddressInUse
+                ? StatusCodes.Status409Conflict
+                : StatusCodes.Status422UnprocessableEntity);
+        }
+
+        // Back to the page itself, without the fragment: the modal script would not reload for a fragment-only change.
+        return Saved(
+            $"Added {form.IpAddress!.Trim()}. The Gateway connects within about 10 seconds and reads the controller's details.",
+            Url.Action(nameof(DriverSettingsController.Index), "DriverSettings")!);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Reconnect(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await pendingScpService.ReconnectAsync(id, cancellationToken);
+        TempData[result.IsSuccess ? StatusMessageKey : ErrorMessageKey] = result.IsSuccess
+            ? "The Gateway connects again within about 10 seconds and reads the controller's details."
+            : result.ErrorMessage;
+        return RedirectToList(PendingScpView.Available);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Remove(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await pendingScpService.RemoveAsync(id, cancellationToken);
+        TempData[result.IsSuccess ? StatusMessageKey : ErrorMessageKey] = result.IsSuccess
+            ? "Removed from the available controllers."
+            : result.ErrorMessage;
+        return RedirectToList(PendingScpView.Available);
+    }
 
     [HttpGet]
     public async Task<IActionResult> Link(Guid id, CancellationToken cancellationToken)

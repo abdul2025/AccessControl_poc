@@ -72,6 +72,11 @@ public static class ControllerReportDisplay
     /// </summary>
     public static ControllerCallStatus CallStatus(PendingScpDto item, DateTimeOffset nowUtc)
     {
+        if (item.IsIpServer)
+        {
+            return IpServerStatus(item, nowUtc);
+        }
+
         var lastCall = $"Last call {Ago(item.LastSeenAtUtc, nowUtc)}.";
         if (item.IsCallingAt(nowUtc))
         {
@@ -84,6 +89,17 @@ public static class ControllerReportDisplay
             : new("Not calling", "status-badge--neutral status-badge--dot-off",
                 $"{lastCall} It appears again here when it next calls the Gateway.");
     }
+
+    /// <summary>An IP Server controller is connected to once, to read its ID report; it does not call by itself.</summary>
+    private static ControllerCallStatus IpServerStatus(PendingScpDto item, DateTimeOffset nowUtc) => item switch
+    {
+        { IsConnecting: true, LastConnectionError: { } error } => new("No answer yet", "status-badge--warning",
+            $"Last attempt: {error}. The Gateway keeps trying. Check the address, the port and that the controller is set to IP Server."),
+        { IsConnecting: true } => new("Connecting", "status-badge--warning",
+            "The Gateway connects within about 10 seconds. If this does not change, check that the Gateway is running."),
+        _ => new("Answered", "status-badge--success",
+            $"Its ID report was read {Ago(item.LastSeenAtUtc, nowUtc)}; the Gateway disconnected again. Create a controller from it to keep it connected."),
+    };
 
     /// <summary>"just now", "4 min ago", "3 h ago", "2 d ago".</summary>
     public static string Ago(DateTimeOffset value, DateTimeOffset nowUtc)

@@ -5,7 +5,7 @@ namespace AccessControl.Application.Features.PendingScps.DTOs;
 /// <summary>Which controllers the Available controllers page lists.</summary>
 public enum PendingScpView
 {
-    /// <summary>Called in, not linked to a controller record, not rejected.</summary>
+    /// <summary>Called in or connected to, not linked to a controller record, not rejected.</summary>
     Available = 1,
 
     /// <summary>Linked: a controller record now carries the serial.</summary>
@@ -14,10 +14,20 @@ public enum PendingScpView
     Rejected = 3,
 }
 
-/// <summary>A controller that called in (IP Client) with what its ID report said, and the record it is linked to, if any.</summary>
+/// <summary>
+/// A controller that called in (IP Client) or was connected to (IP Server), with what its ID report said, and the record
+/// it is linked to, if any.
+/// </summary>
+/// <param name="SerialNumber"><c>null</c> until an IP Server controller has answered.</param>
+/// <param name="IsConnecting">IP Server: the Gateway is connecting to read the ID report.</param>
 public sealed record PendingScpDto(
     Guid Id,
-    int SerialNumber,
+    int? SerialNumber,
+    ConnectionMode ConnectionMode,
+    string? IpAddress,
+    int? Port,
+    bool IsConnecting,
+    string? LastConnectionError,
     int DeviceId,
     string DeviceName,
     string FirmwareVersion,
@@ -41,8 +51,13 @@ public sealed record PendingScpDto(
 
     public bool IsCallingAt(DateTimeOffset nowUtc) => nowUtc - LastSeenAtUtc <= CallingWindow;
 
-    /// <summary>Listed under Available: not rejected and on no controller record — a controller can be created from it.</summary>
-    public bool IsAvailable => Status == PendingScpStatus.Pending && LinkedScp is null;
+    /// <summary>A controller can be created from it: identified, not rejected and on no controller record.</summary>
+    public bool IsAvailable => Status == PendingScpStatus.Pending && LinkedScp is null && SerialNumber is not null && !IsConnecting;
+
+    public bool IsIpServer => ConnectionMode == ConnectionMode.IpServer;
+
+    /// <summary>"192.168.0.251:3001"; <c>null</c> for IP Client (no reply carries its address).</summary>
+    public string? Address => IpAddress is null ? null : $"{IpAddress}:{Port}";
 
     /// <summary>
     /// False for rows stored before the report details were kept (the migration fills 0). A real ID report never has

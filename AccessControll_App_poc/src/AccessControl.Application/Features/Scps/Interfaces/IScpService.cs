@@ -12,8 +12,11 @@ public interface IScpService
 
     Task<Result<IReadOnlyList<SiteOptionDto>>> ListSiteOptionsAsync(CancellationToken cancellationToken);
 
-    /// <summary>The lowest SCP number not used by a live controller, suggested on the create form.</summary>
-    Task<Result<short>> GetNextFreeScpNumberAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// The SCP number suggested on the create form: the one stored in the controller when no record uses it, else the
+    /// lowest free one.
+    /// </summary>
+    Task<Result<short>> SuggestScpNumberAsync(int storedScpId, CancellationToken cancellationToken);
 
     Task<Result<Guid>> CreateAsync(CreateScpDto dto, CancellationToken cancellationToken);
 

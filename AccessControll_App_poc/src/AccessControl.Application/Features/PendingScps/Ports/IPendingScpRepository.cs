@@ -12,6 +12,16 @@ public interface IPendingScpRepository
 
     Task<PendingScpDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
+    void Add(PendingScp pending);
+
+    void Remove(PendingScp pending);
+
+    /// <summary>True when an IP Server row of this list already has the address.</summary>
+    Task<bool> IsAddressListedAsync(string ipAddress, int port, CancellationToken cancellationToken);
+
+    /// <summary>The IP Server controller record at this address; <c>null</c> when there is none.</summary>
+    Task<LinkedScpDto?> FindIpServerScpAsync(string ipAddress, int port, CancellationToken cancellationToken);
+
     Task<PendingScp?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>True when a (not deleted) controller record carries this serial — the same rule as the "Linked" view.</summary>

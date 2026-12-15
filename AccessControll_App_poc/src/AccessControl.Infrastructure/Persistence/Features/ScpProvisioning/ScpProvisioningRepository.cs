@@ -89,10 +89,65 @@ internal sealed class ScpProvisioningRepository(AccessControlDbContext dbContext
     public Task<PendingScp?> GetPendingBySerialAsync(int serialNumber, CancellationToken cancellationToken) =>
         dbContext.Set<PendingScp>().SingleOrDefaultAsync(pending => pending.SerialNumber == serialNumber, cancellationToken);
 
+    public Task<PendingScp?> GetPendingByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        dbContext.Set<PendingScp>().SingleOrDefaultAsync(pending => pending.Id == id, cancellationToken);
+
     public void AddPending(PendingScp pending) => dbContext.Set<PendingScp>().Add(pending);
+
+    public void RemovePending(PendingScp pending) => dbContext.Set<PendingScp>().Remove(pending);
+
+    public async Task<IReadOnlyList<PendingIpServerDto>> ListPendingIpServersAsync(CancellationToken cancellationToken) =>
+        await dbContext.Set<PendingScp>()
+            .AsNoTracking()
+            .Where(pending => pending.IsConnecting && pending.IpAddress != null)
+            .OrderBy(pending => pending.FirstSeenAtUtc)
+            .ThenBy(pending => pending.Id)
+            .Select(pending => new PendingIpServerDto(pending.Id, pending.IpAddress!, pending.Port ?? Scp.DefaultPort))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<IpServerTargetDto>> ListIpServerTargetsAsync(CancellationToken cancellationToken) =>
+        await dbContext.Scps
+            .AsNoTracking()
+            .Where(scp => scp.ConnectionMode == ConnectionMode.IpServer && scp.IpAddress != null)
+            .OrderBy(scp => scp.ScpNumber)
+            .Select(scp => new IpServerTargetDto(
+                scp.Id,
+                scp.ScpNumber,
+                scp.Name,
+                scp.IpAddress!,
+                scp.Port ?? Scp.DefaultPort,
+                new SnapshotAllocation(
+                    scp.Allocation.Transactions,
+                    scp.Allocation.Cards,
+                    scp.Allocation.AccessLevelsPerCard,
+                    scp.Allocation.GmtOffsetSeconds)))
+            .ToListAsync(cancellationToken);
+
+    public Task<IpServerIdentityDto?> GetIpServerIdentityAsync(Guid scpId, CancellationToken cancellationToken) =>
+        dbContext.Scps
+            .AsNoTracking()
+            .Where(scp => scp.Id == scpId && scp.ConnectionMode == ConnectionMode.IpServer)
+            .Select(scp => new IpServerIdentityDto(
+                new ScpMatchDto(
+                    scp.Id,
+                    scp.ScpNumber,
+                    scp.Name,
+                    scp.ConnectionMode,
+                    new SnapshotAllocation(
+                        scp.Allocation.Transactions,
+                        scp.Allocation.Cards,
+                        scp.Allocation.AccessLevelsPerCard,
+                        scp.Allocation.GmtOffsetSeconds)),
+                scp.SerialNumber,
+                dbContext.Set<ScpConnectionStateRecord>()
+                    .Where(state => state.ScpId == scp.Id)
+                    .Select(state => state.ReportedSerialNumber)
+                    .FirstOrDefault()))
+            .SingleOrDefaultAsync(cancellationToken);
 
     public async Task RecordConnectedAsync(
         Guid scpId,
+        int serialNumber,
         ControllerIdentity identity,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
@@ -118,6 +173,7 @@ internal sealed class ScpProvisioningRepository(AccessControlDbContext dbContext
         record.FirmwareVersion = Truncate(identity.FirmwareVersion, ScpConnectionStateRecord.FirmwareMaxLength);
         record.MacAddress = Truncate(identity.MacAddress, ScpConnectionStateRecord.MacMaxLength);
         record.ReportedScpId = identity.ReportedScpId;
+        record.ReportedSerialNumber = serialNumber;
         record.ClockOffsetSeconds = identity.ClockOffsetSeconds;
         record.MatchedAtUtc ??= nowUtc;  // first match locks the serial (spec §3.7 rule 4)
 

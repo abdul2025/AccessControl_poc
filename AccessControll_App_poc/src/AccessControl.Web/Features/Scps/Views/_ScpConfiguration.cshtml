@@ -62,7 +62,15 @@
             {
                 <span class="status-badge status-badge--@(connection.IsOnline ? "success" : "neutral")">@(connection.IsOnline ? "Online" : "Offline")</span>
                 @: last seen @AuditDisplay.Format(connection.LastSeenAtUtc) · firmware @AuditDisplay.Optional(connection.FirmwareVersion)
-                @if (connection.ReportedScpId is { } reportedId && reportedId != scp.ScpNumber)
+                @if (scp.ConnectionMode == ConnectionMode.IpServer)
+                {
+                    @* IP Server: the Gateway picks the SCP ID (1013), so the ID stored in the controller does not matter (step 4e). *@
+                    if (scp.SerialNumber is null && connection.ReportedSerialNumber is { } reportedSerial)
+                    {
+                        @: · serial @reportedSerial (reported; only this controller is accepted at this address)
+                    }
+                }
+                else if (connection.ReportedScpId is { } reportedId && reportedId != scp.ScpNumber)
                 {
                     @: · reports SCP ID @reportedId
                 }

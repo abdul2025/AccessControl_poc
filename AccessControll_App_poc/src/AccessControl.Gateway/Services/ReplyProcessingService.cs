@@ -65,6 +65,7 @@ internal sealed partial class ReplyProcessingService(
                     configurationApply.OnConnectionLost(status.ScpNumber);
                     pendingCommands.FailAll(status.ScpNumber);
                     provisioning.OnConnectionLost(status.ScpNumber);
+                    provisioning.OnNoAnswer(status.ScpNumber, $"{AeroCodes.CommStatus(status.Status)} ({AeroCodes.CommError(status.ErrorCode)})");
                     hardwareStatus.OnConnectionLost(status.ScpNumber);
                     commandDispatch.OnConnectionLost(status.ScpNumber);
                 }

@@ -119,37 +119,34 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
     public async Task<Result<IReadOnlyList<SiteOptionDto>>> ListSiteOptionsAsync(CancellationToken cancellationToken) =>
         Result<IReadOnlyList<SiteOptionDto>>.Success(await repository.ListSiteOptionsAsync(cancellationToken));
 
-    public async Task<Result<short>> GetNextFreeScpNumberAsync(CancellationToken cancellationToken) =>
-        Result<short>.Success(await repository.GetNextFreeScpNumberAsync(cancellationToken) ?? ScpEntity.MinScpNumber);
+    public async Task<Result<short>> SuggestScpNumberAsync(int storedScpId, CancellationToken cancellationToken)
+    {
+        if (storedScpId is >= ScpEntity.MinScpNumber and <= ScpEntity.MaxScpNumber
+            && !await repository.ScpNumberExistsAsync((short)storedScpId, excludeId: null, cancellationToken))
+        {
+            return Result<short>.Success((short)storedScpId);
+        }
+
+        return Result<short>.Success(await repository.GetNextFreeScpNumberAsync(cancellationToken) ?? ScpEntity.MinScpNumber);
+    }
 
     public async Task<Result<Guid>> CreateAsync(CreateScpDto dto, CancellationToken cancellationToken)
     {
-        var model = dto.Model;
-        var connectionMode = dto.ConnectionMode;
-        var serialNumber = dto.SerialNumber;
-        if (dto.PendingScpId is { } pendingScpId)
+        // Identity comes from the controller's ID report, never from the posted form.
+        if (await repository.GetAvailablePendingAsync(dto.PendingScpId, cancellationToken) is not { } controller)
         {
-            // From an available controller: its identity comes from its ID report, never from the posted form. It
-            // called the Gateway, so it is IP Client; X1100 is the only model (an X1100C counts as one, open item 19).
-            if (await repository.GetAvailablePendingSerialAsync(pendingScpId, cancellationToken) is not { } availableSerial)
-            {
-                return Result<Guid>.Failure(ScpErrors.PendingNotAvailable, ScpErrors.PendingNotAvailableMessage);
-            }
-
-            model = ScpModel.X1100;
-            connectionMode = ConnectionMode.IpClient;
-            serialNumber = availableSerial;
+            return Result<Guid>.Failure(ScpErrors.PendingNotAvailable, ScpErrors.PendingNotAvailableMessage);
         }
 
         var created = ScpEntity.Create(
             dto.SiteId,
             dto.Name,
             dto.ScpNumber,
-            model,
-            connectionMode,
-            serialNumber,
-            dto.IpAddress,
-            dto.Port,
+            ScpModel.X1100,   // the only model; an X1100C counts as one (open item 19)
+            controller.ConnectionMode,
+            controller.SerialNumber,
+            controller.IpAddress,
+            controller.Port,
             dto.Description,
             ScpAllocation.GmtOffsetSecondsFromUtcHours(dto.UtcOffsetHours));
 

@@ -1,5 +1,6 @@
 using AccessControl.Application.Common.Paging;
 using AccessControl.Application.Features.ControllerCommands.Interfaces;
+using AccessControl.Application.Features.PendingScps.DTOs;
 using AccessControl.Application.Features.PendingScps.Interfaces;
 using AccessControl.Application.Features.Scps;
 using AccessControl.Application.Features.Scps.DTOs;
@@ -44,33 +45,28 @@ public sealed partial class ScpsController(
     [HttpGet]
     public async Task<IActionResult> Create(Guid? siteId = null, Guid? pendingId = null, CancellationToken cancellationToken = default)
     {
-        var nextNumber = await scpService.GetNextFreeScpNumberAsync(cancellationToken);
+        // Every controller is created from an available one (spec §3.7 rule 4): without a choice, show the list first.
+        if (pendingId is not { } id)
+        {
+            return await SelectViewAsync(siteId, StatusCodes.Status200OK, cancellationToken);
+        }
+
+        var pending = await pendingScpService.GetByIdAsync(id, cancellationToken);
+        if (pending.Value is not { IsAvailable: true } controller)
+        {
+            ModelState.AddModelError(string.Empty, ScpErrors.PendingNotAvailableMessage);
+            return await SelectViewAsync(siteId, StatusCodes.Status200OK, cancellationToken);
+        }
+
+        // Identity (serial, connection mode, address, model) is shown read-only; only the id is posted.
+        var number = await scpService.SuggestScpNumberAsync(controller.ReportedScpId, cancellationToken);
         var form = new ScpFormViewModel
         {
+            PendingScpId = controller.Id,
             SiteId = siteId,
-            ScpNumber = nextNumber.Value,
-            ConnectionMode = Domain.Enums.Scps.ConnectionMode.IpClient,
+            ScpNumber = number.Value,
+            Name = $"X1100 {controller.SerialNumber}",
         };
-
-        // From Available controllers: identity (serial, IP Client, model) from that controller, shown read-only. Only
-        // the id travels in the URL; the service reads the serial again when saving.
-        if (pendingId is { } id)
-        {
-            var pending = await pendingScpService.GetByIdAsync(id, cancellationToken);
-            if (pending.IsSuccess && pending.Value!.IsAvailable)
-            {
-                var controller = pending.Value;
-                form.PendingScpId = controller.Id;
-                form.SerialNumber = controller.SerialNumber;
-                form.Model = Domain.Enums.Scps.ScpModel.X1100;
-                form.Name = $"X1100 {controller.SerialNumber}";
-            }
-            else
-            {
-                // The modal shows the form either way: say why it is a plain new controller.
-                ModelState.AddModelError(string.Empty, ScpErrors.PendingNotAvailableMessage);
-            }
-        }
 
         await LoadOptionsAsync(form, cancellationToken);
         return FormView(nameof(Create), form);
@@ -79,9 +75,11 @@ public sealed partial class ScpsController(
     [HttpPost]
     public async Task<IActionResult> Create(ScpFormViewModel form, CancellationToken cancellationToken)
     {
-        if (form.Model is null)
+        if (form.PendingScpId is not { } pendingScpId)
         {
-            ModelState.AddModelError(nameof(ScpFormViewModel.Model), "Model is required.");
+            ModelState.Clear();
+            ModelState.AddModelError(string.Empty, "Select an available controller first.");
+            return await SelectViewAsync(form.SiteId, StatusCodes.Status422UnprocessableEntity, cancellationToken);
         }
 
         if (form.UtcOffsetHours is null)
@@ -96,17 +94,12 @@ public sealed partial class ScpsController(
 
         var result = await scpService.CreateAsync(
             new CreateScpDto(
+                pendingScpId,
                 form.SiteId!.Value,
                 form.Name,
                 form.ScpNumber!.Value,
-                form.Model!.Value,
-                form.ConnectionMode!.Value,
-                form.SerialNumber,
-                form.IpAddress,
-                form.Port,
                 form.Description,
-                form.UtcOffsetHours!.Value,
-                form.PendingScpId),
+                form.UtcOffsetHours!.Value),
             cancellationToken);
 
         if (result.IsFailure)
@@ -266,6 +259,12 @@ public sealed partial class ScpsController(
         return FormView(action, form, statusCode);
     }
 
+    private async Task<IActionResult> SelectViewAsync(Guid? siteId, int statusCode, CancellationToken cancellationToken)
+    {
+        var listed = await pendingScpService.ListAsync(PendingScpView.Available, cancellationToken);
+        return FormView("Select", new ScpSelectViewModel(listed.Value!.Where(controller => controller.IsAvailable).ToList(), siteId), statusCode);
+    }
+
     private async Task LoadOptionsAsync(ScpFormViewModel form, CancellationToken cancellationToken)
     {
         var sites = await scpService.ListSiteOptionsAsync(cancellationToken);
@@ -273,13 +272,14 @@ public sealed partial class ScpsController(
 
         if (form.PendingScpId is { } pendingId)
         {
-            // Re-rendered after a failed save: show the controller again, and its identity rather than the posted one.
             var pending = await pendingScpService.GetByIdAsync(pendingId, cancellationToken);
             form.FromController = pending.Value;
             if (pending.Value is { } controller)
             {
                 form.SerialNumber = controller.SerialNumber;
-                form.ConnectionMode = Domain.Enums.Scps.ConnectionMode.IpClient;
+                form.ConnectionMode = controller.ConnectionMode;
+                form.IpAddress = controller.IpAddress;
+                form.Port = controller.Port;
                 form.Model = Domain.Enums.Scps.ScpModel.X1100;
             }
         }

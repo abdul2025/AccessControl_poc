@@ -1,0 +1,7 @@
+@model ScpSelectViewModel
+@{ ViewData["Title"] = "Add controller"; }
+
+@* Full-page fallback when JavaScript is unavailable; the same list opens in a modal otherwise. *@
+<section class="form-card form-card--page" aria-labelledby="scp-select-title">
+    <partial name="_SelectForm" model="Model" />
+</section>

@@ -212,6 +212,7 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 state.FirmwareVersion,
                 state.MacAddress,
                 state.ReportedScpId,
+                state.ReportedSerialNumber,
                 state.AppliedVersion,
                 state.ApplyState,
                 state.LastError))
@@ -419,14 +420,16 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
         || (serialNumber is { } serial
             && await dbContext.Set<PendingScp>().AsNoTracking().AnyAsync(pending => pending.SerialNumber == serial, cancellationToken));
 
-    // Same "available" rule as the Available controllers list (PendingScpRepository): pending and on no record.
-    public async Task<int?> GetAvailablePendingSerialAsync(Guid pendingScpId, CancellationToken cancellationToken) =>
-        await dbContext.Set<PendingScp>()
+    // Same "available" rule as the Available controllers list (PendingScpRepository), and identified: pending and on no record.
+    public Task<PendingScpIdentityDto?> GetAvailablePendingAsync(Guid pendingScpId, CancellationToken cancellationToken) =>
+        dbContext.Set<PendingScp>()
             .AsNoTracking()
             .Where(pending => pending.Id == pendingScpId
                 && pending.Status == PendingScpStatus.Pending
+                && pending.SerialNumber != null
+                && !pending.IsConnecting
                 && !dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber))
-            .Select(pending => (int?)pending.SerialNumber)
+            .Select(pending => new PendingScpIdentityDto(pending.SerialNumber!.Value, pending.ConnectionMode, pending.IpAddress, pending.Port))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<bool> NameExistsInSiteAsync(Guid siteId, string name, Guid? excludeId, CancellationToken cancellationToken) =>

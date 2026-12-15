@@ -16,7 +16,7 @@ public static class ScpLabels
     public static string ToHint(ConnectionMode mode) => mode switch
     {
         ConnectionMode.IpClient => "The controller connects to the Gateway and is recognised by its serial number (recommended).",
-        ConnectionMode.IpServer => "The Gateway connects to the controller at its IP address (lab use).",
+        ConnectionMode.IpServer => "The Gateway connects to the controller at its IP address and port (factory default; controllers already installed this way). The serial is checked when it answers.",
         _ => string.Empty,
     };
 
@@ -207,9 +207,6 @@ public static class ScpLabels
 
     public static IEnumerable<SelectListItem> ConnectionModeOptions() =>
         Enum.GetValues<ConnectionMode>().Select(mode => new SelectListItem(ToLabel(mode), mode.ToString()));
-
-    public static IEnumerable<SelectListItem> ModelOptions() =>
-        Enum.GetValues<ScpModel>().Select(model => new SelectListItem(ToLabel(model), model.ToString()));
 
     /// <summary>"UTC+03:00" from an offset in hours.</summary>
     public static string ToUtcOffsetLabel(double hours)

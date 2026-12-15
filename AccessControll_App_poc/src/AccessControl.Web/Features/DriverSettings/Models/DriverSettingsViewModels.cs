@@ -18,6 +18,10 @@ public sealed record DriverSettingsViewModel(
     /// <summary>The page reloads itself at this interval, so the status follows the Gateway's heartbeat.</summary>
     public static readonly TimeSpan RefreshInterval = DriverStateDto.HeartbeatInterval;
 
+    /// <summary>Faster while an IP Server controller is being read, until the first result (answer or no answer).</summary>
+    public TimeSpan PageRefreshInterval =>
+        AvailableControllers.Items.Any(item => item is { IsConnecting: true, LastConnectionError: null }) ? TimeSpan.FromSeconds(5) : RefreshInterval;
+
     public DriverRunState? RunState => State?.RunStateAt(NowUtc);
 
     /// <summary>The Gateway server's IPv4 addresses; empty until a Gateway with this version has reported them.</summary>

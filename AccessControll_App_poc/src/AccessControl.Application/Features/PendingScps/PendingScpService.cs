@@ -2,10 +2,11 @@ using AccessControl.Application.Features.PendingScps.DTOs;
 using AccessControl.Application.Features.PendingScps.Interfaces;
 using AccessControl.Application.Features.PendingScps.Ports;
 using AccessControl.Domain.Common.Results;
+using AccessControl.Domain.Enums.Scps;
 
 namespace AccessControl.Application.Features.PendingScps;
 
-public sealed class PendingScpService(IPendingScpRepository repository) : IPendingScpService
+public sealed class PendingScpService(IPendingScpRepository repository, TimeProvider timeProvider) : IPendingScpService
 {
     public async Task<Result<IReadOnlyList<PendingScpDto>>> ListAsync(PendingScpView view, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<PendingScpDto>>.Success(await repository.ListAsync(view, cancellationToken));
@@ -29,6 +30,11 @@ public sealed class PendingScpService(IPendingScpRepository repository) : IPendi
             return Result<Guid>.Failure(PendingScpErrors.NotFound, PendingScpErrors.NotFoundMessage);
         }
 
+        if (pending.IsIpServer || pending.SerialNumber is not { } serialNumber)
+        {
+            return Result<Guid>.Failure(PendingScpErrors.IpServerNotLinkable, PendingScpErrors.IpServerNotLinkableMessage);
+        }
+
         if (pending.LinkedScp is not null)
         {
             return Result<Guid>.Failure(PendingScpErrors.AlreadyLinked, PendingScpErrors.AlreadyLinkedMessage);
@@ -40,7 +46,7 @@ public sealed class PendingScpService(IPendingScpRepository repository) : IPendi
             return Result<Guid>.Failure(PendingScpErrors.ScpNotFound, PendingScpErrors.ScpNotFoundMessage);
         }
 
-        var linked = scp.LinkSerial(pending.SerialNumber);
+        var linked = scp.LinkSerial(serialNumber);
         if (linked.IsFailure)
         {
             return Result<Guid>.Failure(linked.ErrorCode!, linked.ErrorMessage!);
@@ -51,6 +57,46 @@ public sealed class PendingScpService(IPendingScpRepository repository) : IPendi
         var saved = await repository.SaveAsync(cancellationToken);
         return saved.IsSuccess ? Result<Guid>.Success(scp.Id) : Result<Guid>.Failure(saved.ErrorCode!, saved.ErrorMessage!);
     }
+
+    public async Task<Result<Guid>> ConnectIpServerAsync(string? ipAddress, int? port, CancellationToken cancellationToken)
+    {
+        var created = Domain.Entities.PendingScp.CreateIpServer(ipAddress, port, timeProvider.GetUtcNow());
+        if (created.IsFailure)
+        {
+            return Result<Guid>.Failure(created.ErrorCode!, created.ErrorMessage!);
+        }
+
+        var pending = created.Value!;
+        if (await repository.FindIpServerScpAsync(pending.IpAddress!, pending.Port!.Value, cancellationToken) is { } scp)
+        {
+            return Result<Guid>.Failure(PendingScpErrors.AddressInUse,
+                $"The Gateway already connects to this address for SCP {scp.ScpNumber} — {scp.Name}.");
+        }
+
+        if (await repository.IsAddressListedAsync(pending.IpAddress!, pending.Port.Value, cancellationToken))
+        {
+            return Result<Guid>.Failure(PendingScpErrors.AddressInUse, PendingScpErrors.AddressInListMessage);
+        }
+
+        repository.Add(pending);
+        var saved = await repository.SaveAsync(cancellationToken);
+        return saved.IsSuccess ? Result<Guid>.Success(pending.Id) : Result<Guid>.Failure(saved.ErrorCode!, saved.ErrorMessage!);
+    }
+
+    public Task<Result> ReconnectAsync(Guid id, CancellationToken cancellationToken) =>
+        ChangeAsync(id, pending => pending.Reconnect(), cancellationToken);
+
+    public Task<Result> RemoveAsync(Guid id, CancellationToken cancellationToken) =>
+        ChangeAsync(id, pending =>
+        {
+            if (pending.ConnectionMode != ConnectionMode.IpServer)
+            {
+                return Result.Failure(PendingScpErrors.IpServerOnly, PendingScpErrors.IpServerOnlyMessage);
+            }
+
+            repository.Remove(pending);
+            return Result.Success();
+        }, cancellationToken);
 
     public Task<Result> RejectAsync(Guid id, CancellationToken cancellationToken) =>
         ChangeAsync(id, pending => pending.Reject(), cancellationToken);
@@ -66,9 +112,9 @@ public sealed class PendingScpService(IPendingScpRepository repository) : IPendi
             return Result.Failure(PendingScpErrors.NotFound, PendingScpErrors.NotFoundMessage);
         }
 
-        // The list hides Reject / Restore for linked controllers; a stale page must not change one either, or it would
+        // The list hides these actions for linked controllers; a stale page must not change one either, or it would
         // reappear as Rejected if its controller record is deleted later.
-        if (await repository.IsLinkedAsync(pending.SerialNumber, cancellationToken))
+        if (pending.SerialNumber is { } serialNumber && await repository.IsLinkedAsync(serialNumber, cancellationToken))
         {
             return Result.Failure(PendingScpErrors.AlreadyLinked, PendingScpErrors.AlreadyLinkedMessage);
         }

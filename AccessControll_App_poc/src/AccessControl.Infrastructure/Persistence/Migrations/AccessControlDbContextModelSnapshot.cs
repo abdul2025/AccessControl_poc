@@ -381,6 +381,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<double>("ClockOffsetSeconds")
                         .HasColumnType("float");
 
+                    b.Property<int>("ConnectionMode")
+                        .HasColumnType("int");
+
                     b.Property<int>("DeviceId")
                         .HasColumnType("int");
 
@@ -409,6 +412,17 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("FirstSeenAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)");
+
+                    b.Property<bool>("IsConnecting")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastConnectionError")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTimeOffset>("LastSeenAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -418,10 +432,13 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(17)");
 
+                    b.Property<int?>("Port")
+                        .HasColumnType("int");
+
                     b.Property<int>("ReportedScpId")
                         .HasColumnType("int");
 
-                    b.Property<int>("SerialNumber")
+                    b.Property<int?>("SerialNumber")
                         .HasColumnType("int");
 
                     b.Property<int>("Status")
@@ -434,7 +451,8 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SerialNumber")
                         .IsUnique()
-                        .HasDatabaseName("IX_PendingScps_SerialNumber");
+                        .HasDatabaseName("IX_PendingScps_SerialNumber")
+                        .HasFilter("[SerialNumber] IS NOT NULL");
 
                     b.ToTable("PendingScps", (string)null);
                 });
@@ -1190,6 +1208,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<int?>("ReportedScpId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReportedSerialNumber")
                         .HasColumnType("int");
 
                     b.Property<int?>("SessionScpNumber")

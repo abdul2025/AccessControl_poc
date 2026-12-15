@@ -17,12 +17,39 @@ public enum IdentifyOutcome
 
     /// <summary>The record has this serial but is an IP Server controller: not accepted, reported.</summary>
     WrongConnectionMode = 4,
+
+    /// <summary>
+    /// IP Server: the controller at the record's address reports another serial than the record's (or than the one it
+    /// reported first): not accepted, reported (step 4e).
+    /// </summary>
+    SerialMismatch = 5,
 }
 
 /// <summary>The controller record a serial belongs to, with what acceptance (1107 / 1105) needs.</summary>
 public sealed record ScpMatchDto(Guid ScpId, short ScpNumber, string Name, ConnectionMode ConnectionMode, SnapshotAllocation Allocation);
 
-public sealed record IdentifyResultDto(IdentifyOutcome Outcome, ScpMatchDto? Match);
+/// <param name="ExpectedSerialNumber">For <see cref="IdentifyOutcome.SerialMismatch"/>: the serial the record expects.</param>
+public sealed record IdentifyResultDto(IdentifyOutcome Outcome, ScpMatchDto? Match, int? ExpectedSerialNumber = null);
+
+/// <summary>
+/// An IP Server controller record the Gateway connects to (spec §5.4; step 4e): 12 / 1013 / 207 with this address,
+/// pre-connect 1107 / 1105 with this allocation.
+/// </summary>
+/// <param name="ScpId">The controller record, or the available controller's row when only its identity is read.</param>
+/// <param name="Allocation">
+/// <c>null</c> for an available controller: the Gateway only reads its ID report, so no 1107 / 1105 / 1116 is posted.
+/// </param>
+public sealed record IpServerTargetDto(Guid ScpId, short ScpNumber, string Name, string Host, int Port, SnapshotAllocation? Allocation);
+
+/// <summary>An available IP Server controller whose ID report the Gateway still has to read.</summary>
+public sealed record PendingIpServerDto(Guid PendingScpId, string Host, int Port);
+
+/// <param name="IsListed">False when the row was removed meanwhile.</param>
+/// <param name="Linked">The controller record that already carries this serial, if any.</param>
+public sealed record PendingAnsweredDto(bool IsListed, ScpMatchDto? Linked);
+
+/// <summary>An IP Server record and the serials it is identified by: the record's own, else the first one reported.</summary>
+public sealed record IpServerIdentityDto(ScpMatchDto Match, int? SerialNumber, int? ReportedSerialNumber);
 
 /// <summary>
 /// A published version the Gateway has not compiled yet, with every earlier version of the same controller (oldest

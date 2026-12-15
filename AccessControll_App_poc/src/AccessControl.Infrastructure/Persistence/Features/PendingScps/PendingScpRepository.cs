@@ -26,20 +26,38 @@ internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : I
 
     private IQueryable<PendingScp> InView(PendingScpView view)
     {
-        // "Linked" is derived: a (not deleted) controller record carries the serial.
+        // "Linked" is derived: a (not deleted) controller record carries the serial. Records and rows without a serial
+        // must not match each other (EF compares null with null as equal).
         var pendings = dbContext.Set<PendingScp>().AsNoTracking();
         return view switch
         {
-            PendingScpView.Linked => pendings.Where(pending => dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber)),
+            PendingScpView.Linked => pendings.Where(pending => dbContext.Scps.Any(scp => scp.SerialNumber != null && scp.SerialNumber == pending.SerialNumber)),
             PendingScpView.Rejected => pendings.Where(pending => pending.Status == PendingScpStatus.Rejected
-                && !dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber)),
+                && !dbContext.Scps.Any(scp => scp.SerialNumber != null && scp.SerialNumber == pending.SerialNumber)),
             _ => pendings.Where(pending => pending.Status == PendingScpStatus.Pending
-                && !dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber)),
+                && !dbContext.Scps.Any(scp => scp.SerialNumber != null && scp.SerialNumber == pending.SerialNumber)),
         };
     }
 
     public Task<PendingScpDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         Project(dbContext.Set<PendingScp>().AsNoTracking().Where(pending => pending.Id == id)).SingleOrDefaultAsync(cancellationToken);
+
+    public void Add(PendingScp pending) => dbContext.Set<PendingScp>().Add(pending);
+
+    public void Remove(PendingScp pending) => dbContext.Set<PendingScp>().Remove(pending);
+
+    public Task<bool> IsAddressListedAsync(string ipAddress, int port, CancellationToken cancellationToken) =>
+        dbContext.Set<PendingScp>().AnyAsync(pending =>
+            pending.IpAddress == ipAddress && pending.Port == port
+            && (pending.SerialNumber == null || !dbContext.Scps.Any(scp => scp.SerialNumber == pending.SerialNumber)), cancellationToken);
+
+    public Task<LinkedScpDto?> FindIpServerScpAsync(string ipAddress, int port, CancellationToken cancellationToken) =>
+        dbContext.Scps
+            .AsNoTracking()
+            .Where(scp => scp.ConnectionMode == ConnectionMode.IpServer && scp.IpAddress == ipAddress && scp.Port == port)
+            .OrderBy(scp => scp.ScpNumber)
+            .Select(scp => new LinkedScpDto(scp.Id, scp.ScpNumber, scp.Name))
+            .FirstOrDefaultAsync(cancellationToken);
 
     public Task<PendingScp?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
         dbContext.Set<PendingScp>().SingleOrDefaultAsync(pending => pending.Id == id, cancellationToken);
@@ -87,6 +105,11 @@ internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : I
             .Select(pending => new PendingScpDto(
                 pending.Id,
                 pending.SerialNumber,
+                pending.ConnectionMode,
+                pending.IpAddress,
+                pending.Port,
+                pending.IsConnecting,
+                pending.LastConnectionError,
                 pending.DeviceId,
                 pending.DeviceName,
                 pending.FirmwareVersion,
@@ -104,7 +127,7 @@ internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : I
                 pending.LastSeenAtUtc,
                 pending.Status,
                 dbContext.Scps
-                    .Where(scp => scp.SerialNumber == pending.SerialNumber)
+                    .Where(scp => scp.SerialNumber != null && scp.SerialNumber == pending.SerialNumber)
                     .Select(scp => new LinkedScpDto(scp.Id, scp.ScpNumber, scp.Name))
                     .FirstOrDefault()));
 }

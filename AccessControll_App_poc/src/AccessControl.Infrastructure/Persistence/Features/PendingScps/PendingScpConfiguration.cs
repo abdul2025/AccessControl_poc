@@ -18,8 +18,12 @@ internal sealed class PendingScpConfiguration : IEntityTypeConfiguration<Pending
         builder.Property(pending => pending.FirmwareVersion).HasMaxLength(PendingScp.FirmwareMaxLength).IsRequired();
         builder.Property(pending => pending.MacAddress).HasMaxLength(PendingScp.MacMaxLength).IsUnicode(false).IsRequired();
         builder.Property(pending => pending.Status).HasConversion<int>();
+        builder.Property(pending => pending.ConnectionMode).HasConversion<int>();
+        builder.Property(pending => pending.IpAddress).HasMaxLength(Scp.HostMaxLength);
+        builder.Property(pending => pending.LastConnectionError).HasMaxLength(PendingScp.ConnectionErrorMaxLength);
 
-        // One row per physical controller: the Gateway updates it on every call-in.
+        // One row per physical controller. Filtered by EF to rows with a serial: an IP Server controller has none until
+        // it answers.
         builder.HasIndex(pending => pending.SerialNumber).HasDatabaseName(SerialNumberIndexName).IsUnique();
     }
 }

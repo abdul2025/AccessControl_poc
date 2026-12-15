@@ -21,6 +21,12 @@
                 <div><dt>Reported model</dt><dd>@controller.DeviceName</dd></div>
                 <div><dt>Firmware</dt><dd>@controller.FirmwareVersion</dd></div>
                 <div><dt>MAC</dt><dd><code>@controller.MacAddress</code></dd></div>
+                <div><dt>Connection</dt><dd>@ScpLabels.ToLabel(controller.ConnectionMode)</dd></div>
+                @if (controller.Address is { } address)
+                {
+                    <div><dt>Address</dt><dd><code>@address</code></dd></div>
+                }
+                <div><dt>Stored SCP ID</dt><dd>@controller.ReportedScpId</dd></div>
             </dl>
             @if (attention.Count > 0)
             {
@@ -32,8 +38,8 @@
                 </ul>
             }
             <p class="field-hint">
-                Serial, connection mode and model come from this controller and cannot be changed. After you save, the Gateway
-                accepts it on its next call-in.
+                These details come from the controller. After you save, the Gateway
+                @(controller.IsIpServer ? "connects to it within about 10 seconds." : "accepts it on its next call-in.")
             </p>
         </section>
     }
@@ -67,21 +73,10 @@
     </div>
     <div class="form-field">
         <label asp-for="Model"></label>
-        @if (Model.IsEdit)
-        {
-            <input value="@ScpLabels.ToLabel(Model.Model!.Value)" readonly id="Model" />
-        }
-        else if (Model.PendingScpId is not null)
-        {
-            <input value="@ScpLabels.ToLabel(Model.Model!.Value)" readonly id="Model" />
-            <input type="hidden" name="@nameof(ScpFormViewModel.Model)" value="@Model.Model" />
-        }
-        else
-        {
-            <select asp-for="Model" asp-items="ScpLabels.ModelOptions()"></select>
-        }
-        <span asp-validation-for="Model" class="field-error"></span>
+        <input value="@ScpLabels.ToLabel(Model.Model!.Value)" readonly id="Model" />
     </div>
+    @if (Model.PendingScpId is null)
+    {
     @if (fixedMode is { } mode)
     {
         <div class="form-field form-field--full">
@@ -89,13 +84,11 @@
             <input value="@ScpLabels.ToLabel(mode)" readonly id="ConnectionMode" aria-describedby="connection-mode-hint" />
             <input type="hidden" name="@nameof(ScpFormViewModel.ConnectionMode)" value="@mode" />
             <span id="connection-mode-hint" class="field-hint">
-                Fixed together with the serial: @(Model.PendingScpId is not null
-                    ? "the controller called the Gateway, so it is IP Client."
-                    : "it came from an available controller or the Gateway has matched it.")
+                Fixed together with the serial: it came from an available controller or the Gateway has matched it.
             </span>
             <span asp-validation-for="ConnectionMode" class="field-error"></span>
         </div>
-        @if (mode == ConnectionMode.IpClient)
+        @if (Model.SerialNumber is not null)
         {
             <div class="form-field">
                 <label for="SerialNumber">Serial number</label>
@@ -137,6 +130,7 @@
         <input asp-for="Port" type="number" min="1" max="65535" placeholder="@ScpEntity.DefaultPort" />
         <span asp-validation-for="Port" class="field-error"></span>
     </div>
+    }
     }
     <div class="form-field form-field--full">
         <label asp-for="Description"></label>

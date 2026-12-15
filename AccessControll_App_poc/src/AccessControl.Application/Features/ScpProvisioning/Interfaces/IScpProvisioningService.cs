@@ -31,8 +31,35 @@ public interface IScpProvisioningService
     /// </summary>
     Task<IdentifyResultDto> IdentifyAsync(int serialNumber, ControllerIdentity identity, CancellationToken cancellationToken);
 
-    /// <summary>After acceptance was posted: the controller is online under <see cref="ControllerIdentity.DriverScpId"/>.</summary>
-    Task RecordConnectedAsync(Guid scpId, ControllerIdentity identity, CancellationToken cancellationToken);
+    /// <summary>Every IP Server controller record with an address (deleted ones excluded), by SCP number.</summary>
+    Task<IReadOnlyList<IpServerTargetDto>> ListIpServerTargetsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Available IP Server controllers waiting for the Gateway to connect and read their ID report.</summary>
+    Task<IReadOnlyList<PendingIpServerDto>> ListPendingIpServersAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// An available IP Server controller sent its ID report: stored on its row, or on the row that already carries the
+    /// serial (the new one is then dropped).
+    /// </summary>
+    Task<PendingAnsweredDto> RecordPendingAnsweredAsync(
+        Guid pendingScpId, int serialNumber, string host, int port, ControllerIdentity identity, CancellationToken cancellationToken);
+
+    /// <summary>An available IP Server controller did not answer; the driver keeps retrying.</summary>
+    Task RecordPendingNoAnswerAsync(Guid pendingScpId, string reason, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// An IP Server controller answered (ID report on the record's own SCP): <see cref="IdentifyOutcome.Matched"/> when
+    /// its serial equals the record's — or, for a record without one, the serial it reported first (or none yet);
+    /// <see cref="IdentifyOutcome.SerialMismatch"/> otherwise; <see cref="IdentifyOutcome.Unknown"/> when the record is
+    /// gone. Nothing is written.
+    /// </summary>
+    Task<IdentifyResultDto> IdentifyIpServerAsync(Guid scpId, int serialNumber, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// After acceptance was posted: the controller is online under <see cref="ControllerIdentity.DriverScpId"/>; its
+    /// reported serial is stored (the IP Server identity pin).
+    /// </summary>
+    Task RecordConnectedAsync(Guid scpId, int serialNumber, ControllerIdentity identity, CancellationToken cancellationToken);
 
     /// <summary>The driver reported the session lost; false when no accepted controller had that driver ID.</summary>
     Task<bool> RecordOfflineAsync(int driverScpId, CancellationToken cancellationToken);

@@ -31,7 +31,17 @@ internal sealed partial class ActivityRecorder(TimeProvider timeProvider, ILogge
 
     public ChannelReader<ActivityEntry> Reader => _queue.Reader;
 
+    /// <summary>
+    /// IP Server controllers by SCP number (= driver ID, chosen by the Gateway in 1013): their rows are attributed from
+    /// the first connection attempt on, offline included, until the connection is removed (step 4e).
+    /// </summary>
+    private readonly ConcurrentDictionary<int, AcceptedController> _ipServers = new();
+
     public void OnAccepted(int driverScpId, Guid scpId, short scpNumber) => _controllers[driverScpId] = new AcceptedController(scpId, scpNumber);
+
+    public void OnIpServerConnected(short scpNumber, Guid scpId) => _ipServers[scpNumber] = new AcceptedController(scpId, scpNumber);
+
+    public void OnIpServerRemoved(short scpNumber) => _ipServers.TryRemove(scpNumber, out _);
 
     /// <summary>After the connection-lost row has been queued: the driver SCP ID may be given to another controller next.</summary>
     public void OnConnectionLost(int driverScpId) => _controllers.TryRemove(driverScpId, out _);
@@ -219,7 +229,10 @@ internal sealed partial class ActivityRecorder(TimeProvider timeProvider, ILogge
 
     private DateTimeOffset Now => timeProvider.GetUtcNow();
 
-    private Guid? ScpIdOf(int driverScpId) => _controllers.TryGetValue(driverScpId, out var controller) ? controller.ScpId : null;
+    private Guid? ScpIdOf(int driverScpId) =>
+        _controllers.TryGetValue(driverScpId, out var controller) || _ipServers.TryGetValue(driverScpId, out controller)
+            ? controller.ScpId
+            : null;
 
     private void Message(AeroReply reply, DriverMessageKind kind, bool isProblem, string summary, object detail)
     {

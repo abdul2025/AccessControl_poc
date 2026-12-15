@@ -77,8 +77,58 @@ public sealed class ScpProvisioningService(IScpProvisioningRepository repository
         return new IdentifyResultDto(pending.IsRejected ? IdentifyOutcome.Rejected : IdentifyOutcome.Unknown, Match: null);
     }
 
-    public Task RecordConnectedAsync(Guid scpId, ControllerIdentity identity, CancellationToken cancellationToken) =>
-        repository.RecordConnectedAsync(scpId, identity, timeProvider.GetUtcNow(), cancellationToken);
+    public Task<IReadOnlyList<IpServerTargetDto>> ListIpServerTargetsAsync(CancellationToken cancellationToken) =>
+        repository.ListIpServerTargetsAsync(cancellationToken);
+
+    public Task<IReadOnlyList<PendingIpServerDto>> ListPendingIpServersAsync(CancellationToken cancellationToken) =>
+        repository.ListPendingIpServersAsync(cancellationToken);
+
+    public async Task<PendingAnsweredDto> RecordPendingAnsweredAsync(
+        Guid pendingScpId, int serialNumber, string host, int port, ControllerIdentity identity, CancellationToken cancellationToken)
+    {
+        if (await repository.GetPendingByIdAsync(pendingScpId, cancellationToken) is not { } pending)
+        {
+            return new PendingAnsweredDto(IsListed: false, Linked: null);
+        }
+
+        // One row per physical controller: it may be known already, from another address or as IP Client.
+        var known = await repository.GetPendingBySerialAsync(serialNumber, cancellationToken);
+        if (known is not null && known.Id != pending.Id)
+        {
+            repository.RemovePending(pending);
+            pending = known;
+        }
+
+        pending.RecordAnswered(serialNumber, host, port, identity, timeProvider.GetUtcNow());
+        await repository.SaveAsync(cancellationToken);
+        return new PendingAnsweredDto(IsListed: true, await repository.FindScpBySerialAsync(serialNumber, cancellationToken));
+    }
+
+    public async Task RecordPendingNoAnswerAsync(Guid pendingScpId, string reason, CancellationToken cancellationToken)
+    {
+        if (await repository.GetPendingByIdAsync(pendingScpId, cancellationToken) is { } pending)
+        {
+            pending.RecordNoAnswer(reason);
+            await repository.SaveAsync(cancellationToken);
+        }
+    }
+
+    public async Task<IdentifyResultDto> IdentifyIpServerAsync(Guid scpId, int serialNumber, CancellationToken cancellationToken)
+    {
+        if (await repository.GetIpServerIdentityAsync(scpId, cancellationToken) is not { } record)
+        {
+            return new IdentifyResultDto(IdentifyOutcome.Unknown, Match: null);
+        }
+
+        // The record's serial wins; without one, the first controller accepted at this address pins it (step 4e §2.6).
+        var expected = record.SerialNumber ?? record.ReportedSerialNumber;
+        return expected is null || expected == serialNumber
+            ? new IdentifyResultDto(IdentifyOutcome.Matched, record.Match)
+            : new IdentifyResultDto(IdentifyOutcome.SerialMismatch, record.Match, expected);
+    }
+
+    public Task RecordConnectedAsync(Guid scpId, int serialNumber, ControllerIdentity identity, CancellationToken cancellationToken) =>
+        repository.RecordConnectedAsync(scpId, serialNumber, identity, timeProvider.GetUtcNow(), cancellationToken);
 
     public Task<bool> RecordOfflineAsync(int driverScpId, CancellationToken cancellationToken) =>
         repository.RecordOfflineAsync(driverScpId, timeProvider.GetUtcNow(), cancellationToken);

@@ -19,6 +19,7 @@ public sealed record ScpConnectionDto(
     string? FirmwareVersion,
     string? MacAddress,
     int? ReportedScpId,
+    int? ReportedSerialNumber,
     int? AppliedVersion,
     ScpApplyState ApplyState,
     string? LastError);

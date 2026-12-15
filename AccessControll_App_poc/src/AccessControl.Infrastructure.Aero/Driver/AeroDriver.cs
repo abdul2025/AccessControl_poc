@@ -7,8 +7,8 @@ using Microsoft.Extensions.Options;
 namespace AccessControl.Infrastructure.Aero.Driver;
 
 /// <summary>
-/// Owns the driver's process-wide lifetime: command 11 (allocate) and 12 (IP Client listener) on start,
-/// command 203 (shutdown) on stop (spec §5.3). Exactly one instance per process.
+/// Owns the driver's process-wide lifetime: command 11 (allocate) and 19 on start, 12 (IP Client listener) once the
+/// IP Server controllers exist, command 203 (shutdown) on stop (spec §5.3, §5.0 rule 5). Exactly one instance per process.
 /// </summary>
 public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvider timeProvider, ILogger<AeroDriver> logger)
 {
@@ -21,8 +21,23 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
     /// <summary>The SDK package and the driver / wrapper files this process loaded; <c>null</c> before start.</summary>
     public DriverSdkDto? Sdk { get; private set; }
 
-    /// <summary>When commands 11, 19 and 12 were accepted; <c>null</c> while the driver is not started.</summary>
+    /// <summary>When commands 11 and 19 were accepted; <c>null</c> while the driver is not started.</summary>
     public DateTimeOffset? StartedAtUtc { get; private set; }
+
+    /// <summary>The IP Client listener (12) is open.</summary>
+    public bool IsListening { get; private set; }
+
+    /// <summary>True between <see cref="Start"/> and <see cref="Stop"/>.</summary>
+    public bool IsStarted
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _started;
+            }
+        }
+    }
 
     /// <summary>Full path of HID's driver debug file (<see cref="AeroOptions.DebugFilePath"/>); <c>null</c> when it is off.</summary>
     public string? DebugFile { get; private set; }
@@ -86,6 +101,31 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
                 highScpID = (short)settings.IpClientIdRangeHigh,
             });
 
+            _started = true;
+            DriverVersion = FormatPackedVersion(version);
+            StartedAtUtc = timeProvider.GetUtcNow();
+        }
+    }
+
+    /// <summary>
+    /// Command 12 for the IP Client listener. Called after the IP Server controllers were created (1013), so their SCP
+    /// numbers are reserved before any controller can call in (spec §5.0 rule 5; step 4e).
+    /// </summary>
+    public void OpenIpClientListener()
+    {
+        lock (_gate)
+        {
+            if (!_started)
+            {
+                throw new InvalidOperationException("The HID Aero driver is not started.");
+            }
+
+            if (IsListening)
+            {
+                return;
+            }
+
+            var settings = options.Value;
             Post(AeroCommand.CreateChannel, new CC_CHANNEL
             {
                 nChannelId = (short)settings.ChannelId,
@@ -98,9 +138,7 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
                 cRTSMode = 0,
             });
 
-            _started = true;
-            DriverVersion = FormatPackedVersion(version);
-            StartedAtUtc = timeProvider.GetUtcNow();
+            IsListening = true;
             LogListening(logger, settings.Port, settings.ChannelId, settings.ChannelType, settings.IpClientIdRangeLow, settings.IpClientIdRangeHigh);
         }
     }
@@ -119,12 +157,14 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
             // HID's AeroChat sends "203 0" too.
             var accepted = SCPDLL.scpConfigCommand($"{(short)AeroCommand.Shutdown} 0");
             _started = false;
+            IsListening = false;
             StartedAtUtc = null;
             LogShutdown(logger, accepted);
         }
     }
 
-    private static void Post(AeroCommand command, IConfigCommand payload)
+    /// <summary>Driver-level command (11, 12, 19, 1013, 207 …): the driver answers by accepting it or not.</summary>
+    internal static void Post(AeroCommand command, IConfigCommand payload)
     {
         if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
         {
@@ -144,7 +184,7 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
     private static partial void LogDebugFileEnabled(ILogger logger, string path);
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "Commands 11, 19 and 12 accepted. Listening for IP Client controllers on TCP {Port}, channel {ChannelId}, cType {ChannelType}; fallback SCP IDs {RangeLow}-{RangeHigh}.")]
+        Message = "Command 12 accepted. Listening for IP Client controllers on TCP {Port}, channel {ChannelId}, cType {ChannelType}; fallback SCP IDs {RangeLow}-{RangeHigh}.")]
     private static partial void LogListening(ILogger logger, int port, int channelId, int channelType, int rangeLow, int rangeHigh);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Command 203 Shutdown sent (accepted: {Accepted}). Driver channels closed.")]
