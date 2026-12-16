@@ -6,8 +6,9 @@ namespace AccessControl.Application.Features.Scps;
 
 /// <summary>
 /// What "Standard door" fills in: the next free reader with the lock relay, door contact and exit button HID's X1100
-/// sample wires for it (aero_config_files 01_X1100_init.ini — reader N, relay 2N, contact IN 2N+1, exit IN 2N+2, so
-/// relays 2 and 4 stay free for auxiliary use). Only a proposal for the form: the user can still change every field.
+/// sample wires for it (aero_config_files 01_X1100_init.ini — READER N+1, Relay 2N+1, contact IN 2N+1, exit IN 2N+2, so
+/// Relays 2 and 4 stay free for auxiliary use; board labels, N = zero-based terminal).
+/// Only a proposal for the form: the user can still change every field.
 /// </summary>
 /// <param name="Notes">What could not follow the standard layout, and reminders for the wiring.</param>
 public sealed record StandardDoorProposal(
@@ -39,7 +40,8 @@ public static class StandardDoorLayout
         var panel = scp.SioPanels.First(sio => sio.Number == reader.SioNumber);
         var terminal = ReaderTerminals.TerminalOf(reader.Number, panel.ReaderPorts);
 
-        // Relay: HID's layout uses relay 2N for the door on terminal N; otherwise the first free relay of the same board.
+        // Relay: HID's layout uses Relay 2N+1 (point number 2N) for zero-based terminal N; otherwise the
+        // first free relay of the same board.
         var freeRelays = panel.Outputs.Where(output => !usedRelays.Contains(output.Id)).OrderBy(output => output.Number).ToList();
         var relay = freeRelays.FirstOrDefault(output => output.Number == terminal * 2) ?? freeRelays.FirstOrDefault();
         if (relay is null)
@@ -47,7 +49,8 @@ public static class StandardDoorLayout
             notes.Add($"SIO {panel.Number} has no free relay for the lock: choose one on another board.");
         }
 
-        // Inputs: HID's layout puts the contact on IN 2N+1 and the exit button on IN 2N+2; otherwise the first two free
+        // Inputs: HID's layout puts the contact on IN 2N+1 and the exit button on IN 2N+2 (point numbers 2N
+        // and 2N+1); otherwise the first two free
         // general inputs of the same board.
         var freeInputs = panel.Inputs
             .Where(input => input.Dedicated == DedicatedInput.None && !usedInputs.Contains(input.Id))
