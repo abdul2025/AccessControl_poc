@@ -1,0 +1,21 @@
+@model LocationDto
+
+<dl class="detail-list">
+    <dt>Type</dt>
+    <dd>@LocationLabels.ToLabel(Model.Level)</dd>
+    <dt>Code</dt>
+    <dd>@Model.Code</dd>
+    <dt>Name</dt>
+    <dd>@Model.Name</dd>
+    <dt>Organization</dt>
+    <dd>@Model.OrganizationCode — @Model.OrganizationName</dd>
+    <dt>City</dt>
+    <dd>@(Model.CityName ?? "Not set — edit the site to choose one")</dd>
+    @if (Model.SecurityLevelName is { } securityLevel)
+    {
+        <dt>Security level</dt>
+        <dd>@securityLevel@(Model.InheritsSecurityLevel ? " (from its area)" : "")</dd>
+    }
+    <dt>Description</dt>
+    <dd>@AuditDisplay.Optional(Model.Description)</dd>
+</dl>

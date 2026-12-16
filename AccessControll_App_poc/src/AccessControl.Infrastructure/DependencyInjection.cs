@@ -16,9 +16,15 @@ using AccessControl.Infrastructure.Persistence.Features.ScpHardwareStatus;
 using AccessControl.Infrastructure.Persistence.Features.PendingScps;
 using AccessControl.Application.Features.Scps.Ports;
 using AccessControl.Infrastructure.Persistence.Features.ScpProvisioning;
-using AccessControl.Application.Features.Sites.Ports;
+using AccessControl.Application.Features.Cities.Ports;
+using AccessControl.Application.Features.Locations.Ports;
+using AccessControl.Application.Features.Organizations.Ports;
+using AccessControl.Application.Features.SecurityLevels.Ports;
 using AccessControl.Infrastructure.Persistence.Features.Scps;
-using AccessControl.Infrastructure.Persistence.Features.Sites;
+using AccessControl.Infrastructure.Persistence.Features.Cities;
+using AccessControl.Infrastructure.Persistence.Features.Locations;
+using AccessControl.Infrastructure.Persistence.Features.Organizations;
+using AccessControl.Infrastructure.Persistence.Features.SecurityLevels;
 using AccessControl.Infrastructure.Auditing;
 using AccessControl.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +57,10 @@ public static class DependencyInjection
                 .UseSqlServer(connectionString)
                 .AddInterceptors(serviceProvider.GetRequiredService<AuditableEntityInterceptor>()));
 
-        services.AddScoped<ISiteRepository, SiteRepository>();
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<ICityRepository, CityRepository>();
+        services.AddScoped<ISecurityLevelRepository, SecurityLevelRepository>();
+        services.AddScoped<ILocationRepository, LocationRepository>();
         services.AddScoped<IScpRepository, ScpRepository>();
         services.AddScoped<IScpProvisioningRepository, ScpProvisioningRepository>();
         services.AddScoped<IPendingScpRepository, PendingScpRepository>();

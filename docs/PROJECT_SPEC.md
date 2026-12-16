@@ -168,7 +168,7 @@ Dependency rules (in addition to code-style §1):
 AccessControl.Domain/
   Common/Entities/                 BaseEntity, AuditableEntity, IHasDisplayName        (shared kernel)
   Common/Results/                  Result, Result<T>
-  Entities/                        Site (→ Organization, Location, SecurityLevel in L1, §3.8), Controller, Door (+ Reader child), CardFormat, Schedule (+ ScheduleInterval),
+  Entities/                        Organization, Location (site, building, area, room), SecurityLevel (§3.8), Controller, Door (+ Reader child), CardFormat, Schedule (+ ScheduleInterval),
                                    Holiday, ReaderGroup, AccessLevel, AccessGroup (§3.8), Cardholder, Credential,
                                    AccessEvent, ControllerCommand
   Enums/{Feature}/                 ControllerStatus, ConnectionMode, ReaderInterface (Osdp/Wiegand), DoorMode,
@@ -253,7 +253,7 @@ Each step is finished across all layers and builds cleanly before the next (code
 | 4c-fix | **Hardware review against the SDK** ✅ code (2026-11-30), bench pending: compiler clears objects removed since any earlier version (§3.7 rule 3a) and ends the download with 308 per ACR (§6.1); Secure Channel adds "no discover" and the Readers view queues **Link reader** (308 mode 29 / 30) through the new `ControllerCommands` outbox + Gateway `CommandDispatchService` (§7.1); reader terminal rules and OSDP keypad flag (§7.1); door inputs never monitored (§6.4). Migration `AddControllerCommands` applied (recompiles all versions). | removals reach the controller; mode changes take effect; Secure Channel readers can be paired | §3.7, §6, §7.1 |
 | 4e | **IP Server connections** ✅ code (2026-12-14), bench pending: the Gateway connects to IP Server records (12 / 1013 / pre-connect 1116 / 1107 / 1105 / 207 at start, before the IP Client listener; 10 s re-sync with 208 / 015 / 014 on delete or change), identifies the answering controller by record + serial (first serial pinned when the record has none; migration `AddReportedSerialNumber`), then the same acceptance and apply engine as IP Client. For taking over controllers installed as IP Server. Plan: `docs/plans/step-4e-ip-server-connections.md` | both connection modes in one Gateway | §5.0, §5.4 |
 | 5 | **Card formats** (+ raw 3:1 capture view to discover VL70LF format) — **5-thin ✅ code (2026-12-03), bench pending** (the 4c apply engine now sends published versions): system-wide `CardFormats` (number 0–7, HID presets H10301 / H10304 / H10302 or custom layout) in every controller's snapshot → compiler sends 1102 after 308 and sets every ACR's `cd_format` bitmap; removed numbers → 1102 function_id 0. Gateway `CardReadRecorder` stores card transactions (3:x / 5:x / 6:x families) in `CardReads`; Web **Card reads** page (live, raw bits decoded with presets and defined formats → "Add as card format"). Migration `AddCardFormatsAndCardReads` applied. Plan: `docs/plans/step-5-8-card-thin-slice.md` | 1102 | §7.4 |
-| L1 | **Places** — structure approved 2026-12-15, **build on hold** (user) | Organizations, place tree (site, building, area, room), city, security levels; the existing site moves in and keeps its ID; controllers get *installed in* | §3.8 |
+| L1 | **Locations** ✅ (2026-12-16; features `Organizations`, `Cities`, `Locations`, `SecurityLevels` → UI menu "Organizations"; migrations `AddLocationStructure`, `AddCities`) | Organizations, place tree (site, building, area, room), city list, security levels; the existing site moves in and keeps its ID; controllers get *installed in* | §3.8 |
 | L2 | **Access points between places** — after L1 | Leads to / From, meaning of the exit reader, purpose, attendance flag, generated names, emergency exit without reader | §3.8 |
 | 6 | **Schedules & Holidays** (stage L3) | 1104 / 3103, including Ramadan hours | §7.5 |
 | 7 | **Reader groups and access levels** (stage L3) | created by administrators, with change history and their own permission → 2116 per controller; 1107 `nAlvl` 5,000; route check, preview | §3.8, §6.3, §7.5 |
@@ -313,18 +313,22 @@ MVC (user)                                  DB                                  
 
 **Web access (later):** the MVC will be used only by administrators and authorized technicians, with configuration and publish pages restricted to specific people. The design is deferred; pages are built so a server-side authorization check can be added per controller/action without restructuring.
 
-### 3.8 Places, access points and access levels
+### 3.8 Locations, access points and access levels
 
-Structure approved by the user on 2026-12-15, access model (rules 7–7e) on 2026-12-16; **not built yet (on hold)**.
+Structure approved by the user on 2026-12-15, access model (rules 7–7e) on 2026-12-16. **Built: rules 1–3 and 6 (stage L1,
+2026-12-16).** Level and parent of a place are fixed when it is created. A room inside an area may leave its security level
+empty and then follows its area. The rest is not built yet.
 Cases, examples and the check against the workshop minutes and the AAMS requirement document: `docs/plans/location-structure-and-access-points.md`.
 
-**Places:** Organization → Site → Building → Area → Room. They exist only in our database; a controller never receives
+**Naming (2026-12-16, user): the main menu item is "Organizations", with the tabs Organizations, Locations and Security levels; the city list opens from Locations (*Manage cities*).** Lists, forms and paths always follow Organization › City › Site › Building › Area › Room; controllers show their site as `SANS / Jeddah / HQ`. "Place" in these rules means the same: any site, building, area or room.
+
+**Locations:** Organization → (City) → Site → Building → Area → Room. The city groups sites on screen; it is not a level of the tree (rule 1). They exist only in our database; a controller never receives
 a place.
 
 | Level | Parent | Fields besides code and name |
 |---|---|---|
 | Organization (SANS, NERA, SACA) | — | |
-| Site | Organization | city, owners |
+| Site | Organization | city (required, from the list), owners |
 | Building | Site | owners |
 | Area (floor, wing, department, yard) | Building, Site, or another area (one level deep) | security level, owners |
 | Room | Area or Building | security level, owners |
@@ -333,9 +337,9 @@ A place can have one or more **area owners** (added in L4, because they are peop
 
 | # | Rule |
 |---|---|
-| 1 | **Levels can be skipped, never reordered.** City is a field of the site; a floor is an area. A code is unique inside its parent. A place that is in use cannot be deleted. |
-| 2 | **Storage:** `Organizations`, plus one `Locations` table (level, parent, code, name) for site, building, area and room, so an access point or reader group needs one link to "a place". |
-| 3 | **Security levels are data** (`SecurityLevels`: code, name, rank, review period, owner approval). They start as General and Restricted and take the SMS values later. Every new area or room must be given one. |
+| 1 | **Levels can be skipped, never reordered.** **City is a list** (`Cities`: code, name) shared by all organizations; every site must choose one (user, 2026-12-16; was free text). It groups and filters sites, shown as Organization › City › Site, and has no owners, doors or access of its own. If SANS needs city or regional managers, the list is extended. A floor is an area. A code and a name are unique inside the parent. A place that is in use cannot be deleted. A door or gate is an access point, never an area. Generated access point names start with the organization code: `SANS-HQ-A-GF-SRV-IN` (user, 2026-12-16). |
+| 2 | **Storage:** `Organizations`, `Cities`, plus one `Locations` table (level, parent, code, name) for site, building, area and room, so an access point or reader group needs one link to "a place". |
+| 3 | **Security levels are data** (`SecurityLevels`: code, name, rank, review period, owner approval). They start as General and Restricted and take the SMS values later. Every new area must be given one, and every room except one inside an area, which may follow its area. |
 | 4 | **An access point links two places:** *From* (or Outside) and *Leads to* (required). It is not a child of a room. Its places are in the same site as its controller; buildings may differ. |
 | 5 | **Exit reader meaning:** *Leaving* (default) or *Entering the other place*, where the reader needs access to the place it leads into. |
 | 6 | **A controller belongs to a site**, with an optional *installed in* place that has no effect on access. |
@@ -892,7 +896,7 @@ Unknown types are persisted raw and logged, never dropped. ✅ 2026-12-07: all 3
 
 **Development database:** local SQL Server default instance (`localhost`, MSSQLSERVER), Windows Authentication, database **`AccessControl_poc`**. Connection string key `ConnectionStrings:AccessControl`, supplied via user-secrets in Web and Gateway — never committed. (User decision, overrides the standards' "SQL Server in a container" default.)
 
-Minimum tables for the POC: `Sites` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `GatewayDriverStates` ✅ (Gateway-written: driver start values, heartbeat, §5.3), `ScpHardwareStates` ✅ (Gateway-written: last 404 / 407 status per SIO, input, relay, reader, door; step 4c), `ControllerTransactions` ✅ and `DriverMessages` ✅ (Gateway-written, append-only activity log, step 9a part 1, migration `AddControllerActivityLog`), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Organizations`, `Locations` (takes over `Sites`), `SecurityLevels`, `Schedules`, `Holidays`, `ReaderGroups`, `AccessLevels`, `AccessGroups`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` ✅ (outbox: intent = kind + ACR + target name, status Pending/Sent/Succeeded/Failed, session driver ID + tag, failure reason, requested by / at; migration `AddControllerCommands`, which also recompiled every version and un-monitored door inputs; first kind = OSDP reader linking, 2026-11-30). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
+Minimum tables for the POC: `Organizations` ✅, `Cities` ✅, `Locations` ✅ (was `Sites`), `SecurityLevels` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `GatewayDriverStates` ✅ (Gateway-written: driver start values, heartbeat, §5.3), `ScpHardwareStates` ✅ (Gateway-written: last 404 / 407 status per SIO, input, relay, reader, door; step 4c), `ControllerTransactions` ✅ and `DriverMessages` ✅ (Gateway-written, append-only activity log, step 9a part 1, migration `AddControllerActivityLog`), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Schedules`, `Holidays`, `ReaderGroups`, `AccessLevels`, `AccessGroups`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` ✅ (outbox: intent = kind + ACR + target name, status Pending/Sent/Succeeded/Failed, session driver ID + tag, failure reason, requested by / at; migration `AddControllerCommands`, which also recompiled every version and un-monitored door inputs; first kind = OSDP reader linking, 2026-11-30). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
 
 ---
 
@@ -973,6 +977,8 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | 32 | **Meaning of *access group*** in the AAMS requirement document, which names it without defining it. Assumed: several access levels given by job role (§3.8 rule 7) | SANS |
 | 33 | **Anti-passback** (later stage): the AAMS document sets soft / hard per reader group, but HID sets it per reader (115 `apb_mode`). Which mode applies when a reader is in two groups with different modes? It also works only within one controller | SANS; design: us |
 | 34 | Bench-verify **memory**: `ram_size` / `ram_free` in the ID report of our X1100 with `nAlvl` 5,000 and 100,000 cards, before rollout (§6.3) | NERA on receipt |
+| 36 | **Installed controller and reader models** (2026-12-16): the AAMS document requires the *existing* HID controllers to be connected, "for each controller model". **Answered by the user 2026-12-16: we support the X1100 and the X1100C.** Still open: how many of each are installed, the reader models, and confirmation from SANS that no other controller model is in use (`docs/plans/aams-requirement-check.md` §4) | SANS |
+| 37 | **First card unlock, LED / advanced control, guard-tour checkpoints, meaning of *time zone* in a schedule** (same file, §3–§4) | SANS; design: us |
 | 35 | **AAMS document, delivery schedule:** Requirements (31 Dec 2026) end after Development (17 Aug 2026) and UAT (30 Sep 2026); correct before it is final | SANS |
 
 ---
@@ -991,7 +997,8 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | C# sample (structure-based) | `HID Doc/Extracted/Code Samples/Code Samples/hidaerosamplecs_1_0_0_2/` |
 | C# sample (console, OSDP reader) | `HID Doc/Extracted/Code Samples/Code Samples/aerochat1_4_15/` (`OsdpReader.cs`, `Description.cs`, `StatusResponses.cs`) |
 | Product requirements (AAMS Phase 1, near-final draft; base reference) | `HID Doc/Extracted/AAMS_Development_Requirement_Specification_Phase1.docx` |
-| Places, access points, access levels | `docs/plans/location-structure-and-access-points.md` |
+| Locations, access points, access levels | `docs/plans/location-structure-and-access-points.md` |
+| Check of the AAMS requirement document | `docs/plans/aams-requirement-check.md` |
 | Workshop decisions | `HID Doc/Extracted/MoM_Access_Visitor_Workshop_2026-11-12.docx`, `MoM_Attendance_Workshop_2026-11-11.docx` |
 | House code style | `.claude/skills/code-style/SKILL.md` |
 | SDK DLLs used by the build | `AccessControll_App_poc/lib/HIDAero/<sdk-version>/` |

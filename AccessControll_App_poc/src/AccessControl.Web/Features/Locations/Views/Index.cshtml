@@ -1,0 +1,173 @@
+@model LocationListViewModel
+@{
+    ViewData["Title"] = "Locations";
+    var results = Model.Page;
+    var filter = Model.Filter;
+}
+
+<partial name="_LocationTabs" />
+
+<section aria-labelledby="locations-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Organizations</p>
+            <h1 id="locations-title">Locations</h1>
+        </div>
+        @if (Model.Organizations.Count > 0)
+        {
+            <div class="form-actions">
+                <a class="button button--secondary" asp-controller="Cities" asp-action="Index">Manage cities</a>
+                <a class="button button--primary" asp-action="Create" asp-route-organizationId="@filter.OrganizationId" asp-route-cityId="@filter.CityId" data-modal>New site</a>
+            </div>
+        }
+    </div>
+
+    <form class="filter-bar" asp-action="Index" method="get" role="search" aria-label="Filter locations">
+        <div class="filter-bar__field filter-bar__field--search">
+            <label for="location-search">Search</label>
+            <input id="location-search" type="search" name="search" value="@filter.Search"
+                   maxlength="@LocationListFilter.MaxSearchLength" autocomplete="off" placeholder="Code, name or city — sites, buildings, areas and rooms" />
+        </div>
+        <div class="filter-bar__field">
+            <label for="location-organization">Organization</label>
+            <select id="location-organization" name="organizationId">
+                <option value="">All organizations</option>
+                @foreach (var organization in Model.Organizations)
+                {
+                    <option value="@organization.Id" selected="@(filter.OrganizationId == organization.Id)">@organization.Code — @organization.Name</option>
+                }
+            </select>
+        </div>
+        <div class="filter-bar__field">
+            <label for="location-city">City</label>
+            <select id="location-city" name="cityId">
+                <option value="">All cities</option>
+                @foreach (var city in Model.Cities)
+                {
+                    <option value="@city.Id" selected="@(filter.CityId == city.Id)">@city.Name</option>
+                }
+            </select>
+        </div>
+        <div class="filter-bar__actions">
+            <button type="submit" class="button button--primary">Apply</button>
+            @if (!filter.IsEmpty)
+            {
+                <a class="button button--secondary" asp-action="Index">Clear</a>
+            }
+        </div>
+    </form>
+
+    @if (Model.Organizations.Count == 0)
+    {
+        <p class="empty-state">Sites belong to an organization. <a asp-controller="Organizations" asp-action="Index">Create an organization</a> first.</p>
+    }
+    else if (results.TotalCount == 0 && filter.IsEmpty)
+    {
+        <p class="empty-state">No sites yet. Create the first site, then add its buildings, areas and rooms.</p>
+    }
+    else if (results.TotalCount == 0)
+    {
+        <p class="empty-state">No locations match these filters. <a asp-action="Index">Clear filters</a></p>
+    }
+    else
+    {
+        if (filter.Search is not null)
+        {
+            <div class="table-card">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Location</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Organization</th>
+                            <th scope="col">City</th>
+                            <th scope="col">Path</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in results.Items)
+                        {
+                            <tr>
+                                <th scope="row"><a asp-action="Details" asp-route-id="@item.Id">@item.Name</a></th>
+                                <td><partial name="_LocationLevel" model="item.Level" /></td>
+                                <td>@item.OrganizationCode</td>
+                                <td>@AuditDisplay.Optional(item.CityName)</td>
+                                <td>@item.Path</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            foreach (var organization in results.Items.GroupBy(item => item.OrganizationCode))
+            {
+                var organizationName = Model.Organizations.FirstOrDefault(option => option.Code == organization.Key)?.Name;
+                <section class="location-org" aria-label="@organization.Key">
+                    <h2 class="location-org__title">
+                        @organization.Key
+                        @if (organizationName is not null && organizationName != organization.Key)
+                        {
+                            <span class="location-org__name">@organizationName</span>
+                        }
+                    </h2>
+                    @foreach (var city in organization.GroupBy(item => item.CityName))
+                    {
+                        <h3 class="location-city">
+                            @(city.Key ?? "No city")
+                            <span class="location-city__count">@city.Count() @(city.Count() == 1 ? "site" : "sites")</span>
+                        </h3>
+                        @foreach (var site in city)
+                        {
+                            <article class="site-card">
+                                <header class="site-card__header">
+                                    <div class="site-card__title">
+                                        <partial name="_LocationLevel" model="site.Level" />
+                                        <a class="site-card__name" asp-action="Details" asp-route-id="@site.Id">@site.Name</a>
+                                        <span class="location-code">@site.Path</span>
+                                    </div>
+                                    <div class="location-tree__actions">
+                                        <a asp-action="Create" asp-route-level="@LocationLevel.Building" asp-route-parentId="@site.Id" data-modal aria-label="Add building in @site.Name">+ Building</a>
+                                        <a asp-action="Create" asp-route-level="@LocationLevel.Area" asp-route-parentId="@site.Id" data-modal aria-label="Add area in @site.Name">+ Area</a>
+                                        <a asp-action="Edit" asp-route-id="@site.Id" data-modal aria-label="Edit @site.Name">Edit</a>
+                                    </div>
+                                </header>
+                                <p class="site-card__facts">
+                                    @foreach (var (level, plural) in new[] { (LocationLevel.Building, "buildings"), (LocationLevel.Area, "areas"), (LocationLevel.Room, "rooms") })
+                                    {
+                                        var count = site.Inside.Count(inside => inside.Level == level);
+                                        <span><strong>@count</strong> @(count == 1 ? LocationLabels.ToNoun(level) : plural)</span>
+                                    }
+                                    <span><strong>@site.ScpCount</strong> @(site.ScpCount == 1 ? "controller" : "controllers")</span>
+                                </p>
+                                @if (site.Inside.Count > 0)
+                                {
+                                    <details class="site-card__inside" open="@(results.Items.Count <= 5)">
+                                        <summary>Buildings, areas and rooms</summary>
+                                        <partial name="_LocationTree" model="site.Inside" />
+                                    </details>
+                                }
+                            </article>
+                        }
+                    }
+                </section>
+            }
+        }
+
+        if (results.TotalPages > 1)
+        {
+            <nav class="pager" aria-label="Pages">
+                @if (results.HasPreviousPage)
+                {
+                    <a asp-action="Index" asp-all-route-data="Model.RouteValues(page: results.Page - 1)">Previous</a>
+                }
+                <span>Page @results.Page of @results.TotalPages (@results.TotalCount locations)</span>
+                @if (results.HasNextPage)
+                {
+                    <a asp-action="Index" asp-all-route-data="Model.RouteValues(page: results.Page + 1)">Next</a>
+                }
+            </nav>
+        }
+    }
+</section>

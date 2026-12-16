@@ -1,0 +1,137 @@
+@model LocationDetailsViewModel
+@{
+    var location = Model.Location;
+    var isSite = location.Level == LocationLevel.Site;
+    ViewData["Title"] = $"{LocationLabels.ToLabel(location.Level)} {location.Path}";
+}
+
+<partial name="_LocationTabs" />
+
+<section class="form-card" aria-labelledby="details-title">
+    <div class="section-heading">
+        <div>
+            <nav aria-label="Path">
+                <p class="location-path">
+                    <a asp-action="Index" asp-route-organizationId="@location.OrganizationId">@location.OrganizationCode</a>
+                    @if (location.CityName is { } city)
+                    {
+                        <span class="location-path__sep" aria-hidden="true">›</span><a asp-action="Index" asp-route-organizationId="@location.OrganizationId" asp-route-cityId="@location.CityId">@city</a>
+                    }
+                    @foreach (var ancestor in location.Ancestors)
+                    {
+                        <span class="location-path__sep" aria-hidden="true">›</span><a asp-action="Details" asp-route-id="@ancestor.Id" title="@LocationLabels.ToLabel(ancestor.Level): @ancestor.Name">@ancestor.Code</a>
+                    }
+                </p>
+            </nav>
+            <h1 id="details-title" class="location-title">
+                @location.Name
+                <span class="location-code">@location.Code</span>
+                <partial name="_LocationLevel" model="location.Level" />
+            </h1>
+            @if (location.Description is { } description)
+            {
+                <p class="location-description">@description</p>
+            }
+        </div>
+        <div class="form-actions">
+            <a class="button button--secondary" asp-action="Edit" asp-route-id="@location.Id" data-modal>Edit</a>
+            <a class="button button--secondary" asp-action="Delete" asp-route-id="@location.Id" data-modal>Delete</a>
+        </div>
+    </div>
+
+    <dl class="location-facts">
+        <div><dt>Organization</dt><dd>@location.OrganizationName</dd></div>
+        <div><dt>City</dt><dd>@(location.CityName ?? "Not set")</dd></div>
+        @if (location.SecurityLevelName is { } securityLevel)
+        {
+            <div><dt>Security level</dt><dd>@securityLevel@(location.InheritsSecurityLevel ? " (from its area)" : "")</dd></div>
+        }
+        <div><dt>Locations inside</dt><dd>@location.Inside.Count</dd></div>
+        <div><dt>Controllers</dt><dd>@location.Scps.Count</dd></div>
+    </dl>
+
+    @if (location.AllowedInside.Count > 0)
+    {
+        <section aria-labelledby="inside-title">
+            <div class="section-heading">
+                <h2 id="inside-title">Locations inside</h2>
+                <div class="form-actions">
+                    @foreach (var level in location.AllowedInside)
+                    {
+                        <a class="button button--primary" asp-action="Create" asp-route-level="@level" asp-route-parentId="@location.Id" data-modal>Add @LocationLabels.ToNoun(level)</a>
+                    }
+                </div>
+            </div>
+            @if (location.Inside.Count == 0)
+            {
+                <p class="empty-state">Nothing inside yet. Levels can be skipped: add only the ones this location has.</p>
+            }
+            else
+            {
+                <div class="site-card">
+                    <partial name="_LocationTree" model="location.Inside" />
+                </div>
+            }
+        </section>
+    }
+
+    <section aria-labelledby="location-scps-title">
+        <div class="section-heading">
+            <h2 id="location-scps-title">@(isSite ? "Controllers" : "Controllers installed here")</h2>
+            @if (isSite)
+            {
+                <a class="button button--primary" asp-controller="Scps" asp-action="Create" asp-route-siteId="@location.Id" data-modal>Add controller</a>
+            }
+        </div>
+        @if (location.Scps.Count == 0)
+        {
+            <p class="empty-state">@(isSite ? "No controllers on this site yet." : "No controllers installed here. Set \"Installed in\" when editing a controller.")</p>
+        }
+        else
+        {
+            <div class="table-card">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">SCP</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Connection</th>
+                            <th scope="col">Configuration</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var scp in location.Scps)
+                        {
+                            <tr>
+                                <th scope="row">@scp.ScpNumber</th>
+                                <td><a asp-controller="Scps" asp-action="Details" asp-route-id="@scp.Id">@scp.Name</a></td>
+                                <td>@ScpLabels.ToLabel(scp.ConnectionMode)</td>
+                                <td><partial name="_ScpSyncStatusBadge" model="scp.SyncStatus" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <details class="location-history">
+        <summary>Record history</summary>
+        <dl class="detail-list detail-list--audit">
+        <dt>Created</dt>
+        <dd><time datetime="@AuditDisplay.Iso(location.CreatedAtUtc)">@AuditDisplay.Format(location.CreatedAtUtc)</time></dd>
+        <dt>Created by</dt>
+        <dd>@AuditDisplay.User(location.CreatedBy)</dd>
+        <dt>Last updated</dt>
+        <dd>@AuditDisplay.Format(location.UpdatedAtUtc)</dd>
+        <dt>Last updated by</dt>
+        <dd>@AuditDisplay.User(location.UpdatedBy)</dd>
+        <dt>Record ID</dt>
+        <dd><code>@location.Id</code></dd>
+    </dl>
+    </details>
+
+    <div class="form-actions">
+        <a class="button button--secondary" asp-action="Index">Back to locations</a>
+    </div>
+</section>

@@ -32,7 +32,8 @@ internal sealed class ScpConfiguration : IEntityTypeConfiguration<Scp>
         });
 
         // Reference to another aggregate: never cascade — rows are only soft-deleted.
-        builder.HasOne<Site>().WithMany().HasForeignKey(scp => scp.SiteId).IsRequired().OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Location>().WithMany().HasForeignKey(scp => scp.SiteId).IsRequired().OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Location>().WithMany().HasForeignKey(scp => scp.InstalledInId).OnDelete(DeleteBehavior.Restrict);
 
         // SIO panels belong to the controller aggregate.
         builder.HasMany(scp => scp.SioPanels).WithOne().HasForeignKey("ScpId").IsRequired().OnDelete(DeleteBehavior.Cascade);

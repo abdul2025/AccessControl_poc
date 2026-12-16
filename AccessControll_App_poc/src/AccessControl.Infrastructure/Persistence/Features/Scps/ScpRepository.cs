@@ -1,4 +1,5 @@
 using AccessControl.Application.Common.Paging;
+using AccessControl.Application.Features.Locations;
 using AccessControl.Application.Features.Scps;
 using AccessControl.Application.Features.Scps.DTOs;
 using AccessControl.Application.Features.Scps.Ports;
@@ -6,6 +7,7 @@ using AccessControl.Domain.Catalog;
 using AccessControl.Domain.Common.Results;
 using AccessControl.Domain.Entities;
 using AccessControl.Domain.Enums.Scps;
+using AccessControl.Infrastructure.Persistence.Features.Locations;
 using AccessControl.Infrastructure.Persistence.Features.ScpHardwareStatus;
 using AccessControl.Infrastructure.Persistence.Features.ScpProvisioning;
 using Microsoft.Data.SqlClient;
@@ -41,7 +43,7 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
         var totalCount = await query.CountAsync(cancellationToken);
         var states = dbContext.Set<ScpConnectionStateRecord>();
         var rows = await query
-            .Join(dbContext.Sites, scp => scp.SiteId, site => site.Id, (scp, site) => new { scp, site.Code })
+            .Join(dbContext.Locations, scp => scp.SiteId, site => site.Id, (scp, site) => new { scp, site })
             .OrderBy(row => row.scp.ScpNumber)
             .ThenBy(row => row.scp.Id)
             .Skip(request.Skip)
@@ -51,7 +53,9 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 row.scp.Id,
                 row.scp.Name,
                 row.scp.ScpNumber,
-                row.Code,
+                SiteCode = row.site.Code,
+                OrganizationCode = dbContext.Organizations.Where(organization => organization.Id == row.site.OrganizationId).Select(organization => organization.Code).First(),
+                CityName = dbContext.Cities.Where(city => city.Id == row.site.CityId).Select(city => city.Name).FirstOrDefault(),
                 row.scp.ConnectionMode,
                 row.scp.SerialNumber,
                 row.scp.IpAddress,
@@ -66,7 +70,7 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 row.Id,
                 row.Name,
                 row.ScpNumber,
-                row.Code,
+                SitePath.Format(row.OrganizationCode, row.CityName, row.SiteCode),
                 row.ConnectionMode,
                 row.SerialNumber,
                 row.IpAddress,
@@ -81,10 +85,12 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
         var row = await dbContext.Scps
             .AsNoTracking()
             .Where(scp => scp.Id == id)
-            .Join(dbContext.Sites, scp => scp.SiteId, site => site.Id, (scp, site) => new
+            .Join(dbContext.Locations, scp => scp.SiteId, site => site.Id, (scp, site) => new
             {
                 Scp = scp,
                 SiteCode = site.Code,
+                OrganizationCode = dbContext.Organizations.Where(organization => organization.Id == site.OrganizationId).Select(organization => organization.Code).First(),
+                CityName = dbContext.Cities.Where(city => city.Id == site.CityId).Select(city => city.Name).FirstOrDefault(),
                 SiteName = site.Name,
                 Panels = scp.SioPanels
                     .OrderBy(panel => panel.Number)
@@ -222,8 +228,10 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
         return new ScpDto(
             scp.Id,
             scp.SiteId,
-            row.SiteCode,
+            SitePath.Format(row.OrganizationCode, row.CityName, row.SiteCode),
             row.SiteName,
+            scp.InstalledInId,
+            await GetInstalledInAsync(scp, cancellationToken),
             scp.Name,
             scp.ScpNumber,
             scp.Model,
@@ -392,16 +400,42 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<SiteOptionDto>> ListSiteOptionsAsync(CancellationToken cancellationToken) =>
-        await dbContext.Sites
+        await dbContext.Sites()
             .AsNoTracking()
-            .OrderBy(site => site.Code)
-            .ThenBy(site => site.Id)
+            .Join(dbContext.Organizations, site => site.OrganizationId, organization => organization.Id, (site, organization) => new
+            {
+                site,
+                organization.Code,
+                CityName = dbContext.Cities.Where(city => city.Id == site.CityId).Select(city => city.Name).FirstOrDefault(),
+            })
+            .OrderBy(row => row.Code)
+            .ThenBy(row => row.CityName)
+            .ThenBy(row => row.site.Code)
+            .ThenBy(row => row.site.Id)
             .Take(MaxSiteOptions)
-            .Select(site => new SiteOptionDto(site.Id, site.Code, site.Name))
+            .Select(row => new SiteOptionDto(row.site.Id, row.Code, row.CityName, row.site.Code, row.site.Name))
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<InstalledInOptionDto>> ListInstalledInOptionsAsync(CancellationToken cancellationToken)
+    {
+        var locations = await dbContext.Locations
+            .AsNoTracking()
+            .Where(location => location.SiteId != null)
+            .Select(location => new { location.Id, SiteId = location.SiteId!.Value, location.Name })
+            .ToListAsync(cancellationToken);
+        var tree = await dbContext.LoadTreeAsync(locations.Select(location => location.SiteId).Distinct().ToList(), cancellationToken);
+
+        return locations
+            .Select(location => new InstalledInOptionDto(location.Id, location.SiteId, $"{tree.PathOf(location.Id)} — {location.Name}"))
+            .OrderBy(option => option.Label, StringComparer.Ordinal)
+            .ToList();
+    }
+
     public Task<bool> SiteExistsAsync(Guid siteId, CancellationToken cancellationToken) =>
-        dbContext.Sites.AsNoTracking().AnyAsync(site => site.Id == siteId, cancellationToken);
+        dbContext.Sites().AsNoTracking().AnyAsync(site => site.Id == siteId, cancellationToken);
+
+    public Task<bool> IsLocationInSiteAsync(Guid locationId, Guid siteId, CancellationToken cancellationToken) =>
+        dbContext.Locations.AsNoTracking().AnyAsync(location => location.Id == locationId && location.SiteId == siteId, cancellationToken);
 
     public Task<bool> ScpNumberExistsAsync(short scpNumber, Guid? excludeId, CancellationToken cancellationToken) =>
         dbContext.Scps
@@ -536,5 +570,17 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
 
             throw;
         }
+    }
+
+    /// <summary>Path and name of the location the controller is installed in, or <c>null</c>.</summary>
+    private async Task<string?> GetInstalledInAsync(Scp scp, CancellationToken cancellationToken)
+    {
+        if (scp.InstalledInId is not { } installedInId)
+        {
+            return null;
+        }
+
+        var tree = await dbContext.LoadTreeAsync([scp.SiteId], cancellationToken);
+        return $"{tree.PathOf(installedInId)} — {tree[installedInId].Name}";
     }
 }

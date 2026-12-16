@@ -48,10 +48,27 @@
 <div class="form-grid">
     <div class="form-field">
         <label asp-for="SiteId"></label>
-        <select asp-for="SiteId" asp-items="Model.SiteItems()">
+        <select asp-for="SiteId" asp-items="Model.SiteItems()" data-site-select>
             <option value="">Select a site</option>
         </select>
         <span asp-validation-for="SiteId" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="InstalledInId"></label>
+        <select asp-for="InstalledInId" data-installed-in-select aria-describedby="installed-in-hint">
+            <option value="">Not recorded</option>
+            @foreach (var site in Model.InstalledInOptions.GroupBy(option => option.SiteId))
+            {
+                <optgroup label="@(Model.SiteOptions.FirstOrDefault(option => option.Id == site.Key)?.DisplayName)" data-site="@site.Key">
+                    @foreach (var location in site)
+                    {
+                        <option value="@location.Id">@location.Label</option>
+                    }
+                </optgroup>
+            }
+        </select>
+        <span id="installed-in-hint" class="field-hint">Where a technician finds it. It has no effect on access.</span>
+        <span asp-validation-for="InstalledInId" class="field-error"></span>
     </div>
     <div class="form-field">
         <label asp-for="Name"></label>

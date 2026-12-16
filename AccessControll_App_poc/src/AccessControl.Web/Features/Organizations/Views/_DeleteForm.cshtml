@@ -1,0 +1,30 @@
+@model OrganizationDto
+
+<form asp-action="Delete" asp-route-id="@Model.Id" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Organizations</p>
+            <h2 class="modal-title" id="organization-form-title">Delete organization @Model.Code?</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
+        <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+        @if (Model.SiteCount > 0)
+        {
+            <p class="notice notice--danger" role="alert">@Model.Code still has @Model.SiteCount site(s). Delete them or move them to another organization first.</p>
+        }
+        else
+        {
+            <p>@Model.Code — @Model.Name will be deleted.</p>
+        }
+    </div>
+    <div class="modal-footer">
+        <a class="button button--secondary" asp-action="Index" data-bs-dismiss="@(ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true ? "modal" : null)">Cancel</a>
+        @if (Model.SiteCount == 0)
+        {
+            <button type="submit" class="button button--danger">Delete</button>
+        }
+    </div>
+</form>

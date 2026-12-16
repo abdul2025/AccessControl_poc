@@ -8,6 +8,12 @@ using AccessControl.Application.Features.ControllerCommands;
 using AccessControl.Application.Features.ControllerCommands.Interfaces;
 using AccessControl.Application.Features.DriverSettings;
 using AccessControl.Application.Features.DriverSettings.Interfaces;
+using AccessControl.Application.Features.Cities;
+using AccessControl.Application.Features.Cities.Interfaces;
+using AccessControl.Application.Features.Locations;
+using AccessControl.Application.Features.Locations.Interfaces;
+using AccessControl.Application.Features.Organizations;
+using AccessControl.Application.Features.Organizations.Interfaces;
 using AccessControl.Application.Features.PendingScps;
 using AccessControl.Application.Features.PendingScps.Interfaces;
 using AccessControl.Application.Features.ScpHardwareStatus;
@@ -16,8 +22,8 @@ using AccessControl.Application.Features.ScpProvisioning;
 using AccessControl.Application.Features.ScpProvisioning.Interfaces;
 using AccessControl.Application.Features.Scps;
 using AccessControl.Application.Features.Scps.Interfaces;
-using AccessControl.Application.Features.Sites;
-using AccessControl.Application.Features.Sites.Interfaces;
+using AccessControl.Application.Features.SecurityLevels;
+using AccessControl.Application.Features.SecurityLevels.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -29,7 +35,10 @@ public static class DependencyInjection
     {
         services.TryAddSingleton(TimeProvider.System);
 
-        services.AddScoped<ISiteService, SiteService>();
+        services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<ICityService, CityService>();
+        services.AddScoped<ISecurityLevelService, SecurityLevelService>();
+        services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<IScpService, ScpService>();
         services.AddScoped<IScpProvisioningService, ScpProvisioningService>();
         services.AddScoped<IPendingScpService, PendingScpService>();

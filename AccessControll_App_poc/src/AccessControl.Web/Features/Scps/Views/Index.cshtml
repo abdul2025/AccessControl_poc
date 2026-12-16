@@ -20,7 +20,7 @@
     @if (Model.SiteOptions.Count == 0)
     {
         <p class="notice notice--info" role="status">
-            Controllers belong to a site. <a asp-controller="Sites" asp-action="Index">Create a site</a> first.
+            Controllers belong to a site. <a asp-controller="Locations" asp-action="Index">Create a site</a> first.
         </p>
     }
 
@@ -78,7 +78,7 @@
                         <tr>
                             <th scope="row">@item.ScpNumber</th>
                             <td><a asp-action="Details" asp-route-id="@item.Id">@item.Name</a></td>
-                            <td>@item.SiteCode</td>
+                            <td>@item.SitePath</td>
                             <td>@ScpLabels.ToLabel(item.ConnectionMode)</td>
                             <td>
                                 @if (item.ConnectionMode == ConnectionMode.IpServer)

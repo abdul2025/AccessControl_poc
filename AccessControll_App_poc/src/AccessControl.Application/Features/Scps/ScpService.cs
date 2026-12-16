@@ -119,6 +119,9 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
     public async Task<Result<IReadOnlyList<SiteOptionDto>>> ListSiteOptionsAsync(CancellationToken cancellationToken) =>
         Result<IReadOnlyList<SiteOptionDto>>.Success(await repository.ListSiteOptionsAsync(cancellationToken));
 
+    public async Task<Result<IReadOnlyList<InstalledInOptionDto>>> ListInstalledInOptionsAsync(CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<InstalledInOptionDto>>.Success(await repository.ListInstalledInOptionsAsync(cancellationToken));
+
     public async Task<Result<short>> SuggestScpNumberAsync(int storedScpId, CancellationToken cancellationToken)
     {
         if (storedScpId is >= ScpEntity.MinScpNumber and <= ScpEntity.MaxScpNumber
@@ -140,6 +143,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
 
         var created = ScpEntity.Create(
             dto.SiteId,
+            dto.InstalledInId,
             dto.Name,
             dto.ScpNumber,
             ScpModel.X1100,   // the only model; an X1100C counts as one (open item 19)
@@ -191,6 +195,7 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
 
         var updated = scp.Update(
             dto.SiteId,
+            dto.InstalledInId,
             dto.Name,
             dto.ScpNumber,
             dto.ConnectionMode,
@@ -340,6 +345,12 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
         if (!await repository.SiteExistsAsync(scp.SiteId, cancellationToken))
         {
             return Result.Failure(ScpErrors.SiteNotFound, ScpErrors.SiteNotFoundMessage);
+        }
+
+        if (scp.InstalledInId is { } installedInId
+            && !await repository.IsLocationInSiteAsync(installedInId, scp.SiteId, cancellationToken))
+        {
+            return Result.Failure(ScpErrors.InstalledInNotInSite, ScpErrors.InstalledInNotInSiteMessage);
         }
 
         if (await repository.ScpNumberExistsAsync(scp.ScpNumber, excludeId, cancellationToken))

@@ -12,6 +12,12 @@ public static class AuthorizationPolicies
     /// <summary>Building the hardware structure of a controller and publishing configuration versions.</summary>
     public const string HardwareConfiguration = nameof(HardwareConfiguration);
 
-    public static void Add(AuthorizationOptions options) =>
+    /// <summary>Organizations, locations and security levels.</summary>
+    public const string LocationConfiguration = nameof(LocationConfiguration);
+
+    public static void Add(AuthorizationOptions options)
+    {
         options.AddPolicy(HardwareConfiguration, policy => policy.RequireAssertion(_ => true));
+        options.AddPolicy(LocationConfiguration, policy => policy.RequireAssertion(_ => true));
+    }
 }

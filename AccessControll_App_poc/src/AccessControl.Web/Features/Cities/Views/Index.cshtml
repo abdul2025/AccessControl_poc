@@ -1,0 +1,52 @@
+@model IReadOnlyList<CityDto>
+@{
+    ViewData["Title"] = "Cities";
+}
+
+<partial name="_LocationTabs" />
+
+<section aria-labelledby="cities-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow"><a asp-controller="Locations" asp-action="Index">‹ Locations</a></p>
+            <h1 id="cities-title">Cities</h1>
+        </div>
+        <a class="button button--primary" asp-action="Create" data-modal>New city</a>
+    </div>
+
+    <p class="field-hint">One list for all organizations: a city is created once and chosen on each site.</p>
+
+    @if (Model.Count == 0)
+    {
+        <p class="empty-state">No cities yet. Every site needs one.</p>
+    }
+    else
+    {
+        <div class="table-card">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Sites</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <th scope="row">@item.Code</th>
+                            <td>@item.Name</td>
+                            <td><a asp-controller="Locations" asp-action="Index" asp-route-cityId="@item.Id" aria-label="Sites of @item.Code">@item.SiteCount</a></td>
+                            <td class="actions-cell">
+                                <a asp-action="Edit" asp-route-id="@item.Id" data-modal aria-label="Edit @item.Code">Edit</a>
+                                <a asp-action="Delete" asp-route-id="@item.Id" data-modal aria-label="Delete @item.Code">Delete</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

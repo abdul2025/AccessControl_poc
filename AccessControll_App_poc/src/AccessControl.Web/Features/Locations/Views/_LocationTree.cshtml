@@ -1,0 +1,26 @@
+@model IReadOnlyList<LocationTreeItemDto>
+
+@* Everything inside a site or another location, indented by depth. Shared by the list and the details page. *@
+<ul class="location-tree">
+    @foreach (var item in Model)
+    {
+        <li class="location-tree__row" style="--depth: @item.Depth">
+            <div class="location-tree__main">
+                <partial name="_LocationLevel" model="item.Level" />
+                <a class="location-tree__name" asp-controller="Locations" asp-action="Details" asp-route-id="@item.Id">@item.Name</a>
+                <span class="location-code">@item.Code</span>
+            </div>
+            @if (item.SecurityLevelName is { } securityLevel)
+            {
+                <span class="location-tree__security" title="Security level@(item.InheritsSecurityLevel ? ", taken from its area" : "")">Security: @securityLevel@(item.InheritsSecurityLevel ? " (from area)" : "")</span>
+            }
+            <div class="location-tree__actions">
+                @foreach (var level in item.AllowedInside)
+                {
+                    <a asp-controller="Locations" asp-action="Create" asp-route-level="@level" asp-route-parentId="@item.Id" data-modal aria-label="Add @LocationLabels.ToNoun(level) in @item.Name">+ @LocationLabels.ToLabel(level)</a>
+                }
+                <a asp-controller="Locations" asp-action="Edit" asp-route-id="@item.Id" data-modal aria-label="Edit @item.Name">Edit</a>
+            </div>
+        </li>
+    }
+</ul>

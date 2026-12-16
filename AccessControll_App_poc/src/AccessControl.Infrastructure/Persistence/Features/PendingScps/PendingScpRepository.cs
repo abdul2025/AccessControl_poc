@@ -69,7 +69,7 @@ internal sealed class PendingScpRepository(AccessControlDbContext dbContext) : I
         await dbContext.Scps
             .AsNoTracking()
             .Where(scp => scp.ConnectionMode == ConnectionMode.IpClient && scp.SerialNumber == null)
-            .Join(dbContext.Sites, scp => scp.SiteId, site => site.Id, (scp, site) => new { scp, SiteName = site.Name })
+            .Join(dbContext.Locations, scp => scp.SiteId, site => site.Id, (scp, site) => new { scp, SiteName = site.Name })
             .OrderBy(item => item.scp.ScpNumber)
             .Select(item => new LinkCandidateDto(item.scp.Id, item.scp.ScpNumber, item.scp.Name, item.SiteName))
             .ToListAsync(cancellationToken);

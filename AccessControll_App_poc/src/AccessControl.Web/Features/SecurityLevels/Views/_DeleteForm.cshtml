@@ -1,0 +1,30 @@
+@model SecurityLevelDto
+
+<form asp-action="Delete" asp-route-id="@Model.Id" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Security levels</p>
+            <h2 class="modal-title" id="security-level-form-title">Delete security level @Model.Code?</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
+        <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+        @if (Model.LocationCount > 0)
+        {
+            <p class="notice notice--danger" role="alert">@Model.LocationCount area(s) or room(s) still use @Model.Name. Give them another level first.</p>
+        }
+        else
+        {
+            <p>@Model.Code — @Model.Name will be deleted.</p>
+        }
+    </div>
+    <div class="modal-footer">
+        <a class="button button--secondary" asp-action="Index" data-bs-dismiss="@(ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true ? "modal" : null)">Cancel</a>
+        @if (Model.LocationCount == 0)
+        {
+            <button type="submit" class="button button--danger">Delete</button>
+        }
+    </div>
+</form>

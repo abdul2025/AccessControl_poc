@@ -1,0 +1,7 @@
+@model CityFormViewModel
+@{ ViewData["Title"] = "Edit city"; }
+
+@* Full-page fallback when JavaScript is unavailable; the same form opens in a modal otherwise. *@
+<section class="form-card form-card--page" aria-labelledby="city-form-title">
+    <partial name="_EditForm" model="Model" />
+</section>

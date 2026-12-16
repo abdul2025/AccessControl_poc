@@ -1,0 +1,18 @@
+@model CityFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+<input type="hidden" asp-for="RowVersion" />
+
+<div class="form-grid">
+    <div class="form-field">
+        <label asp-for="Code"></label>
+        <input asp-for="Code" autocomplete="off" aria-describedby="code-hint" />
+        <span id="code-hint" class="field-hint">Short unique code, e.g. JED. Stored in upper case.</span>
+        <span asp-validation-for="Code" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Name"></label>
+        <input asp-for="Name" autocomplete="off" />
+        <span asp-validation-for="Name" class="field-error"></span>
+    </div>
+</div>

@@ -5,8 +5,10 @@ namespace AccessControl.Application.Features.Scps.DTOs;
 public sealed record ScpDto(
     Guid Id,
     Guid SiteId,
-    string SiteCode,
+    string SitePath,
     string SiteName,
+    Guid? InstalledInId,
+    string? InstalledIn,
     string Name,
     short ScpNumber,
     ScpModel Model,

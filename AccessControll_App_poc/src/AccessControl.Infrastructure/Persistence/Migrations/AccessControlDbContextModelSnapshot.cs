@@ -128,6 +128,68 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AccessControl.Domain.Entities.City", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset?>("DeletedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Cities_Code")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Cities_Name")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Cities", (string)null);
+                });
+
             modelBuilder.Entity("AccessControl.Domain.Entities.ControllerCommand", b =>
                 {
                     b.Property<Guid>("Id")
@@ -337,6 +399,175 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.ToTable("InputPoints", (string)null);
                 });
 
+            modelBuilder.Entity("AccessControl.Domain.Entities.Location", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset?>("DeletedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid?>("SecurityLevelId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CityId");
+
+                    b.HasIndex("SecurityLevelId");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("OrganizationId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Locations_OrganizationId_Code")
+                        .HasFilter("[IsDeleted] = 0 AND [OrganizationId] IS NOT NULL");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Locations_OrganizationId_Name")
+                        .HasFilter("[IsDeleted] = 0 AND [OrganizationId] IS NOT NULL");
+
+                    b.HasIndex("ParentId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Locations_ParentId_Code")
+                        .HasFilter("[IsDeleted] = 0 AND [ParentId] IS NOT NULL");
+
+                    b.HasIndex("ParentId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Locations_ParentId_Name")
+                        .HasFilter("[IsDeleted] = 0 AND [ParentId] IS NOT NULL");
+
+                    b.ToTable("Locations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Locations_Level", "([Level] = 1 AND [OrganizationId] IS NOT NULL AND [ParentId] IS NULL AND [SiteId] IS NULL) OR ([Level] IN (2, 3, 4) AND [OrganizationId] IS NULL AND [ParentId] IS NOT NULL AND [SiteId] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("AccessControl.Domain.Entities.Organization", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset?>("DeletedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Organizations_Code")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Organizations_Name")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Organizations", (string)null);
+                });
+
             modelBuilder.Entity("AccessControl.Domain.Entities.OutputPoint", b =>
                 {
                     b.Property<Guid>("Id")
@@ -539,6 +770,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<Guid?>("InstalledInId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("IpAddress")
                         .HasMaxLength(253)
                         .HasColumnType("nvarchar(253)");
@@ -605,6 +839,8 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         });
 
                     b.HasKey("Id");
+
+                    b.HasIndex("InstalledInId");
 
                     b.HasIndex("ScpNumber")
                         .IsUnique()
@@ -674,42 +910,7 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.ToTable("ScpConfigVersions", (string)null);
                 });
 
-            modelBuilder.Entity("AccessControl.Domain.Entities.SioPanel", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<short>("Address")
-                        .HasColumnType("smallint");
-
-                    b.Property<int>("Model")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<short>("Number")
-                        .HasColumnType("smallint");
-
-                    b.Property<int>("Port")
-                        .HasColumnType("int");
-
-                    b.Property<Guid>("ScpId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ScpId", "Number")
-                        .IsUnique()
-                        .HasDatabaseName("IX_SioPanels_ScpId_Number");
-
-                    b.ToTable("SioPanels", (string)null);
-                });
-
-            modelBuilder.Entity("AccessControl.Domain.Entities.Site", b =>
+            modelBuilder.Entity("AccessControl.Domain.Entities.SecurityLevel", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -748,6 +949,15 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<bool>("OwnerMustApprove")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReviewMonths")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -764,15 +974,50 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique()
-                        .HasDatabaseName("IX_Sites_Code")
+                        .HasDatabaseName("IX_SecurityLevels_Code")
                         .HasFilter("[IsDeleted] = 0");
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("IX_Sites_Name")
+                        .HasDatabaseName("IX_SecurityLevels_Name")
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("Sites", (string)null);
+                    b.ToTable("SecurityLevels", (string)null);
+                });
+
+            modelBuilder.Entity("AccessControl.Domain.Entities.SioPanel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<short>("Address")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("Model")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<short>("Number")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ScpId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScpId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SioPanels_ScpId_Number");
+
+                    b.ToTable("SioPanels", (string)null);
                 });
 
             modelBuilder.Entity("AccessControl.Infrastructure.Persistence.Features.CardReads.CardReadRecord", b =>
@@ -1275,6 +1520,34 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AccessControl.Domain.Entities.Location", b =>
+                {
+                    b.HasOne("AccessControl.Domain.Entities.City", null)
+                        .WithMany()
+                        .HasForeignKey("CityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AccessControl.Domain.Entities.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AccessControl.Domain.Entities.Location", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AccessControl.Domain.Entities.SecurityLevel", null)
+                        .WithMany()
+                        .HasForeignKey("SecurityLevelId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AccessControl.Domain.Entities.Location", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("AccessControl.Domain.Entities.OutputPoint", b =>
                 {
                     b.HasOne("AccessControl.Domain.Entities.SioPanel", null)
@@ -1301,7 +1574,12 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AccessControl.Domain.Entities.Scp", b =>
                 {
-                    b.HasOne("AccessControl.Domain.Entities.Site", null)
+                    b.HasOne("AccessControl.Domain.Entities.Location", null)
+                        .WithMany()
+                        .HasForeignKey("InstalledInId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AccessControl.Domain.Entities.Location", null)
                         .WithMany()
                         .HasForeignKey("SiteId")
                         .OnDelete(DeleteBehavior.Restrict)

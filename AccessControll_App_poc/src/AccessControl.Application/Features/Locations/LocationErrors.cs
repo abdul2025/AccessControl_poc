@@ -1,0 +1,31 @@
+using LocationEntity = AccessControl.Domain.Entities.Location;
+
+namespace AccessControl.Application.Features.Locations;
+
+public static class LocationErrors
+{
+    public const string NotFound = "Location.NotFound";
+    public const string Validation = LocationEntity.ValidationErrorCode;
+    public const string LevelNotAllowed = LocationEntity.LevelNotAllowedErrorCode;
+    public const string City = LocationEntity.CityErrorCode;
+    public const string SecurityLevel = LocationEntity.SecurityLevelErrorCode;
+    public const string ParentNotFound = "Location.ParentNotFound";
+    public const string OrganizationNotFound = "Location.OrganizationNotFound";
+    public const string DuplicateCode = "Location.DuplicateCode";
+    public const string DuplicateName = "Location.DuplicateName";
+    public const string HasLocations = "Location.HasLocations";
+    public const string HasScps = "Location.HasScps";
+    public const string ConcurrencyConflict = "Location.ConcurrencyConflict";
+
+    public const string NotFoundMessage = "The location was not found.";
+    public const string ParentNotFoundMessage = "The location this belongs to no longer exists.";
+    public const string OrganizationNotFoundMessage = "The selected organization does not exist.";
+    public const string CityNotFoundMessage = "The selected city does not exist.";
+    public const string SecurityLevelNotFoundMessage = "The selected security level does not exist.";
+    public const string DuplicateCodeMessage = "Another location directly inside the same parent already uses this code.";
+    public const string DuplicateNameMessage = "Another location directly inside the same parent already uses this name.";
+    public const string HasLocationsMessage = "There are still locations inside this one. Delete them first.";
+    public const string HasScpsMessage = "Controllers still use this location. Move or delete them first.";
+    public const string ConcurrencyConflictMessage =
+        "This location was changed by someone else after you opened it. Reload and try again.";
+}

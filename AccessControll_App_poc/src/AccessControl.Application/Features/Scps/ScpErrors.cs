@@ -22,6 +22,7 @@ public static class ScpErrors
         "That controller is no longer available: it was linked, rejected or removed meanwhile. Close this form and check Available controllers.";
     public const string DuplicateName = "Scp.DuplicateName";
     public const string SiteNotFound = "Scp.SiteNotFound";
+    public const string InstalledInNotInSite = "Scp.InstalledInNotInSite";
     public const string ConcurrencyConflict = "Scp.ConcurrencyConflict";
     public const string SioNotFound = ScpEntity.SioNotFoundErrorCode;
     public const string PointNotFound = ScpEntity.PointNotFoundErrorCode;
@@ -51,6 +52,7 @@ public static class ScpErrors
     public const string DuplicateSerialMessage = "Another controller already uses this serial number.";
     public const string DuplicateNameMessage = "Another controller on this site already uses this name.";
     public const string SiteNotFoundMessage = "The selected site does not exist.";
+    public const string InstalledInNotInSiteMessage = "Choose a location inside the selected site, or leave it empty.";
     public const string ConcurrencyConflictMessage =
         "This controller was changed by someone else after you opened it. Reload and try again.";
 }

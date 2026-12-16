@@ -2,14 +2,16 @@
 
 | | |
 |---|---|
-| **Date** | 2026-12-15 |
-| **Status** | **Structure approved 2026-12-15**, including the review in §10. **Access model approved 2026-12-16** (§5: reader groups, schedules, access levels and access groups replace the earlier "access rule"). Binding summary: `PROJECT_SPEC.md` §3.8. **Build on hold** (user) — nothing is built |
+| **Date** | 2026-12-15, last updated 2026-12-16 (structure as built in L1, §2.2) |
+| **Status** | **Structure approved 2026-12-15**, including the review in §10. **Access model approved 2026-12-16** (§5: reader groups, schedules, access levels and access groups replace the earlier "access rule"). Binding summary: `PROJECT_SPEC.md` §3.8. **L1 built 2026-12-16**; L2–L4 not started |
 | **Replaces** | The *Building / Floor / Area* suggestion in [`real-building-example.md`](real-building-example.md) §9; parts of [`step-5-8-card-thin-slice.md`](step-5-8-card-thin-slice.md) (see §8) |
 | **Sources** | **AAMS Development Requirement Specification, Phase 1** (near-final draft; a base reference since 2026-12-16; called *the requirement document* below); workshop minutes 11 and 12 Nov 2026; HID SDK specification PLT-04238 (section numbers only — HID confidential); product overview PLT-04237; VL70LF guide PLT-07752; HID sample files 10, 11 and 15; our spec, plans and code |
 
 ## 1. The result in short
 
-1. **Organization → Site → Building → Area → Room is correct for places.**
+1. **The structure is Organization › City › Site › Building › Area › Room** (user, 2026-12-16). The application always
+   shows this order. City groups the sites; it is a shared list that each site chooses from, not a record of its own in
+   the tree (§2).
 2. **Doors are not the last level of that chain.** An access point connects two places, so it is linked to the places
    instead of sitting under a room. A main entrance leads into a *building*, a gate into a *site*, and a corridor door
    into an *area*. None of them belongs to a room.
@@ -17,7 +19,7 @@
 ```
 PLACES                              ACCESS POINTS (doors, gates, turnstiles …)
 Organization                        From  ──►  Leads to        + entry reader, exit reader (optional)
- └ Site                             Outside ─► Site            perimeter gate
+ └ (City) Site                      Outside ─► Site            perimeter gate
     ├ Building                      Site ────► Building        main entrance
     │   ├ Area                      Building ► Area            corridor door, floor door
     │   │   └ Room                  Area ────► Room            office, server room
@@ -28,11 +30,14 @@ Organization                        From  ──►  Leads to        + entry rea
 HID uses the same idea: for anti-passback each reader has the area a person must be in and the area they move to
 (SDK §8.1.8, §8.2). "From" and "Leads to" give us both values if we need that feature later.
 
-## 2. Places
+## 2. Places (shown as "Locations" in the application)
+
+In this plan, *place* means any site, building, area or room. The screens say *location*.
 
 | Level | Meaning | Parent | Required? | Main fields |
 |---|---|---|---|---|
 | **Organization** | SANS, SACA, NERA | — | yes | code, name |
+| **City** | Where a site is: Jeddah, Riyadh. Groups and filters sites | none: one list for all organizations | yes, on every site | code, name |
 | **Site** | A location with its own address: HQ, an airport | Organization | yes | code, name, **city**, owners |
 | **Building** | One building | Site | no | code, name, owners |
 | **Area** | A floor, wing or department; outdoors, a yard or parking | Building, Site **or another area** (one level deep) | no | code, name, security level, owners |
@@ -42,17 +47,28 @@ Rules:
 
 - **Levels can be skipped, never reordered.** A small site does not need invented areas, and a fenced yard does not
   need a building.
-- **City is a field of the site**, used to filter and report. As a level it would be repeated for every organization.
+- **City is a managed list that each site chooses from** (2026-12-16; was free text). It is not a level of the tree,
+  because Jeddah would be repeated for every organization, and the requirement document gives nothing to a city: owners,
+  rights and filters are by site, building and area. A city has no owners, doors or access of its own. Access to all
+  sites of a city is given by an access level that combines their reader groups (§5). If SANS has city or regional
+  managers, the list is extended (§9 item 15).
 - **Floor is a kind of area**, not a level. An area may contain areas, one level deep: *Floor 2 → East wing → Room*. A
   reader group can then use the whole floor or one wing.
-- **A code is unique inside its parent**, so every building can have a `GF`.
-- **Every new area or room needs a security level**; there is no silent default (see §5 rule 6).
+- **A code and a name are unique inside the parent**, so every building can have a `GF`. Site codes are unique inside
+  their organization, so SANS and NERA can both have an `HQ`. Outside the Locations pages a site is therefore written
+  with its organization and city: `SANS / Jeddah / HQ`.
+- **Level and parent are fixed when a place is created.** To move one, create it in the new position and delete the old
+  one.
+- **A door or gate is not an area.** An area is a space people are in. "Main gate" and "Front door" are access points
+  (§3). A lobby or a yard is an area. Example: *Main HQ Gate* is an access point
+  from Outside that leads to the site HQ; *Building One front door* leads from HQ to Building One.
+- **Every new area needs a security level, and so does a room directly in a building**; there is no silent default (see §5 rule 6). Only a room inside an area may be left empty: it then follows its area, and the screens say so.
 - **Security levels are a list users manage** (§2.1), not fixed in code.
 - **Security level and owners belong to the place**, not the door. The minutes speak of an *area owner* who reviews
-  access and approves visits. A room with no value of its own uses its area's. This changes the earlier suggestion of a
+  access and approves visits. This changes the earlier suggestion of a
   security level on each door.
 - **A site, building, area or room can have one or more area owners** (requirement document; 2026-12-16).
-- A place with access points or places inside it cannot be deleted.
+- A place cannot be deleted while it has places inside it or controllers that use it; access points are added to this check in L2. An organization or city with sites cannot be deleted.
 
 ### 2.1 Security levels (decided 2026-12-15: flexible setup)
 
@@ -69,6 +85,27 @@ Levels can be added, renamed and reordered without a code change. A level in use
 groups point to the level itself, so renaming one changes nothing else. A **security level** describes a place; an
 **access level** (§5) describes who may enter and when. The screens must keep the two apart. General's 12 months assumes it matches the minutes'
 "Level 1 every 12 months"; SANS confirms.
+
+### 2.2 As built in L1 (2026-12-16)
+
+| Screen | Contains |
+|---|---|
+| Main menu **Organizations** | tabs *Organizations*, *Locations*, *Security levels* |
+| Organizations | list, with a link to each organization's sites |
+| Locations | organization › city › a card per site with its buildings, areas and rooms as a tree; filters by organization and city; a search over all levels. **Manage cities** opens the city list |
+| Location details | path, main facts, everything inside, controllers, record history |
+| Security levels | list in order; *Higher* and *Lower* change the order |
+| Controller form | site, and *Installed in* (only places of that site) |
+
+| Data | Contains |
+|---|---|
+| `Organizations`, `Cities`, `SecurityLevels` | one table each |
+| `Locations` | site, building, area and room: level, parent, site, code, name; a site also has its organization and city |
+| `Scps` | site (required) and `InstalledInId` (optional) |
+
+Migrations: `AddLocationStructure` (the old sites became locations and kept their IDs) and `AddCities` (typed city names
+became the list). These pages have their own permission, `LocationConfiguration`, which allows everyone until sign-in
+exists.
 
 ## 3. Access points
 
@@ -267,13 +304,15 @@ ID report, so the **controller page will show both**.
 If HR should be closed to other staff, its room is set to Restricted. The perimeter gate leads to the *site*, so it needs
 its own place in a reader group.
 
-**Names are generated** from the codes, as the minutes ask: `HQ-A-GF-SRV-IN`, `HQ-A-GF-SRV-OUT`.
+**Names are generated** from the codes, as the minutes ask: `SANS-HQ-A-GF-SRV-IN`,
+`SANS-HQ-A-GF-SRV-OUT`. They start with the organization code (user, 2026-12-16), because two organizations can use the
+same site code.
 
 ## 7. Check against the workshop minutes
 
 | Requirement | Covered by |
 |---|---|
-| Hierarchical sites and one central view | §2 |
+| Hierarchical sites and one central view | §2, built (§2.2) |
 | Who can open which door | reader groups point to places and access points (§5) |
 | SMS access levels are the binding reference | security level on areas and rooms; values come from SMS |
 | Review by the area owner, approval for restricted areas | owner and security level (§2) |
@@ -302,20 +341,20 @@ its own place in a reader group.
 | Anti-passback per reader group, soft or hard | **later stage** (§8) |
 | Access requests, approvals, delegation, periodic reviews | **later stage** (§8) |
 
-The rest of the document (attendance, visitors, card printing, integrations) has not been checked against this plan.
+The rest of the document was checked on 2026-12-16: [`aams-requirement-check.md`](aams-requirement-check.md). Nothing in it changes the place structure. Its sectors, directorates, departments and units describe people, not places; they come with L4.
 
 ## 8. How it will be built
 
-**Data:** `Organizations`, plus **one `Locations` table** for Site, Building, Area and Room (level, parent, code, name).
+**Data:** `Organizations` and `Cities`, plus **one `Locations` table** for Site, Building, Area and Room (level, parent, code, name).
 Users see fixed levels, while access points and reader groups need only one link to "a place". Separate tables would need four
 links each time. A further level later, such as Campus, becomes a small change.
 
 | Stage | Delivers |
 |---|---|
-| **L1 Places** | Organizations; the place tree; city; security level list; the existing site moves in and keeps its ID; controllers get *installed in*. The **owners are added in L4**, because they are people |
-| **L2 Access points** | Leads to / From, meaning of the exit reader, purpose, attendance flag, generated names; existing access points lead to their site until edited; emergency exit without reader |
+| **L1 Locations** ✅ 2026-12-16 | As built: §2.2. Organizations; the place tree; city list; security level list; the existing site moves in and keeps its ID; controllers get *installed in*. The **owners are added in L4**, because they are people |
+| **L2 Access points** (next) | Leads to / From, meaning of the exit reader, purpose, attendance flag, generated names; existing access points lead to their site until edited; emergency exit without reader; from the requirement check ([`aams-requirement-check.md`](aams-requirement-check.md) §5): grant time up to 254 s, strike mode, reader enabled, extended access time |
 | **L3 Access levels** | Reader groups, schedules, holidays and Ramadan, access levels, change history, own permission for these pages, per-controller level numbers, 5,000 levels per controller, route check, preview |
-| **L4 Cardholders** | People with an organization, job role and work place; cards, access groups, assignments (groups and direct levels, validity, how granted), 32-level check, dated levels, exceptions, area owners, pending state per controller |
+| **L4 Cardholders** | People with an organization, job role and work place; cards, access groups, assignments (groups and direct levels, validity, how granted), 32-level check, dated levels, exceptions, area owners, pending state per controller; departments and units, extended-time mark, one active card |
 | **Small extra** (any time) | Total and free controller memory on the controller page (§5.2) |
 
 Changes to `step-5-8-card-thin-slice.md` in L3: level numbers are allocated **per controller** (that plan numbers them
@@ -350,6 +389,9 @@ controller.
 | 12 | Bench: total and free memory with 5,000 levels and 100,000 cards (§5.2) | NERA | **Open** — before rollout |
 | 13 | Can one access level combine reader groups of different sites? | User | ✅ **Approved 2026-12-16** — yes, created by a central administrator only |
 | 14 | Requirement document, delivery schedule: Requirements (31 Dec 2026) end after Development (17 Aug) and UAT (30 Sep) | SANS | **Open** — correct before it is final |
+| 15 | Are there city or regional managers who own or approve access for a whole city? | SANS | **Open** — the city list is enough until then (§2) |
+| 16 | Do generated access point names start with the organization code (`SANS-HQ-A-GF-SRV-IN`)? | User | ✅ **Decided 2026-12-16** — yes (§6) |
+| 17 | Which controller models? | User / SANS | ✅ **X1100 and X1100C** (user, 2026-12-16). **Open:** how many of each, the reader models, and the bench check of the X1100C (spec §12 items 19 and 36) |
 
 ## 10. Review of 2026-12-15 — cases checked
 
@@ -365,6 +407,10 @@ controller.
 | 6 | **Same card number in two organizations** | The controller finds a card by number alone, so two people could share one record | Card numbers are unique in one installation; SANS and NERA have no duplicates. If SACA joins the same installation with repeated numbers, the format's number offset (1102) can separate them; §9 item 8 |
 | 7 | Temporary extra access on a permanent card | The card's end date ends *all* its access | A dated level (2116 + 124), still enforced offline. HID's "temporary level" is not usable: our card layout (1105) does not reserve it |
 | 8 | Area owner in L1 | People do not exist until L4 | Owner added in L4 |
+| 9 | City typed as text (2026-12-16) | "Jeddah" and "Jedda" would be two cities in filters and reports | One city list; every site chooses from it (§2) |
+| 10 | Two organizations with a site `HQ` (2026-12-16) | Controller pages showed only `HQ` | Organization and city are shown with the site (§2) |
+| 11 | Gates and doors entered as areas (2026-12-16) | They would be counted as spaces, and an access point could lead to a door | Rule added (§2) |
+| 12 | A room for one person inside a shared area: the director's office inside HR (user, 2026-12-16) | "HR and everything inside, up to Restricted" would also open the office | The room has a higher security level (*Private*, above Restricted). It gets its own reader group (*entrances of Director Office*) and access level, given **directly to that one person** and to no access group. To decide in L3: a maximum number of people on an access level, so a second person is refused and not only noticed |
 
 **Checked, no structural change needed:**
 

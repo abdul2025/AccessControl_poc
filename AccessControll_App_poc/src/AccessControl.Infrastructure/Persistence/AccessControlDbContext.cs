@@ -10,7 +10,10 @@ public sealed class AccessControlDbContext(DbContextOptions<AccessControlDbConte
     public const string RowVersionPropertyName = "RowVersion";
     public const int UserIdMaxLength = 450;
 
-    public DbSet<Site> Sites => Set<Site>();
+    public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<City> Cities => Set<City>();
+    public DbSet<SecurityLevel> SecurityLevels => Set<SecurityLevel>();
+    public DbSet<Location> Locations => Set<Location>();
     public DbSet<Scp> Scps => Set<Scp>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

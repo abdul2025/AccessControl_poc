@@ -41,14 +41,17 @@ Switch HID SDK build: `dotnet build -p:AeroSdkVersion=4.8.1.3` (DLLs in `lib/HID
 
 | Menu | Route | What it does |
 |---|---|---|
-| Sites | `/Sites` | Locations that group controllers. Code unique (upper-case); a site with controllers cannot be deleted. |
+| Organizations | `/Organizations` | Owners of sites (SANS, NERA, SACA). |
+| Organizations › Locations › Manage cities | `/Cities` | One list for all organizations. Every site must choose a city; a city with sites cannot be deleted. |
+| Organizations › Locations | `/Locations` | Sites grouped by organization and city, with their buildings, areas and rooms as a tree. Levels can be skipped; an area may contain one more level of areas. Code and name are unique inside the parent. Areas and rooms have a security level; a room inside an area may follow its area. A location in use cannot be deleted. Stored only in the database, never sent to a controller. |
+| Organizations › Security levels | `/SecurityLevels` | Ordered list describing how sensitive a location is: review period, owner approval. Starts with General and Restricted. |
 | Controllers | `/Scps` | HID Aero X1100 controllers (`Scp` in code). Created only from an available controller (Gateway driver page), which supplies serial, connection mode and address. SIO 0 (internal I/O) is created automatically. Saved as desired configuration only — nothing is sent to hardware until publishing (step 4). |
 
 On a controller's page (step 3): **I/O panels (SIO)** — built-in SIO 0 plus external X100 / X200 / X300, each with its
 inputs (general + enclosure & power supply) and relays · **Readers** — VL70LF on OSDP or Wiegand · **Doors** — reader(s),
 lock relay, door contact, exit button, times and access mode.
 
-Migrations applied: `AddSitesAndScps`, `AddSioPoints`, `DedicatedInputsNotMonitored`, `AddReadersAndDoors`, `AddPublishAndProvisioning`.
+Migrations applied: `AddSitesAndScps`, `AddSioPoints`, `DedicatedInputsNotMonitored`, `AddReadersAndDoors`, `AddPublishAndProvisioning` … `AddPendingIpServerControllers`, `AddLocationStructure` (renames `Sites` to `Locations`, IDs kept), `AddCities` (city text becomes a list). Full list: `Persistence/Migrations/`.
 
 ## Migrations
 

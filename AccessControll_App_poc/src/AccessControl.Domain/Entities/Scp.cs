@@ -41,6 +41,10 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
     }
 
     public Guid SiteId { get; private set; }
+
+    /// <summary>Where the controller is mounted, so a technician can find it. No effect on access (spec §3.8 rule 6).</summary>
+    public Guid? InstalledInId { get; private set; }
+
     public string Name { get; private set; } = null!;
     public short ScpNumber { get; private set; }
     public ScpModel Model { get; private set; }
@@ -88,6 +92,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
 
     public static Result<Scp> Create(
         Guid siteId,
+        Guid? installedInId,
         string name,
         short scpNumber,
         ScpModel model,
@@ -114,7 +119,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
             Allocation = ScpAllocation.Default with { GmtOffsetSeconds = gmtOffsetSeconds },
         };
 
-        var applied = scp.Apply(siteId, name, scpNumber, connectionMode, serialNumber, ipAddress, port, description);
+        var applied = scp.Apply(siteId, installedInId, name, scpNumber, connectionMode, serialNumber, ipAddress, port, description);
         if (applied.IsFailure)
         {
             return Result<Scp>.Failure(applied.ErrorCode!, applied.ErrorMessage!);
@@ -128,6 +133,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
     /// <summary>Changes everything except model and allocation, which are fixed at creation (spec §3.7 rule 4a).</summary>
     public Result Update(
         Guid siteId,
+        Guid? installedInId,
         string name,
         short scpNumber,
         ConnectionMode connectionMode,
@@ -141,7 +147,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
             return Result.Failure(NumberLockedErrorCode, "The SCP number cannot change after the configuration has been published.");
         }
 
-        return Apply(siteId, name, scpNumber, connectionMode, serialNumber, ipAddress, port, description);
+        return Apply(siteId, installedInId, name, scpNumber, connectionMode, serialNumber, ipAddress, port, description);
     }
 
     /// <summary>
@@ -329,6 +335,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
 
     private Result Apply(
         Guid siteId,
+        Guid? installedInId,
         string name,
         short scpNumber,
         ConnectionMode connectionMode,
@@ -393,6 +400,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
         }
 
         SiteId = siteId;
+        InstalledInId = installedInId;
         Name = trimmedName;
         ScpNumber = scpNumber;
         ConnectionMode = connectionMode;

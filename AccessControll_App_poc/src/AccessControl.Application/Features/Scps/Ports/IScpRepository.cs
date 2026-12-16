@@ -37,7 +37,12 @@ public interface IScpRepository
 
     Task<IReadOnlyList<SiteOptionDto>> ListSiteOptionsAsync(CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<InstalledInOptionDto>> ListInstalledInOptionsAsync(CancellationToken cancellationToken);
+
     Task<bool> SiteExistsAsync(Guid siteId, CancellationToken cancellationToken);
+
+    /// <summary>True when the location is a building, area or room of this site.</summary>
+    Task<bool> IsLocationInSiteAsync(Guid locationId, Guid siteId, CancellationToken cancellationToken);
 
     Task<bool> ScpNumberExistsAsync(short scpNumber, Guid? excludeId, CancellationToken cancellationToken);
 

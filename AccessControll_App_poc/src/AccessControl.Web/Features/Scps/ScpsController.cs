@@ -96,6 +96,7 @@ public sealed partial class ScpsController(
             new CreateScpDto(
                 pendingScpId,
                 form.SiteId!.Value,
+                form.InstalledInId,
                 form.Name,
                 form.ScpNumber!.Value,
                 form.Description,
@@ -125,6 +126,7 @@ public sealed partial class ScpsController(
         var form = new ScpFormViewModel
         {
             SiteId = scp.SiteId,
+            InstalledInId = scp.InstalledInId,
             Name = scp.Name,
             ScpNumber = scp.ScpNumber,
             Model = scp.Model,
@@ -157,6 +159,7 @@ public sealed partial class ScpsController(
             id,
             new UpdateScpDto(
                 form.SiteId!.Value,
+                form.InstalledInId,
                 form.Name,
                 form.ScpNumber!.Value,
                 form.ConnectionMode!.Value,
@@ -269,6 +272,7 @@ public sealed partial class ScpsController(
     {
         var sites = await scpService.ListSiteOptionsAsync(cancellationToken);
         form.SiteOptions = sites.Value!;
+        form.InstalledInOptions = (await scpService.ListInstalledInOptionsAsync(cancellationToken)).Value!;
 
         if (form.PendingScpId is { } pendingId)
         {
@@ -309,6 +313,7 @@ public sealed partial class ScpsController(
             ScpErrors.ConnectionModeLocked => nameof(ScpFormViewModel.ConnectionMode),
             ScpErrors.DuplicateName => nameof(ScpFormViewModel.Name),
             ScpErrors.SiteNotFound => nameof(ScpFormViewModel.SiteId),
+            ScpErrors.InstalledInNotInSite => nameof(ScpFormViewModel.InstalledInId),
             ScpErrors.DuplicateSioNumber => nameof(AddSioFormViewModel.Number),
             ScpErrors.DuplicateSioAddress => nameof(AddSioFormViewModel.Address),
             ScpErrors.DuplicateSioName => nameof(AddSioFormViewModel.Name),

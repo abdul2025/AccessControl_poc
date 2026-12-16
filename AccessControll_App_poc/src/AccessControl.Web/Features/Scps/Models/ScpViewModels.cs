@@ -23,6 +23,9 @@ public sealed class ScpFormViewModel : IValidatableObject
     [Display(Name = "Site")]
     public Guid? SiteId { get; set; }
 
+    [Display(Name = "Installed in")]
+    public Guid? InstalledInId { get; set; }
+
     [Required]
     [StringLength(ScpEntity.NameMaxLength)]
     public string Name { get; set; } = string.Empty;
@@ -63,6 +66,10 @@ public sealed class ScpFormViewModel : IValidatableObject
 
     [BindNever]
     public IReadOnlyList<SiteOptionDto> SiteOptions { get; set; } = [];
+
+    /// <summary>Buildings, areas and rooms of every site; the form shows those of the selected site.</summary>
+    [BindNever]
+    public IReadOnlyList<InstalledInOptionDto> InstalledInOptions { get; set; } = [];
 
     [BindNever]
     public bool IsEdit { get; set; }

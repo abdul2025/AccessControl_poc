@@ -12,6 +12,8 @@ public interface IScpService
 
     Task<Result<IReadOnlyList<SiteOptionDto>>> ListSiteOptionsAsync(CancellationToken cancellationToken);
 
+    Task<Result<IReadOnlyList<InstalledInOptionDto>>> ListInstalledInOptionsAsync(CancellationToken cancellationToken);
+
     /// <summary>
     /// The SCP number suggested on the create form: the one stored in the controller when no record uses it, else the
     /// lowest free one.

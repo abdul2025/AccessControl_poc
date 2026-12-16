@@ -1,0 +1,21 @@
+@model LocationFormViewModel
+
+<form asp-action="Create" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Locations</p>
+            <h2 class="modal-title" id="location-form-title">New @LocationLabels.ToNoun(Model.Level)</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        @* Fixed by the link that opened the form; the service checks the combination again. *@
+        <input type="hidden" asp-for="Level" />
+        <input type="hidden" asp-for="ParentId" />
+        <partial name="_LocationForm" model="Model" />
+    </div>
+    <div class="modal-footer">
+        <a class="button button--secondary" asp-action="Index" data-bs-dismiss="@(ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true ? "modal" : null)">Cancel</a>
+        <button type="submit" class="button button--primary">Save</button>
+    </div>
+</form>

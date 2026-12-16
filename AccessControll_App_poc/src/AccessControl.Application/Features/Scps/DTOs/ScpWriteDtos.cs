@@ -10,6 +10,7 @@ namespace AccessControl.Application.Features.Scps.DTOs;
 public sealed record CreateScpDto(
     Guid PendingScpId,
     Guid SiteId,
+    Guid? InstalledInId,
     string Name,
     short ScpNumber,
     string? Description,
@@ -21,6 +22,7 @@ public sealed record PendingScpIdentityDto(int SerialNumber, ConnectionMode Conn
 /// <summary>Model and allocation are not here: they are fixed at creation (spec §3.7 rule 4a).</summary>
 public sealed record UpdateScpDto(
     Guid SiteId,
+    Guid? InstalledInId,
     string Name,
     short ScpNumber,
     ConnectionMode ConnectionMode,

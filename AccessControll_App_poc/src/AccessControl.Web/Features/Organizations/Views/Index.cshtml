@@ -1,0 +1,56 @@
+@model IReadOnlyList<OrganizationDto>
+@{
+    ViewData["Title"] = "Organizations";
+}
+
+<partial name="_LocationTabs" />
+
+<section aria-labelledby="organizations-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Configuration</p>
+            <h1 id="organizations-title">Organizations</h1>
+        </div>
+        <a class="button button--primary" asp-action="Create" data-modal>New organization</a>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <p class="empty-state">No organizations yet. Create the first one, then add its sites.</p>
+    }
+    else
+    {
+        <div class="table-card">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Locations</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <th scope="row">@item.Code</th>
+                            <td>
+                                @item.Name
+                                @if (item.Description is { } description)
+                                {
+                                    <span class="cell-sub">@description</span>
+                                }
+                            </td>
+                            <td><a asp-controller="Locations" asp-action="Index" asp-route-organizationId="@item.Id" aria-label="Locations of @item.Name">@item.SiteCount @(item.SiteCount == 1 ? "site" : "sites") ›</a></td>
+                            <td class="actions-cell">
+                                <a asp-action="Edit" asp-route-id="@item.Id" data-modal aria-label="Edit @item.Code">Edit</a>
+                                <a asp-action="Delete" asp-route-id="@item.Id" data-modal aria-label="Delete @item.Code">Delete</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

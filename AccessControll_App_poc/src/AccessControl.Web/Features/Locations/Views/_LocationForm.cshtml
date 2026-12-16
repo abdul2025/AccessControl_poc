@@ -1,0 +1,57 @@
+@model LocationFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+<input type="hidden" asp-for="RowVersion" />
+
+@if (Model.ParentPath is { } parentPath)
+{
+    <p class="location-path">Inside @parentPath</p>
+}
+
+<div class="form-grid">
+    @if (Model.IsSite)
+    {
+        <div class="form-field">
+            <label asp-for="OrganizationId"></label>
+            <select asp-for="OrganizationId" asp-items="Model.OrganizationItems()">
+                <option value="">Select an organization</option>
+            </select>
+            <span asp-validation-for="OrganizationId" class="field-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="CityId"></label>
+            <select asp-for="CityId" asp-items="Model.CityItems()" aria-describedby="city-hint">
+                <option value="">Select a city</option>
+            </select>
+            <span id="city-hint" class="field-hint">Not in the list? Add it under <a asp-controller="Cities" asp-action="Index">Manage cities</a> first.</span>
+            <span asp-validation-for="CityId" class="field-error"></span>
+        </div>
+    }
+    <div class="form-field">
+        <label asp-for="Code"></label>
+        <input asp-for="Code" autocomplete="off" aria-describedby="code-hint" />
+        <span id="code-hint" class="field-hint">@LocationLabels.ToCodeHint(Model.Level)</span>
+        <span asp-validation-for="Code" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Name"></label>
+        <input asp-for="Name" autocomplete="off" />
+        <span asp-validation-for="Name" class="field-error"></span>
+    </div>
+    @if (Model.HasSecurityLevel)
+    {
+        <div class="form-field form-field--full">
+            <label asp-for="SecurityLevelId"></label>
+            <select asp-for="SecurityLevelId" asp-items="Model.SecurityLevelItems()" aria-describedby="security-level-hint">
+                <option value="">@(Model.AreaSecurityLevel is { } areaLevel ? $"Same as its area ({areaLevel})" : "Select a security level")</option>
+            </select>
+            <span id="security-level-hint" class="field-hint">How sensitive this location is. Restricted locations are never opened by a rule for the whole building.</span>
+            <span asp-validation-for="SecurityLevelId" class="field-error"></span>
+        </div>
+    }
+    <div class="form-field form-field--full">
+        <label asp-for="Description"></label>
+        <textarea asp-for="Description" rows="3"></textarea>
+        <span asp-validation-for="Description" class="field-error"></span>
+    </div>
+</div>

@@ -1,0 +1,14 @@
+@{
+    // Cities have no tab of their own: the page is opened from Locations, so that tab stays current.
+    var controllerName = ViewContext.RouteData.Values["controller"] as string;
+    var current = string.Equals(controllerName, "Cities", StringComparison.OrdinalIgnoreCase) ? "Locations" : controllerName;
+}
+
+<nav class="view-tabs location-tabs" aria-label="Organizations">
+    @foreach (var (controller, label) in new[] { ("Organizations", "Organizations"), ("Locations", "Locations"), ("SecurityLevels", "Security levels") })
+    {
+        var isCurrent = string.Equals(current, controller, StringComparison.OrdinalIgnoreCase);
+        <a class="view-tabs__tab @(isCurrent ? "view-tabs__tab--current" : null)" aria-current="@(isCurrent ? "page" : null)"
+           asp-controller="@controller" asp-action="Index">@label</a>
+    }
+</nav>

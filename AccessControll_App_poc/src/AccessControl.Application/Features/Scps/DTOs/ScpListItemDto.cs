@@ -6,7 +6,7 @@ public sealed record ScpListItemDto(
     Guid Id,
     string Name,
     short ScpNumber,
-    string SiteCode,
+    string SitePath,
     ConnectionMode ConnectionMode,
     int? SerialNumber,
     string? IpAddress,

@@ -1,0 +1,32 @@
+@model LocationDetailsViewModel
+@{
+    var location = Model.Location;
+}
+
+<form asp-action="Delete" asp-route-id="@location.Id" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Locations</p>
+            <h2 class="modal-title" id="location-form-title">Delete @LocationLabels.ToNoun(location.Level) @location.Path?</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <input type="hidden" name="rowVersion" value="@Model.RowVersion" />
+        <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+        @if (Model.IsInUse)
+        {
+            <p class="notice notice--danger" role="alert">
+                This location is still in use: @location.Inside.Count location(s) inside, @location.Scps.Count controller(s). Move or delete them first.
+            </p>
+        }
+        <partial name="_LocationSummary" model="location" />
+    </div>
+    <div class="modal-footer">
+        <a class="button button--secondary" asp-action="Details" asp-route-id="@location.Id" data-bs-dismiss="@(ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true ? "modal" : null)">Cancel</a>
+        @if (!Model.IsInUse)
+        {
+            <button type="submit" class="button button--danger">Delete</button>
+        }
+    </div>
+</form>

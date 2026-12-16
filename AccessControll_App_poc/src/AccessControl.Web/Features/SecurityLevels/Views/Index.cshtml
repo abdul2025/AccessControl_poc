@@ -1,0 +1,74 @@
+@model IReadOnlyList<SecurityLevelDto>
+@{
+    ViewData["Title"] = "Security levels";
+}
+
+<partial name="_LocationTabs" />
+
+<section aria-labelledby="security-levels-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Organizations</p>
+            <h1 id="security-levels-title">Security levels</h1>
+        </div>
+        <a class="button button--primary" asp-action="Create" data-modal>New security level</a>
+    </div>
+
+    <p class="field-hint">
+        How sensitive an area or room is, from lowest to highest. This describes the location; who may enter and when is set
+        separately, by access levels.
+    </p>
+
+    @if (Model.Count == 0)
+    {
+        <p class="empty-state">No security levels yet. Areas and rooms need one.</p>
+    }
+    else
+    {
+        <div class="table-card">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Order</th>
+                        <th scope="col">Code</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Access review</th>
+                        <th scope="col">Owner approval</th>
+                        <th scope="col">Locations</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var index = 0; index < Model.Count; index++)
+                    {
+                        var item = Model[index];
+                        <tr>
+                            <td class="cell-number">@(index + 1)@(index == 0 ? " (lowest)" : index == Model.Count - 1 ? " (highest)" : "")</td>
+                            <th scope="row">@item.Code</th>
+                            <td>@item.Name</td>
+                            <td>@(item.ReviewMonths is { } months ? $"Every {months} months" : "Not set")</td>
+                            <td>@(item.OwnerMustApprove ? "Required" : "No")</td>
+                            <td>@item.LocationCount</td>
+                            <td class="actions-cell">
+                                @if (index > 0)
+                                {
+                                    <form class="inline-form" asp-action="Move" asp-route-id="@item.Id" asp-route-higher="false" method="post">
+                                        <button type="submit" class="link-button" aria-label="Move @item.Name lower">Lower</button>
+                                    </form>
+                                }
+                                @if (index < Model.Count - 1)
+                                {
+                                    <form class="inline-form" asp-action="Move" asp-route-id="@item.Id" asp-route-higher="true" method="post">
+                                        <button type="submit" class="link-button" aria-label="Move @item.Name higher">Higher</button>
+                                    </form>
+                                }
+                                <a class="ms-3" asp-action="Edit" asp-route-id="@item.Id" data-modal aria-label="Edit @item.Name">Edit</a>
+                                <a asp-action="Delete" asp-route-id="@item.Id" data-modal aria-label="Delete @item.Name">Delete</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
