@@ -183,6 +183,29 @@ public static class ScpLabels
     public static IEnumerable<SelectListItem> AccessPointTypeOptions() =>
         Enum.GetValues<AccessPointType>().Select(value => new SelectListItem(ToLabel(value), value.ToString()));
 
+    public static string ToLabel(AccessPointPurpose purpose) => purpose switch
+    {
+        AccessPointPurpose.MainEntrance => "Main entrance",
+        AccessPointPurpose.SecondaryEntrance => "Secondary entrance",
+        AccessPointPurpose.InternalDoor => "Internal door",
+        AccessPointPurpose.RoomDoor => "Room door",
+        AccessPointPurpose.EmergencyExit => "Emergency exit",
+        _ => purpose.ToString(),
+    };
+
+    public static IEnumerable<SelectListItem> AccessPointPurposeOptions() =>
+        Enum.GetValues<AccessPointPurpose>().Select(value => new SelectListItem(ToLabel(value), value.ToString()));
+
+    public static string ToLabel(ExitReaderMeaning meaning) => meaning switch
+    {
+        ExitReaderMeaning.Leaving => "Leaving",
+        ExitReaderMeaning.EnteringFrom => "Entering the other location",
+        _ => meaning.ToString(),
+    };
+
+    public static IEnumerable<SelectListItem> ExitReaderMeaningOptions() =>
+        Enum.GetValues<ExitReaderMeaning>().Select(value => new SelectListItem(ToLabel(value), value.ToString()));
+
     public static string ToLabel(ReaderModel model) => model switch
     {
         ReaderModel.VL70LF => "HID VL70LF",

@@ -14,6 +14,9 @@ public interface IScpService
 
     Task<Result<IReadOnlyList<InstalledInOptionDto>>> ListInstalledInOptionsAsync(CancellationToken cancellationToken);
 
+    /// <summary>The locations of one site, for access points and boards of its controllers.</summary>
+    Task<Result<IReadOnlyList<ScpLocationOptionDto>>> ListLocationOptionsAsync(Guid siteId, CancellationToken cancellationToken);
+
     /// <summary>
     /// The SCP number suggested on the create form: the one stored in the controller when no record uses it, else the
     /// lowest free one.

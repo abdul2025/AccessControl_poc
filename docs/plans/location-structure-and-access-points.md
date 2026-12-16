@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-12-15, last updated 2026-12-16 (structure as built in L1, §2.2) |
-| **Status** | **Structure approved 2026-12-15**, including the review in §10. **Access model approved 2026-12-16** (§5: reader groups, schedules, access levels and access groups replace the earlier "access rule"). Binding summary: `PROJECT_SPEC.md` §3.8. **L1 built 2026-12-16**; L2–L4 not started |
+| **Status** | **Structure approved 2026-12-15**, including the review in §10. **Access model approved 2026-12-16** (§5: reader groups, schedules, access levels and access groups replace the earlier "access rule"). Binding summary: `PROJECT_SPEC.md` §3.8. **L1 and L2a built 2026-12-16**; L2b, L3 and L4 not started |
 | **Replaces** | The *Building / Floor / Area* suggestion in [`real-building-example.md`](real-building-example.md) §9; parts of [`step-5-8-card-thin-slice.md`](step-5-8-card-thin-slice.md) (see §8) |
 | **Sources** | **AAMS Development Requirement Specification, Phase 1** (near-final draft; a base reference since 2026-12-16; called *the requirement document* below); workshop minutes 11 and 12 Nov 2026; HID SDK specification PLT-04238 (section numbers only — HID confidential); product overview PLT-04237; VL70LF guide PLT-07752; HID sample files 10, 11 and 15; our spec, plans and code |
 
@@ -153,11 +153,29 @@ it is probably two readers with one release relay each (inference — confirm wi
 
 **Safety:** emergency exits and fire release must work by hardware, never by card, software or network.
 
+### 3.1 As built in L2a (2026-12-16)
+
+- **Form** (controller → Hardware → Access points): *From* (a location or Outside), *Leads to*, *Purpose* and *Counts for
+  attendance*; with an exit reader also what a badge there means. *From*, *Leads to* and *Purpose* must be chosen.
+- **Both locations are in the controller's site**, and they differ. *Entering the other location* is refused when *From*
+  is Outside. A controller's site cannot change while it has access points, or boards with an *installed in* location.
+- **Generated name** = organization, site … location it leads to, then `IN` or `OUT`: `SANS-HQ-B1-IN`. The second access
+  point into the same location gets a number: `SANS-HQ-B1-2-IN` (user, 2026-12-16). The number stays while the access point
+  leads to the same location; the lowest free number is used for a new one. A number that is also the code of a location
+  directly inside is skipped. The name is worked out from the codes, so it changes when a code changes.
+- **Shown** in the form, on the access point and reader cards, on the location page, in *Card reads* and in *Activity*.
+  *Activity* leaves it out when the number belonged to another access point at that time.
+- **External boards** have an optional *installed in*; the built-in board is where the controller is.
+- **A location cannot be deleted** while an access point leads to or from it, or a board is installed in it.
+- Migration `AddAccessPointLocations`: existing access points lead to their site from outside, as internal doors, until
+  edited. Location data is not part of a published version, so controllers show no unpublished changes because of it.
+
 ## 4. Where controllers fit
+
 
 A controller is equipment, not a level. It has a **site** (required) and an optional **installed in** place, such as
 "Building A, comms room", so a technician can find it. That place has **no effect on access**: one controller may serve
-several floors or buildings, and one building may need several controllers.
+several floors or buildings, and one building may need several controllers. An external board (X100, X200, X300) has its own optional *installed in* (L2a).
 
 ## 5. Access model: reader groups, schedules, access levels, access groups
 
@@ -352,10 +370,39 @@ links each time. A further level later, such as Campus, becomes a small change.
 | Stage | Delivers |
 |---|---|
 | **L1 Locations** ✅ 2026-12-16 | As built: §2.2. Organizations; the place tree; city list; security level list; the existing site moves in and keeps its ID; controllers get *installed in*. The **owners are added in L4**, because they are people |
-| **L2 Access points** (next) | Leads to / From, meaning of the exit reader, purpose, attendance flag, generated names; existing access points lead to their site until edited; emergency exit without reader; from the requirement check ([`aams-requirement-check.md`](aams-requirement-check.md) §5): grant time up to 254 s, strike mode, reader enabled, extended access time |
+| **L2a Access points between locations** ✅ 2026-12-16 | As built: §3.1. Leads to / From, purpose, meaning of the exit reader, attendance flag, generated names, *installed in* for external boards, delete check. Database and screens only; nothing sent to a controller changes |
+| **L2b Door settings** (next) | Emergency exit without a reader; and from the requirement check ([`aams-requirement-check.md`](aams-requirement-check.md) §5): grant time up to 254 s, strike mode, reader enabled, extended access time. These change command 115, so controllers will show unpublished changes |
 | **L3 Access levels** | Reader groups, schedules, holidays and Ramadan, access levels, change history, own permission for these pages, per-controller level numbers, 5,000 levels per controller, route check, preview |
 | **L4 Cardholders** | People with an organization, job role and work place; cards, access groups, assignments (groups and direct levels, validity, how granted), 32-level check, dated levels, exceptions, area owners, pending state per controller; departments and units, extended-time mark, one active card |
 | **Small extra** (any time) | Total and free controller memory on the controller page (§5.2) |
+
+### 8.1 Where we stopped (2026-12-16)
+
+**Done:** L1 and L2a, built and applied to the development database. The rules were tested through the forms on a database
+copy; nothing was tested on a real X1100.
+
+**Next: L2b.** It changes command 115, so controllers will show unpublished changes. Not started; to do:
+
+| Item | Notes |
+|---|---|
+| Emergency exit without reader and lock | Entry reader and lock relay are required today in the entity, DTOs, form, database, snapshot, compiler, workspace and standard layout. "Not used" is −1 in 115 (SDK §8.2). *Purpose = Emergency exit* is only a label; decide whether the form should tie the two together |
+| Unlock time, maximum 254 s | Today `Door.MaxStrikeSeconds` = 255 |
+| Strike mode | Fixed today: relock when the door opens. Offer also: relock when it closes. HID advises against the mode without either |
+| Extended access time | 115 `strk_t2` and `dc_held2` (2-second units), 0 today. Takes effect only for cards with the extended-time mark (L4) |
+| Reader enabled | How a disabled reader is sent is not decided |
+| Snapshots | New fields must be left out of the JSON at their default values, as `ExitAccessMode` is, so that old versions keep their hash |
+
+**Then:** L3 access levels, L4 cardholders.
+
+**Decisions waiting:**
+
+- L3: may an access level have a maximum number of people, so the Director Office takes only one? Recommended: yes (§10 case 12).
+- Main HQ Gate, about 500 m from Building One: its own X1100 at the gate (recommended) or an X100 board over RS-485. The
+  user left this open.
+- Is there a real guard building at the gate? If so, add it as a building under HQ.
+
+**Data still to enter:** readers on the HQ controller, then the access points Main HQ Gate (Outside → HQ) and Building One
+front door (HQ → Building One).
 
 Changes to `step-5-8-card-thin-slice.md` in L3: level numbers are allocated **per controller** (that plan numbers them
 1–254 for the whole system), and levels come from reader groups, not from doors picked one by one for each level.

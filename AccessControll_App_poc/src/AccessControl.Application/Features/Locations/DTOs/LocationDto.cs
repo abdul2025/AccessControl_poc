@@ -10,6 +10,8 @@ namespace AccessControl.Application.Features.Locations.DTOs;
 /// <param name="Inside">Every location below this one, depth first.</param>
 /// <param name="AllowedInside">What can be added directly inside.</param>
 /// <param name="Scps">A site: all its controllers. Other locations: the controllers installed there.</param>
+/// <param name="Boards">External boards installed in this location.</param>
+/// <param name="AccessPoints">Access points that lead into this location or out of it to another one.</param>
 public sealed record LocationDto(
     Guid Id,
     LocationLevel Level,
@@ -27,6 +29,8 @@ public sealed record LocationDto(
     IReadOnlyList<LocationTreeItemDto> Inside,
     IReadOnlyList<LocationLevel> AllowedInside,
     IReadOnlyList<LocationScpItemDto> Scps,
+    IReadOnlyList<LocationBoardItemDto> Boards,
+    IReadOnlyList<LocationAccessPointItemDto> AccessPoints,
     DateTimeOffset CreatedAtUtc,
     string? CreatedBy,
     DateTimeOffset? UpdatedAtUtc,
@@ -54,6 +58,20 @@ public sealed record LocationTreeItemDto(
     string? SecurityLevelName,
     bool InheritsSecurityLevel,
     IReadOnlyList<LocationLevel> AllowedInside);
+
+public sealed record LocationBoardItemDto(Guid ScpId, string ScpName, short Number, SioModel Model, string Name);
+
+/// <param name="LeadsHere">The access point leads into the location shown; otherwise it starts there.</param>
+/// <param name="OtherSide">The location on the other side; <c>null</c> = outside.</param>
+public sealed record LocationAccessPointItemDto(
+    Guid ScpId,
+    string ScpName,
+    short Number,
+    string Name,
+    string Code,
+    AccessPointPurpose Purpose,
+    bool LeadsHere,
+    string? OtherSide);
 
 /// <summary>A controller listed on the page of its site or of the location it is installed in.</summary>
 public sealed record LocationScpItemDto(Guid Id, string Name, short ScpNumber, ConnectionMode ConnectionMode, ScpSyncStatus SyncStatus);

@@ -17,6 +17,8 @@ internal sealed class SioPanelConfiguration : IEntityTypeConfiguration<SioPanel>
         builder.Property(panel => panel.Model).HasConversion<int>();
         builder.Property(panel => panel.Port).HasConversion<int>();
 
+        builder.HasOne<Location>().WithMany().HasForeignKey(panel => panel.InstalledInId).OnDelete(DeleteBehavior.NoAction);
+
         // SIO numbers are unique within their controller (command 109 sio_number).
         builder.HasIndex("ScpId", nameof(SioPanel.Number)).HasDatabaseName(ScpNumberIndexName).IsUnique();
 

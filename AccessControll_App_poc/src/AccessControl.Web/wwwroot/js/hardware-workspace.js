@@ -226,6 +226,15 @@
       form.querySelector(`[data-wiring='${toggle}']`)?.toggleAttribute("hidden", event.target.value === "");
     }
 
+    // The generated name follows the location the access point leads to.
+    if (event.target.matches("[data-leads-to]")) {
+      const code = event.target.selectedOptions[0]?.dataset.code;
+      const label = form.querySelector("[data-access-point-code]");
+      if (label) {
+        label.textContent = code ? `${code}-IN` : "choose a location";
+      }
+    }
+
     if (event.target.matches("[data-access-point-type]")) {
       updateType(form, event.target.value);
     } else if (parts[event.target.name]) {

@@ -44,6 +44,17 @@ public sealed class ControllerActivityService(IControllerActivityRepository repo
         var byScp = versions.GroupBy(version => version.ScpId)
             .ToDictionary(group => group.Key, group => group.OrderByDescending(version => version.Version).ToList());
         var parsed = new Dictionary<(Guid, int), ScpConfigurationSnapshot?>();
+        var labels = linked.Any(item => TransactionSources.IsAccessPoint(item.Transaction.SourceType))
+            ? await repository.ListAccessPointLabelsAsync(byScp.Keys.ToList(), cancellationToken)
+            : new Dictionary<(Guid ScpId, short AcrNumber), AccessPointLabel>();
+
+        // The generated name is the current one. It is left out when the number had another access point at that time.
+        string WithCode(string source, Guid? scpId, short sourceType, short sourceNumber) =>
+            scpId is { } id && TransactionSources.IsAccessPoint(sourceType)
+                && labels.TryGetValue((id, sourceNumber), out var label)
+                && source.Contains($"'{label.Name}'", StringComparison.Ordinal)
+                ? $"{source} · {label.Code}"
+                : source;
 
         return items.Select(item =>
         {
@@ -54,7 +65,11 @@ public sealed class ControllerActivityService(IControllerActivityRepository repo
             var snapshot = version is null ? null : Parse(version, parsed);
             return item with
             {
-                Source = TransactionSources.Describe(transaction.SourceType, transaction.SourceNumber, snapshot),
+                Source = WithCode(
+                    TransactionSources.Describe(transaction.SourceType, transaction.SourceNumber, snapshot),
+                    transaction.ScpId,
+                    transaction.SourceType,
+                    transaction.SourceNumber),
                 Meaning = TransactionSources.Meaning(transaction.TransactionType, transaction.TransactionCode, transaction.SourceType),
                 LabelVersion = snapshot is null ? null : version!.Version,
             };

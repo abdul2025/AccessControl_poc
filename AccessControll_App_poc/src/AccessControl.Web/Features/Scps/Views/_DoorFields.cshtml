@@ -58,6 +58,44 @@
     </div>
 
     <div class="form-field">
+        <label asp-for="FromId"></label>
+        <select asp-for="FromId">
+            <option value="">Select a location</option>
+            <option value="@DoorFormViewModel.Outside">Outside</option>
+            @foreach (var location in Model.LocationOptions)
+            {
+                <option value="@location.Id">@location.Label</option>
+            }
+        </select>
+        <span class="field-hint">Where people stand before they badge in.</span>
+        <span asp-validation-for="FromId" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="LeadsToId"></label>
+        <select asp-for="LeadsToId" data-leads-to aria-describedby="access-point-code">
+            <option value="">Select a location</option>
+            @foreach (var location in Model.LocationOptions)
+            {
+                <option value="@location.Id" data-code="@location.NextCode">@location.Label</option>
+            }
+        </select>
+        <span id="access-point-code" class="field-hint">Generated name: <code data-access-point-code>@(Model.Code() is { } code ? $"{code}-IN" : "choose a location")</code></span>
+        <span asp-validation-for="LeadsToId" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Purpose"></label>
+        <select asp-for="Purpose" asp-items="ScpLabels.AccessPointPurposeOptions()">
+            <option value="">Select a purpose</option>
+        </select>
+        <span class="field-hint">For lists and reports only; it doesn't change how the door works.</span>
+        <span asp-validation-for="Purpose" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label class="checkbox-field"><input asp-for="CountsForAttendance" /> @Html.DisplayNameFor(model => model.CountsForAttendance)</label>
+        <span class="field-hint">Its card reads feed attendance later. Useful with an entry and an exit reader.</span>
+    </div>
+
+    <div class="form-field">
         <label asp-for="EntryReaderId"></label>
         <select asp-for="EntryReaderId" asp-items="DoorFormViewModel.Items(Model.ReaderOptions)">
             <option value="">Select a reader</option>
@@ -84,6 +122,17 @@
         <select asp-for="ExitAccessMode" asp-items="ScpLabels.AccessModeOptions()"></select>
         <span class="field-hint">Used only with an exit reader; it has its own mode. Card only suits a reader without a keypad.</span>
         <span asp-validation-for="ExitAccessMode" class="field-error"></span>
+    </div>
+
+    <div class="form-field form-field--full">
+        <label asp-for="ExitMeaning"></label>
+        <select asp-for="ExitMeaning" asp-items="ScpLabels.ExitReaderMeaningOptions()"></select>
+        <span class="field-hint">
+            Used only with an exit reader. <strong>Leaving</strong>: anyone allowed in may go out.
+            <strong>Entering the other location</strong>: for a door between two controlled places, such as HR and Finance;
+            people then need access to the <em>From</em> location.
+        </span>
+        <span asp-validation-for="ExitMeaning" class="field-error"></span>
     </div>
 
     <div class="form-field form-field--full">

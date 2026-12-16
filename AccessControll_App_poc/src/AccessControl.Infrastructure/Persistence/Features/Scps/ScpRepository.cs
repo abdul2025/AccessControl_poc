@@ -102,6 +102,7 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                         panel.Port,
                         panel.Address,
                         panel.Name,
+                        panel.InstalledInId,
                         Inputs = panel.Inputs
                             .OrderBy(point => point.Number)
                             .Select(point => new InputPointDto(
@@ -141,6 +142,8 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
         }
 
         var scp = row.Scp;
+        var locations = await dbContext.LoadTreeAsync([scp.SiteId], cancellationToken);
+        string? LocationLabel(Guid? locationId) => locationId is { } value ? locations.LabelOf(value) : null;
 
         // Reader capacity comes from the model catalog, which lives in code, so it is added after the query.
         var panels = row.Panels
@@ -151,6 +154,8 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 panel.Port,
                 panel.Address,
                 panel.Name,
+                panel.InstalledInId,
+                LocationLabel(panel.InstalledInId),
                 HardwareCatalog.For(panel.Model).ReaderPorts,
                 panel.Inputs,
                 panel.Outputs))
@@ -205,7 +210,15 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 door.HeldOpenSeconds,
                 door.AccessMode,
                 door.ExitAccessMode,
-                door.Type))
+                door.Type,
+                door.LeadsToId,
+                locations.LabelOf(door.LeadsToId),
+                door.FromId,
+                LocationLabel(door.FromId),
+                AccessPointCodes.Format(row.OrganizationCode, locations.CodesOf(door.LeadsToId), door.LeadsToOrder ?? 1),
+                door.Purpose,
+                door.ExitMeaning,
+                door.CountsForAttendance))
             .ToList();
 
         var latestVersion = await GetLatestVersionAsync(id, cancellationToken);
@@ -231,7 +244,7 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
             SitePath.Format(row.OrganizationCode, row.CityName, row.SiteCode),
             row.SiteName,
             scp.InstalledInId,
-            await GetInstalledInAsync(scp, cancellationToken),
+            LocationLabel(scp.InstalledInId),
             scp.Name,
             scp.ScpNumber,
             scp.Model,
@@ -426,8 +439,45 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
         var tree = await dbContext.LoadTreeAsync(locations.Select(location => location.SiteId).Distinct().ToList(), cancellationToken);
 
         return locations
-            .Select(location => new InstalledInOptionDto(location.Id, location.SiteId, $"{tree.PathOf(location.Id)} — {location.Name}"))
-            .OrderBy(option => option.Label, StringComparer.Ordinal)
+            .OrderBy(location => tree.PathOf(location.Id), StringComparer.Ordinal)   // by path: a location before what is inside it
+            .Select(location => new InstalledInOptionDto(location.Id, location.SiteId, tree.LabelOf(location.Id)))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<ScpLocationOptionDto>> ListLocationOptionsAsync(Guid siteId, CancellationToken cancellationToken)
+    {
+        var organizationCode = await dbContext.Sites()
+            .AsNoTracking()
+            .Where(site => site.Id == siteId)
+            .Join(dbContext.Organizations, site => site.OrganizationId, organization => organization.Id, (_, organization) => organization.Code)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (organizationCode is null)
+        {
+            return [];
+        }
+
+        var tree = await dbContext.LoadTreeAsync([siteId], cancellationToken);
+        var usedOrders = (await dbContext.Scps
+                .AsNoTracking()
+                .Where(scp => scp.SiteId == siteId)
+                .SelectMany(scp => scp.Doors)
+                .Where(door => door.LeadsToOrder != null)
+                .Select(door => new { door.LeadsToId, Order = door.LeadsToOrder!.Value })
+                .ToListAsync(cancellationToken))
+            .ToLookup(door => door.LeadsToId, door => door.Order);
+
+        return tree.Nodes
+            .OrderBy(node => tree.PathOf(node.Id), StringComparer.Ordinal)   // by path: a location before what is inside it
+            .Select(node =>
+            {
+                var order = AccessPointCodes.NextOrder(usedOrders[node.Id], tree.DirectlyInside(node.Id).Select(inside => inside.Code));
+                return new ScpLocationOptionDto(
+                    node.Id,
+                    node.Id == siteId,
+                    tree.LabelOf(node.Id),
+                    order,
+                    AccessPointCodes.Format(organizationCode, tree.CodesOf(node.Id), order));
+            })
             .ToList();
     }
 
@@ -524,6 +574,10 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                                      && entry.State == EntityState.Deleted))
         {
             child.State = EntityState.Unchanged;
+            if (child.Entity is Door)
+            {
+                child.Property(nameof(Door.LeadsToOrder)).CurrentValue = null;   // its generated name is free again
+            }
         }
 
         return SaveAsync(cancellationToken);
@@ -562,8 +616,10 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
                 return Result.Failure(ScpErrors.DuplicateName, ScpErrors.DuplicateNameMessage);
             }
 
-            // Two publishes raced for the same version number: the second one lost.
-            if (sql.Message.Contains(ScpConfigVersionConfiguration.ScpVersionIndexName, StringComparison.Ordinal))
+            // Two publishes raced for the same version number, or two access points for the same number into a location:
+            // the second one lost.
+            if (sql.Message.Contains(ScpConfigVersionConfiguration.ScpVersionIndexName, StringComparison.Ordinal)
+                || sql.Message.Contains(DoorConfiguration.LeadsToOrderIndexName, StringComparison.Ordinal))
             {
                 return Result.Failure(ScpErrors.ConcurrencyConflict, ScpErrors.ConcurrencyConflictMessage);
             }
@@ -572,15 +628,4 @@ internal sealed class ScpRepository(AccessControlDbContext dbContext) : IScpRepo
         }
     }
 
-    /// <summary>Path and name of the location the controller is installed in, or <c>null</c>.</summary>
-    private async Task<string?> GetInstalledInAsync(Scp scp, CancellationToken cancellationToken)
-    {
-        if (scp.InstalledInId is not { } installedInId)
-        {
-            return null;
-        }
-
-        var tree = await dbContext.LoadTreeAsync([scp.SiteId], cancellationToken);
-        return $"{tree.PathOf(installedInId)} — {tree[installedInId].Name}";
-    }
 }

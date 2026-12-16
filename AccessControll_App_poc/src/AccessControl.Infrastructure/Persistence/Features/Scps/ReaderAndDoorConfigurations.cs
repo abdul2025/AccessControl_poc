@@ -28,6 +28,8 @@ internal sealed class ReaderConfiguration : IEntityTypeConfiguration<Reader>
 
 internal sealed class DoorConfiguration : IEntityTypeConfiguration<Door>
 {
+    public const string LeadsToOrderIndexName = "IX_Doors_LeadsToId_LeadsToOrder";
+
     public void Configure(EntityTypeBuilder<Door> builder)
     {
         builder.ToTable("Doors");
@@ -37,6 +39,15 @@ internal sealed class DoorConfiguration : IEntityTypeConfiguration<Door>
         builder.Property(door => door.AccessMode).HasConversion<int>();
         builder.Property(door => door.ExitAccessMode).HasConversion<int?>();
         builder.Property(door => door.Type).HasConversion<int>();
+        builder.Property(door => door.Purpose).HasConversion<int>();
+        builder.Property(door => door.ExitMeaning).HasConversion<int?>();
+
+        // The locations it connects (spec §3.8 rule 4). The number into a location is part of the generated name, so two
+        // access points can never share it; it is emptied when the controller is deleted.
+        builder.HasOne<Location>().WithMany().HasForeignKey(door => door.LeadsToId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Location>().WithMany().HasForeignKey(door => door.FromId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(door => new { door.LeadsToId, door.LeadsToOrder }).HasDatabaseName(LeadsToOrderIndexName).IsUnique()
+            .HasFilter("[LeadsToOrder] IS NOT NULL");
 
         // References inside the controller aggregate never cascade; the domain keeps them consistent.
         builder.HasOne<Reader>().WithMany().HasForeignKey(door => door.EntryReaderId).OnDelete(DeleteBehavior.NoAction);

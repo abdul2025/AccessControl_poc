@@ -2,6 +2,7 @@ using AccessControl.Application.Common.Paging;
 using AccessControl.Application.Features.Locations;
 using AccessControl.Application.Features.Locations.DTOs;
 using AccessControl.Application.Features.Locations.Ports;
+using AccessControl.Application.Features.Scps;
 using AccessControl.Domain.Common.Results;
 using AccessControl.Domain.Entities;
 using AccessControl.Domain.Enums.Locations;
@@ -132,6 +133,8 @@ internal sealed class LocationRepository(AccessControlDbContext dbContext) : ILo
             tree.Inside(id),
             tree.AllowedInside(node),
             await ListScpsAsync(id, cancellationToken),
+            await ListBoardsAsync(id, cancellationToken),
+            await ListAccessPointsAsync(id, row.Organization.Code, tree, cancellationToken),
             row.Location.CreatedAtUtc,
             row.Location.CreatedBy,
             row.Location.UpdatedAtUtc,
@@ -164,7 +167,12 @@ internal sealed class LocationRepository(AccessControlDbContext dbContext) : ILo
         dbContext.Locations.AnyAsync(location => location.ParentId == id, cancellationToken);
 
     public Task<bool> HasScpsAsync(Guid id, CancellationToken cancellationToken) =>
-        dbContext.Scps.AnyAsync(scp => scp.SiteId == id || scp.InstalledInId == id, cancellationToken);
+        dbContext.Scps.AnyAsync(
+            scp => scp.SiteId == id || scp.InstalledInId == id || scp.SioPanels.Any(panel => panel.InstalledInId == id),
+            cancellationToken);
+
+    public Task<bool> HasAccessPointsAsync(Guid id, CancellationToken cancellationToken) =>
+        dbContext.Scps.AnyAsync(scp => scp.Doors.Any(door => door.LeadsToId == id || door.FromId == id), cancellationToken);
 
     public Task<Result> AddAsync(Location location, CancellationToken cancellationToken)
     {
@@ -212,6 +220,63 @@ internal sealed class LocationRepository(AccessControlDbContext dbContext) : ILo
                 row.ScpNumber,
                 row.ConnectionMode,
                 ScpSyncStatuses.Derive(row.PublishedVersion, row.AppliedVersion, row.ApplyState)))
+            .ToList();
+    }
+
+    private async Task<IReadOnlyList<LocationBoardItemDto>> ListBoardsAsync(Guid locationId, CancellationToken cancellationToken)
+    {
+        var rows = await dbContext.Scps
+            .AsNoTracking()
+            .SelectMany(scp => scp.SioPanels
+                .Where(panel => panel.InstalledInId == locationId)
+                .Select(panel => new { scp.Id, ScpName = scp.Name, scp.ScpNumber, panel.Number, panel.Model, panel.Name }))
+            .OrderBy(row => row.ScpNumber)
+            .ThenBy(row => row.Number)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(row => new LocationBoardItemDto(row.Id, row.ScpName, row.Number, row.Model, row.Name)).ToList();
+    }
+
+    private async Task<IReadOnlyList<LocationAccessPointItemDto>> ListAccessPointsAsync(
+        Guid locationId,
+        string organizationCode,
+        LocationTree tree,
+        CancellationToken cancellationToken)
+    {
+        var rows = await dbContext.Scps
+            .AsNoTracking()
+            .SelectMany(scp => scp.Doors
+                .Where(door => door.LeadsToId == locationId || door.FromId == locationId)
+                .Select(door => new
+                {
+                    ScpId = scp.Id,
+                    ScpName = scp.Name,
+                    door.Number,
+                    door.Name,
+                    door.LeadsToId,
+                    door.LeadsToOrder,
+                    door.FromId,
+                    door.Purpose,
+                }))
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(row =>
+            {
+                var leadsHere = row.LeadsToId == locationId;
+                var otherSide = leadsHere ? row.FromId : row.LeadsToId;
+                return new LocationAccessPointItemDto(
+                    row.ScpId,
+                    row.ScpName,
+                    row.Number,
+                    row.Name,
+                    AccessPointCodes.Format(organizationCode, tree.CodesOf(row.LeadsToId), row.LeadsToOrder ?? 1),
+                    row.Purpose,
+                    leadsHere,
+                    otherSide is { } other ? tree.LabelOf(other) : null);
+            })
+            .OrderByDescending(item => item.LeadsHere)
+            .ThenBy(item => item.Code, StringComparer.Ordinal)
             .ToList();
     }
 

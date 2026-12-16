@@ -60,7 +60,7 @@ else
                             <dd>
                                 @if (reader.Door is { } door)
                                 {
-                                    <a href="@Model.ViewUrl(Url, WorkspaceViews.Doors)#door-@door.Number">Access point @door.Number · @door.Name</a> <span class="ws-card__sub">(@door.Use.ToLowerInvariant())</span>
+                                    <a href="@Model.ViewUrl(Url, WorkspaceViews.Doors)#door-@door.Number">Access point @door.Number · @door.Name</a> <span class="ws-card__sub">(@door.Use.ToLowerInvariant())</span> <code>@door.Code</code>
                                 }
                                 else
                                 {

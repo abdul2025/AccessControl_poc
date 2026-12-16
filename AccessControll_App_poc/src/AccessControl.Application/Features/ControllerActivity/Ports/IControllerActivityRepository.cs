@@ -1,4 +1,5 @@
 using AccessControl.Application.Features.ControllerActivity.DTOs;
+using AccessControl.Application.Features.Scps.DTOs;
 
 namespace AccessControl.Application.Features.ControllerActivity.Ports;
 
@@ -20,6 +21,10 @@ public interface IControllerActivityRepository
     Task<IReadOnlyList<ControllerActivityScpOptionDto>> ListScpOptionsAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<TransactionTypeOptionDto>> ListTransactionTypesAsync(CancellationToken cancellationToken);
+
+    /// <summary>The access points of these controllers as they are now, by controller and ACR number.</summary>
+    Task<IReadOnlyDictionary<(Guid ScpId, short AcrNumber), AccessPointLabel>> ListAccessPointLabelsAsync(
+        IReadOnlyCollection<Guid> scpIds, CancellationToken cancellationToken);
 
     /// <summary>Every published version of these controllers published at or before <paramref name="notAfterUtc"/>.</summary>
     Task<IReadOnlyList<PublishedSnapshotDto>> ListPublishedSnapshotsAsync(

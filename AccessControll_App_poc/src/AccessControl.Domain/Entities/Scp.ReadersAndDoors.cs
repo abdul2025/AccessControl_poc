@@ -19,6 +19,7 @@ public sealed partial class Scp
     public const string DoorLimitErrorCode = "Scp.DoorLimit";
     public const string ReaderTerminalErrorCode = "Scp.ReaderTerminal";
     public const string DoorInputMonitoredErrorCode = "Scp.DoorInputMonitored";
+    public const string SiteInUseErrorCode = "Scp.SiteInUse";
 
     private readonly List<Reader> _readers = [];
     private readonly List<Door> _doors = [];
@@ -144,7 +145,8 @@ public sealed partial class Scp
         short heldOpenSeconds,
         DoorAccessMode accessMode,
         DoorAccessMode? exitAccessMode,
-        AccessPointType type)
+        AccessPointType type,
+        DoorPlacement placement)
     {
         if (_doors.Sum(door => door.UsedAcrNumbers().Count()) >= HardwareCatalog.MaxDoorsPerScp)
         {
@@ -154,7 +156,7 @@ public sealed partial class Scp
 
         var door = Door.CreateEmpty();
         var applied = ApplyDoor(door, isNew: true, number, name, entryReaderId, exitReaderId, lockOutputId,
-            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, exitAccessMode, type);
+            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, exitAccessMode, type, placement);
 
         if (applied.IsSuccess)
         {
@@ -178,7 +180,8 @@ public sealed partial class Scp
         short heldOpenSeconds,
         DoorAccessMode accessMode,
         DoorAccessMode? exitAccessMode,
-        AccessPointType type)
+        AccessPointType type,
+        DoorPlacement placement)
     {
         if (_doors.FirstOrDefault(door => door.Id == doorId) is not { } existing)
         {
@@ -186,7 +189,7 @@ public sealed partial class Scp
         }
 
         return ApplyDoor(existing, isNew: false, number, name, entryReaderId, exitReaderId, lockOutputId,
-            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, exitAccessMode, type);
+            doorContactInputId, exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, exitAccessMode, type, placement);
     }
 
     public Result RemoveDoor(Guid doorId)
@@ -279,7 +282,8 @@ public sealed partial class Scp
         short heldOpenSeconds,
         DoorAccessMode accessMode,
         DoorAccessMode? exitAccessMode,
-        AccessPointType type)
+        AccessPointType type,
+        DoorPlacement placement)
     {
         if (number < 0 || number >= HardwareCatalog.MaxDoorsPerScp)
         {
@@ -390,7 +394,7 @@ public sealed partial class Scp
         }
 
         var applied = door.Apply(number, name, entryReaderId, exitReaderId, exitAcrNumber, lockOutputId, doorContactInputId,
-            exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, exitAccessMode, type);
+            exitButtonInputId, strikeMinSeconds, strikeMaxSeconds, heldOpenSeconds, accessMode, exitAccessMode, type, placement);
         if (applied.IsFailure)
         {
             return applied;

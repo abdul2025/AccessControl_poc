@@ -60,7 +60,7 @@ public sealed record WorkspacePointDto(
     public bool IsNamed => !string.Equals(Name, Terminal, StringComparison.OrdinalIgnoreCase);
 }
 
-public sealed record WorkspaceDoorRefDto(Guid Id, short Number, string Name, string Use, int ColorIndex);
+public sealed record WorkspaceDoorRefDto(Guid Id, short Number, string Name, string Use, int ColorIndex, string? Code = null);
 
 public sealed record WorkspaceReaderDto(
     ReaderDto Reader,

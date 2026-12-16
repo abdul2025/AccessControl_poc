@@ -99,10 +99,15 @@ public sealed class LocationService(ILocationRepository repository) : ILocationS
             return Result.Failure(LocationErrors.NotFound, LocationErrors.NotFoundMessage);
         }
 
-        // A location in use cannot be deleted (spec §3.8 rule 1). L2 adds access points to this check.
+        // A location in use cannot be deleted (spec §3.8 rule 1).
         if (await repository.HasLocationsInsideAsync(id, cancellationToken))
         {
             return Result.Failure(LocationErrors.HasLocations, LocationErrors.HasLocationsMessage);
+        }
+
+        if (await repository.HasAccessPointsAsync(id, cancellationToken))
+        {
+            return Result.Failure(LocationErrors.HasAccessPoints, LocationErrors.HasAccessPointsMessage);
         }
 
         return await repository.HasScpsAsync(id, cancellationToken)

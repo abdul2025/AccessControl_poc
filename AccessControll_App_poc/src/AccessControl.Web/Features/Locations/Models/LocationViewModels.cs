@@ -86,7 +86,8 @@ public sealed class LocationFormViewModel
 
 public sealed record LocationDetailsViewModel(LocationDto Location, string RowVersion)
 {
-    public bool IsInUse => Location.Inside.Count > 0 || Location.Scps.Count > 0;
+    public bool IsInUse => Location.Inside.Count > 0 || Location.Scps.Count > 0
+        || Location.Boards.Count > 0 || Location.AccessPoints.Count > 0;
 
     public static LocationDetailsViewModel From(LocationDto dto) => new(dto, Convert.ToBase64String(dto.RowVersion));
 }

@@ -28,8 +28,8 @@ public static class ScpWorkspaceBuilder
         foreach (var door in scp.Doors)
         {
             doorRefs[door.LockOutputId] = new(door.Id, door.Number, door.Name, "Lock", colourOf[door.Id]);
-            doorRefs[door.EntryReaderId] = new(door.Id, door.Number, door.Name, door.ExitReaderId is null ? "Reader" : "Entry reader", colourOf[door.Id]);
-            if (door.ExitReaderId is { } exit) { doorRefs[exit] = new(door.Id, door.Number, door.Name, "Exit reader", colourOf[door.Id]); }
+            doorRefs[door.EntryReaderId] = new(door.Id, door.Number, door.Name, door.ExitReaderId is null ? "Reader" : "Entry reader", colourOf[door.Id], door.EntryCode);
+            if (door.ExitReaderId is { } exit) { doorRefs[exit] = new(door.Id, door.Number, door.Name, "Exit reader", colourOf[door.Id], door.ExitCode); }
             if (door.DoorContactInputId is { } contact) { doorRefs[contact] = new(door.Id, door.Number, door.Name, "Door contact", colourOf[door.Id]); }
             if (door.ExitButtonInputId is { } button) { doorRefs[button] = new(door.Id, door.Number, door.Name, "Exit button", colourOf[door.Id]); }
         }

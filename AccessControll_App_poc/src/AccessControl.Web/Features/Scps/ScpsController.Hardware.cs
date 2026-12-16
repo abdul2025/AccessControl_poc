@@ -29,6 +29,7 @@ public sealed partial class ScpsController
             Name = dto.NextFreeSioNumber is { } number ? $"SIO {number}" : string.Empty,
             RowVersion = Convert.ToBase64String(dto.RowVersion),
             ScpDisplayName = DisplayName(dto),
+            InstalledInOptions = await InstalledInOptionsAsync(dto.SiteId, cancellationToken),
         });
     }
 
@@ -43,7 +44,7 @@ public sealed partial class ScpsController
 
         var result = await scpService.AddSioAsync(
             id,
-            new AddSioDto(form.Number!.Value, form.Model!.Value, form.Port!.Value, form.Address!.Value, form.Name, rowVersion),
+            new AddSioDto(form.Number!.Value, form.Model!.Value, form.Port!.Value, form.Address!.Value, form.Name, form.InstalledInId, rowVersion),
             cancellationToken);
 
         return await HardwareResultAsync(id, nameof(AddSio), form, result, "SIO added.", cancellationToken);
@@ -64,6 +65,9 @@ public sealed partial class ScpsController
             RowVersion = Convert.ToBase64String(scp.Value.RowVersion),
             ScpDisplayName = DisplayName(scp.Value),
             HardwareSummary = HardwareSummary(panel),
+            InstalledInId = panel.InstalledInId,
+            IsInternal = panel.IsInternal,
+            InstalledInOptions = await InstalledInOptionsAsync(scp.Value.SiteId, cancellationToken),
         });
     }
 
@@ -76,8 +80,8 @@ public sealed partial class ScpsController
             return await HardwareFormViewAsync(id, nameof(EditSio), form, StatusCodes.Status422UnprocessableEntity, cancellationToken, sioId);
         }
 
-        var result = await scpService.UpdateSioAsync(id, sioId, new UpdateSioDto(form.Name, rowVersion), cancellationToken);
-        return await HardwareResultAsync(id, nameof(EditSio), form, result, "SIO renamed.", cancellationToken, sioId);
+        var result = await scpService.UpdateSioAsync(id, sioId, new UpdateSioDto(form.Name, form.InstalledInId, rowVersion), cancellationToken);
+        return await HardwareResultAsync(id, nameof(EditSio), form, result, "SIO updated.", cancellationToken, sioId);
     }
 
     [HttpGet]
@@ -294,6 +298,13 @@ public sealed partial class ScpsController
         return Saved(successMessage, DetailsUrl(id, anchor: "sio-panels"));
     }
 
+    /// <summary>The locations inside the site; the site itself would say nothing about where a board is.</summary>
+    private async Task<IReadOnlyList<OptionItem>> InstalledInOptionsAsync(Guid siteId, CancellationToken cancellationToken) =>
+        (await LocationOptionsAsync(siteId, cancellationToken))
+            .Where(option => !option.IsSite)
+            .Select(option => new OptionItem(option.Id, option.Label))
+            .ToList();
+
     /// <summary>Re-renders an SIO form with its display-only values reloaded.</summary>
     private async Task<IActionResult> HardwareFormViewAsync<TForm>(
         Guid id,
@@ -314,6 +325,7 @@ public sealed partial class ScpsController
         {
             case AddSioFormViewModel add:
                 add.ScpDisplayName = DisplayName(scp.Value!);
+                add.InstalledInOptions = await InstalledInOptionsAsync(scp.Value!.SiteId, cancellationToken);
                 break;
             case EditSioFormViewModel edit:
                 if (scp.Value!.SioPanels.FirstOrDefault(panel => panel.Id == sioId) is not { } panel)
@@ -323,6 +335,8 @@ public sealed partial class ScpsController
 
                 edit.ScpDisplayName = DisplayName(scp.Value);
                 edit.HardwareSummary = HardwareSummary(panel);
+                edit.IsInternal = panel.IsInternal;
+                edit.InstalledInOptions = await InstalledInOptionsAsync(scp.Value.SiteId, cancellationToken);
                 break;
         }
 

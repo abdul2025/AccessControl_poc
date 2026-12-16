@@ -47,6 +47,7 @@
             <div><dt>Security level</dt><dd>@securityLevel@(location.InheritsSecurityLevel ? " (from its area)" : "")</dd></div>
         }
         <div><dt>Locations inside</dt><dd>@location.Inside.Count</dd></div>
+        <div><dt>Access points</dt><dd>@location.AccessPoints.Count</dd></div>
         <div><dt>Controllers</dt><dd>@location.Scps.Count</dd></div>
     </dl>
 
@@ -72,6 +73,76 @@
                     <partial name="_LocationTree" model="location.Inside" />
                 </div>
             }
+        </section>
+    }
+
+    <section aria-labelledby="location-doors-title">
+        <div class="section-heading">
+            <h2 id="location-doors-title">Access points</h2>
+        </div>
+        @if (location.AccessPoints.Count == 0)
+        {
+            <p class="empty-state">No door or gate leads here yet. Access points are added on the controller's Hardware page.</p>
+        }
+        else
+        {
+            <div class="table-card">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Generated name</th>
+                            <th scope="col">Direction</th>
+                            <th scope="col">Purpose</th>
+                            <th scope="col">Controller</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var accessPoint in location.AccessPoints)
+                        {
+                            <tr>
+                                <th scope="row"><a href="@Url.Action("Workspace", "Scps", new { id = accessPoint.ScpId, view = "doors" })#door-@accessPoint.Number">@accessPoint.Name</a></th>
+                                <td><code>@accessPoint.Code</code></td>
+                                <td>@(accessPoint.LeadsHere ? $"Leads here, from {accessPoint.OtherSide ?? "outside"}" : $"Leads to {accessPoint.OtherSide}")</td>
+                                <td>@ScpLabels.ToLabel(accessPoint.Purpose)</td>
+                                <td>@accessPoint.ScpName</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (location.Boards.Count > 0)
+    {
+        <section aria-labelledby="location-boards-title">
+            <div class="section-heading">
+                <h2 id="location-boards-title">Boards installed here</h2>
+            </div>
+            <div class="table-card">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">SIO</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Model</th>
+                            <th scope="col">Controller</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var board in location.Boards)
+                        {
+                            <tr>
+                                <th scope="row">@board.Number</th>
+                                <td><a href="@Url.Action("Workspace", "Scps", new { id = board.ScpId, view = "boards" })#sio-@board.Number">@board.Name</a></td>
+                                <td>@ScpLabels.ToLabel(board.Model)</td>
+                                <td>@board.ScpName</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </section>
     }
 

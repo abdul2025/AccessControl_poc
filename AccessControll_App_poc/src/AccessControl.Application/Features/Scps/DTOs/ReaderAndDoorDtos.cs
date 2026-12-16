@@ -16,7 +16,9 @@ public sealed record ReaderDto(
     bool HasKeypad,
     string? Description);
 
-/// <summary>A door with the names of the reader(s) and points it uses, for display.</summary>
+/// <summary>A door with the names of the reader(s), points and locations it uses, for display.</summary>
+/// <param name="From">Path and name; <c>null</c> = outside.</param>
+/// <param name="Code">Generated name without direction (<see cref="AccessPointCodes"/>).</param>
 public sealed record DoorDto(
     Guid Id,
     short Number,
@@ -37,7 +39,20 @@ public sealed record DoorDto(
     short HeldOpenSeconds,
     DoorAccessMode AccessMode,
     DoorAccessMode? ExitAccessMode,
-    AccessPointType Type);
+    AccessPointType Type,
+    Guid LeadsToId,
+    string LeadsTo,
+    Guid? FromId,
+    string? From,
+    string Code,
+    AccessPointPurpose Purpose,
+    ExitReaderMeaning? ExitMeaning,
+    bool CountsForAttendance)
+{
+    public string EntryCode => AccessPointCodes.Entry(Code);
+
+    public string? ExitCode => ExitReaderId is null ? null : AccessPointCodes.Exit(Code);
+}
 
 /// <summary>Add or change a reader; carries the controller's row version (code-style pattern 1).</summary>
 public sealed record ReaderWriteDto(
@@ -74,6 +89,11 @@ public sealed record DoorWriteDto(
     DoorAccessMode AccessMode,
     DoorAccessMode? ExitAccessMode,
     AccessPointType Type,
+    Guid LeadsToId,
+    Guid? FromId,
+    AccessPointPurpose Purpose,
+    ExitReaderMeaning? ExitMeaning,
+    bool CountsForAttendance,
     byte[] RowVersion,
     InputWiringDto? DoorContactWiring = null,
     InputWiringDto? ExitButtonWiring = null);

@@ -39,6 +39,9 @@ public interface IScpRepository
 
     Task<IReadOnlyList<InstalledInOptionDto>> ListInstalledInOptionsAsync(CancellationToken cancellationToken);
 
+    /// <summary>The site and every location inside it, ordered by path.</summary>
+    Task<IReadOnlyList<ScpLocationOptionDto>> ListLocationOptionsAsync(Guid siteId, CancellationToken cancellationToken);
+
     Task<bool> SiteExistsAsync(Guid siteId, CancellationToken cancellationToken);
 
     /// <summary>True when the location is a building, area or room of this site.</summary>

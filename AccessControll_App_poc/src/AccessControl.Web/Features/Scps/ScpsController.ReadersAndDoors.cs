@@ -132,7 +132,7 @@ public sealed partial class ScpsController
             form.IsStandardLayout = true;
         }
 
-        FillDoorForm(form, dto, "Add access point", editingDoorId: null);
+        await FillDoorFormAsync(form, dto, "Add access point", editingDoorId: null, cancellationToken);
         return FormView(nameof(AddDoor), form);
     }
 
@@ -174,10 +174,15 @@ public sealed partial class ScpsController
             AccessMode = door.AccessMode,
             ExitAccessMode = door.ExitAccessMode ?? AccessControl.Domain.Entities.Door.DefaultExitAccessMode,
             Type = door.Type,
+            LeadsToId = door.LeadsToId,
+            FromId = door.FromId ?? DoorFormViewModel.Outside,
+            Purpose = door.Purpose,
+            ExitMeaning = door.ExitMeaning ?? ExitReaderMeaning.Leaving,
+            CountsForAttendance = door.CountsForAttendance,
             RowVersion = Convert.ToBase64String(scp.Value.RowVersion),
         };
         FillWiring(form, scp.Value);
-        FillDoorForm(form, scp.Value, "Edit access point", doorId);
+        await FillDoorFormAsync(form, scp.Value, "Edit access point", doorId, cancellationToken);
         return FormView(nameof(EditDoor), form);
     }
 
@@ -243,6 +248,11 @@ public sealed partial class ScpsController
         form.AccessMode!.Value,
         form.ExitReaderId is null ? null : form.ExitAccessMode ?? AccessControl.Domain.Entities.Door.DefaultExitAccessMode,
         form.Type ?? AccessPointType.Door,
+        form.LeadsToId!.Value,
+        form.FromId == DoorFormViewModel.Outside ? null : form.FromId,
+        form.Purpose!.Value,
+        form.ExitReaderId is null ? null : form.ExitMeaning ?? ExitReaderMeaning.Leaving,
+        form.CountsForAttendance,
         rowVersion,
         form.DoorContactInputId is null ? null : new InputWiringDto(form.DoorContactType ?? InputContact.NormallyClosed, form.DoorContactSupervised),
         form.ExitButtonInputId is null ? null : new InputWiringDto(form.ExitButtonType ?? InputContact.NormallyOpen, form.ExitButtonSupervised));
@@ -274,11 +284,20 @@ public sealed partial class ScpsController
             .ToList();
     }
 
+    private async Task<IReadOnlyList<ScpLocationOptionDto>> LocationOptionsAsync(Guid siteId, CancellationToken cancellationToken) =>
+        (await scpService.ListLocationOptionsAsync(siteId, cancellationToken)).Value!;
+
     /// <summary>Only readers and points that are still free (or used by the door being edited) are offered.</summary>
-    private static void FillDoorForm(DoorFormViewModel form, ScpDto scp, string title, Guid? editingDoorId)
+    private async Task FillDoorFormAsync(DoorFormViewModel form, ScpDto scp, string title, Guid? editingDoorId, CancellationToken cancellationToken)
     {
         form.ScpDisplayName = DisplayName(scp);
         form.Title = title;
+
+        // An access point that keeps its location keeps its generated name; every other choice shows the next free one.
+        var editing = scp.Doors.FirstOrDefault(door => door.Id == editingDoorId);
+        form.LocationOptions = (await LocationOptionsAsync(scp.SiteId, cancellationToken))
+            .Select(option => option.Id == editing?.LeadsToId ? option with { NextCode = editing.Code } : option)
+            .ToList();
 
         var otherDoors = scp.Doors.Where(door => door.Id != editingDoorId).ToList();
         var usedReaders = otherDoors.SelectMany(door => door.ExitReaderId is { } exit ? [door.EntryReaderId, exit] : new[] { door.EntryReaderId }).ToHashSet();
@@ -332,7 +351,7 @@ public sealed partial class ScpsController
             return NotFound();
         }
 
-        FillDoorForm(form, scp.Value!, title, doorId);
+        await FillDoorFormAsync(form, scp.Value!, title, doorId, cancellationToken);
         return FormView(action, form, statusCode);
     }
 

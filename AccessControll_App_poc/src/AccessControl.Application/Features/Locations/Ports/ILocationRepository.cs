@@ -31,7 +31,10 @@ public interface ILocationRepository
 
     Task<bool> HasLocationsInsideAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>True when a controller belongs to this site or is installed in this location.</summary>
+    /// <summary>True when an access point leads to or comes from this location.</summary>
+    Task<bool> HasAccessPointsAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>True when a controller belongs to this site, or a controller or board is installed in this location.</summary>
     Task<bool> HasScpsAsync(Guid id, CancellationToken cancellationToken);
 
     Task<Result> AddAsync(Location location, CancellationToken cancellationToken);

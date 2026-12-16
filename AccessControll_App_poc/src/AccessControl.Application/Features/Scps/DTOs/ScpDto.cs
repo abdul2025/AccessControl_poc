@@ -52,6 +52,8 @@ public sealed record SioPanelDto(
     SioPort Port,
     short Address,
     string Name,
+    Guid? InstalledInId,
+    string? InstalledIn,
     int ReaderPorts,
     IReadOnlyList<InputPointDto> Inputs,
     IReadOnlyList<OutputPointDto> Outputs)

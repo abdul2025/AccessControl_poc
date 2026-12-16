@@ -51,7 +51,7 @@ On a controller's page (step 3): **I/O panels (SIO)** — built-in SIO 0 plus ex
 inputs (general + enclosure & power supply) and relays · **Readers** — VL70LF on OSDP or Wiegand · **Doors** — reader(s),
 lock relay, door contact, exit button, times and access mode.
 
-Migrations applied: `AddSitesAndScps`, `AddSioPoints`, `DedicatedInputsNotMonitored`, `AddReadersAndDoors`, `AddPublishAndProvisioning` … `AddPendingIpServerControllers`, `AddLocationStructure` (renames `Sites` to `Locations`, IDs kept), `AddCities` (city text becomes a list). Full list: `Persistence/Migrations/`.
+Migrations applied: `AddSitesAndScps`, `AddSioPoints`, `DedicatedInputsNotMonitored`, `AddReadersAndDoors`, `AddPublishAndProvisioning` … `AddPendingIpServerControllers`, `AddLocationStructure` (renames `Sites` to `Locations`, IDs kept), `AddCities` (city text becomes a list). Full list: `Persistence/Migrations/`. `AddAccessPointLocations` (from / leads to, purpose and generated name of access points; *installed in* of external boards).
 
 ## Migrations
 

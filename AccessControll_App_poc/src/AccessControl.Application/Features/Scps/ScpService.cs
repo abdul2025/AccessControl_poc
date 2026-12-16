@@ -122,6 +122,9 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
     public async Task<Result<IReadOnlyList<InstalledInOptionDto>>> ListInstalledInOptionsAsync(CancellationToken cancellationToken) =>
         Result<IReadOnlyList<InstalledInOptionDto>>.Success(await repository.ListInstalledInOptionsAsync(cancellationToken));
 
+    public async Task<Result<IReadOnlyList<ScpLocationOptionDto>>> ListLocationOptionsAsync(Guid siteId, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<ScpLocationOptionDto>>.Success(await repository.ListLocationOptionsAsync(siteId, cancellationToken));
+
     public async Task<Result<short>> SuggestScpNumberAsync(int storedScpId, CancellationToken cancellationToken)
     {
         if (storedScpId is >= ScpEntity.MinScpNumber and <= ScpEntity.MaxScpNumber
@@ -231,10 +234,20 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
     }
 
     public Task<Result> AddSioAsync(Guid scpId, AddSioDto dto, CancellationToken cancellationToken) =>
-        ChangeHardwareAsync(scpId, dto.RowVersion, scp => scp.AddSio(dto.Number, dto.Model, dto.Port, dto.Address, dto.Name), cancellationToken);
+        ChangeHardwareAsync(
+            scpId,
+            dto.RowVersion,
+            scp => scp.AddSio(dto.Number, dto.Model, dto.Port, dto.Address, dto.Name, dto.InstalledInId),
+            cancellationToken,
+            scp => CheckInstalledInAsync(scp, dto.InstalledInId, cancellationToken));
 
     public Task<Result> UpdateSioAsync(Guid scpId, Guid sioId, UpdateSioDto dto, CancellationToken cancellationToken) =>
-        ChangeHardwareAsync(scpId, dto.RowVersion, scp => scp.RenameSio(sioId, dto.Name), cancellationToken);
+        ChangeHardwareAsync(
+            scpId,
+            dto.RowVersion,
+            scp => scp.UpdateSio(sioId, dto.Name, dto.InstalledInId),
+            cancellationToken,
+            scp => CheckInstalledInAsync(scp, dto.InstalledInId, cancellationToken));
 
     public Task<Result> RemoveSioAsync(Guid scpId, Guid sioId, byte[] rowVersion, CancellationToken cancellationToken) =>
         ChangeHardwareAsync(scpId, rowVersion, scp => scp.RemoveSio(sioId), cancellationToken);
@@ -269,22 +282,62 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
         ChangeHardwareAsync(scpId, rowVersion, scp => scp.RemoveReader(readerId), cancellationToken);
 
     public Task<Result> AddDoorAsync(Guid scpId, DoorWriteDto dto, CancellationToken cancellationToken) =>
-        ChangeHardwareAsync(
+        ChangeDoorAsync(
             scpId,
-            dto.RowVersion,
-            scp => ThenWireDoorInputs(scp, dto, scp.AddDoor(dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
+            doorId: null,
+            dto,
+            (scp, placement) => scp.AddDoor(dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
                 dto.DoorContactInputId, dto.ExitButtonInputId, dto.StrikeMinSeconds, dto.StrikeMaxSeconds,
-                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type)),
+                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type, placement),
             cancellationToken);
 
     public Task<Result> UpdateDoorAsync(Guid scpId, Guid doorId, DoorWriteDto dto, CancellationToken cancellationToken) =>
-        ChangeHardwareAsync(
+        ChangeDoorAsync(
+            scpId,
+            doorId,
+            dto,
+            (scp, placement) => scp.UpdateDoor(doorId, dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
+                dto.DoorContactInputId, dto.ExitButtonInputId, dto.StrikeMinSeconds, dto.StrikeMaxSeconds,
+                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type, placement),
+            cancellationToken);
+
+    /// <summary>
+    /// Both locations must be in the controller's site (spec §3.8 rule 4). The number into the location is kept while the
+    /// access point leads to the same one, because it is part of the generated name.
+    /// </summary>
+    private Task<Result> ChangeDoorAsync(
+        Guid scpId,
+        Guid? doorId,
+        DoorWriteDto dto,
+        Func<ScpEntity, DoorPlacement, Result> change,
+        CancellationToken cancellationToken)
+    {
+        short order = 0;
+
+        return ChangeHardwareAsync(
             scpId,
             dto.RowVersion,
-            scp => ThenWireDoorInputs(scp, dto, scp.UpdateDoor(doorId, dto.Number, dto.Name, dto.EntryReaderId, dto.ExitReaderId, dto.LockOutputId,
-                dto.DoorContactInputId, dto.ExitButtonInputId, dto.StrikeMinSeconds, dto.StrikeMaxSeconds,
-                dto.HeldOpenSeconds, dto.AccessMode, dto.ExitAccessMode, dto.Type)),
-            cancellationToken);
+            scp => ThenWireDoorInputs(scp, dto, change(scp, new DoorPlacement(
+                dto.LeadsToId, order, dto.FromId, dto.Purpose, dto.ExitMeaning, dto.CountsForAttendance))),
+            cancellationToken,
+            async scp =>
+            {
+                var options = await repository.ListLocationOptionsAsync(scp.SiteId, cancellationToken);
+                if (options.FirstOrDefault(option => option.Id == dto.LeadsToId) is not { } leadsTo)
+                {
+                    return Result.Failure(ScpErrors.LeadsToNotInSite, ScpErrors.LocationNotInSiteMessage);
+                }
+
+                if (dto.FromId is { } fromId && options.All(option => option.Id != fromId))
+                {
+                    return Result.Failure(ScpErrors.FromNotInSite, ScpErrors.LocationNotInSiteMessage);
+                }
+
+                var current = scp.Doors.FirstOrDefault(door => door.Id == doorId);
+                order = current?.LeadsToId == dto.LeadsToId && current.LeadsToOrder is { } kept ? kept : leadsTo.NextOrder;
+                return Result.Success();
+            });
+    }
 
     /// <summary>After the door change succeeded: NC / NO and supervision onto the chosen inputs (one save, one row version).</summary>
     private static Result ThenWireDoorInputs(ScpEntity scp, DoorWriteDto dto, Result doorChange)
@@ -320,12 +373,22 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
         Guid scpId,
         byte[] rowVersion,
         Func<ScpEntity, Result> change,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<ScpEntity, Task<Result>>? databaseRules = null)
     {
         var scp = await repository.GetForUpdateAsync(scpId, cancellationToken);
         if (scp is null)
         {
             return Result.Failure(ScpErrors.NotFound, ScpErrors.NotFoundMessage);
+        }
+
+        if (databaseRules is not null)
+        {
+            var allowed = await databaseRules(scp);
+            if (allowed.IsFailure)
+            {
+                return allowed;
+            }
         }
 
         var changed = change(scp);
@@ -337,6 +400,12 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
         return await repository.UpdateAsync(scp, rowVersion, cancellationToken);
     }
 
+    /// <summary>A controller or board is installed in a location of the controller's own site, or nowhere recorded.</summary>
+    private async Task<Result> CheckInstalledInAsync(ScpEntity scp, Guid? installedInId, CancellationToken cancellationToken) =>
+        installedInId is { } locationId && !await repository.IsLocationInSiteAsync(locationId, scp.SiteId, cancellationToken)
+            ? Result.Failure(ScpErrors.InstalledInNotInSite, ScpErrors.InstalledInNotInSiteMessage)
+            : Result.Success();
+
     /// <summary>
     /// Rules that need the database. Friendly early checks; the filtered unique indexes are the real guarantee.
     /// </summary>
@@ -347,10 +416,10 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             return Result.Failure(ScpErrors.SiteNotFound, ScpErrors.SiteNotFoundMessage);
         }
 
-        if (scp.InstalledInId is { } installedInId
-            && !await repository.IsLocationInSiteAsync(installedInId, scp.SiteId, cancellationToken))
+        var installedIn = await CheckInstalledInAsync(scp, scp.InstalledInId, cancellationToken);
+        if (installedIn.IsFailure)
         {
-            return Result.Failure(ScpErrors.InstalledInNotInSite, ScpErrors.InstalledInNotInSiteMessage);
+            return installedIn;
         }
 
         if (await repository.ScpNumberExistsAsync(scp.ScpNumber, excludeId, cancellationToken))

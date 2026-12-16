@@ -26,14 +26,14 @@
         <div class="ws-card__head">
             <div>
                 <h3 id="sio-@sio.Panel.Number-title">SIO @sio.Panel.Number · @sio.Panel.Name</h3>
-                <p class="ws-card__sub">@sio.Title · @ScpLabels.ToLabel(sio.Panel.Port)@(sio.Panel.IsInternal ? "" : $" · address {sio.Panel.Address}")</p>
+                <p class="ws-card__sub">@sio.Title · @ScpLabels.ToLabel(sio.Panel.Port)@(sio.Panel.IsInternal ? "" : $" · address {sio.Panel.Address}") · installed in: @(sio.Panel.IsInternal ? scp.InstalledIn ?? "not recorded" : sio.Panel.InstalledIn ?? "not recorded")</p>
             </div>
             <div class="ws-card__actions">
                 @if (sio.Status is { } status)
                 {
                     <span class="ws-led ws-led--@WorkspaceLabels.ToCss(status.Tone)" title="Reported @AuditDisplay.Format(status.ReportedAtUtc)">@status.Text</span>
                 }
-                <a asp-action="EditSio" asp-route-id="@scp.Id" asp-route-sioId="@sio.Panel.Id" data-modal>Rename</a>
+                <a asp-action="EditSio" asp-route-id="@scp.Id" asp-route-sioId="@sio.Panel.Id" data-modal>Edit</a>
                 @if (!sio.Panel.IsInternal)
                 {
                     <a asp-action="RemoveSio" asp-route-id="@scp.Id" asp-route-sioId="@sio.Panel.Id" data-modal>Remove</a>

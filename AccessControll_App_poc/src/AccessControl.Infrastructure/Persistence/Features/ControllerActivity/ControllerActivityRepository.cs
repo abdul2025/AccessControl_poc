@@ -5,6 +5,8 @@ using AccessControl.Domain.Entities;
 using AccessControl.Domain.Enums.ControllerActivity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using AccessControl.Application.Features.Scps.DTOs;
+using AccessControl.Infrastructure.Persistence.Features.Scps;
 
 namespace AccessControl.Infrastructure.Persistence.Features.ControllerActivity;
 
@@ -246,6 +248,10 @@ internal sealed class ControllerActivityRepository(AccessControlDbContext dbCont
         TransactionCode = transaction.TransactionCode,
         Detail = transaction.Detail,
     };
+
+    public Task<IReadOnlyDictionary<(Guid ScpId, short AcrNumber), AccessPointLabel>> ListAccessPointLabelsAsync(
+        IReadOnlyCollection<Guid> scpIds, CancellationToken cancellationToken) =>
+        dbContext.LoadAccessPointLabelsAsync(scpIds, cancellationToken);
 
     private static DriverMessageRecord ToRecord(DriverMessageDto message) => new()
     {

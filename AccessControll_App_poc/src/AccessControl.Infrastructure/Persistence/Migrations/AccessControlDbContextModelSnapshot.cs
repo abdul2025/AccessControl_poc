@@ -276,6 +276,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<int>("AccessMode")
                         .HasColumnType("int");
 
+                    b.Property<bool>("CountsForAttendance")
+                        .HasColumnType("bit");
+
                     b.Property<Guid?>("DoorContactInputId")
                         .HasColumnType("uniqueidentifier");
 
@@ -291,10 +294,22 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ExitButtonInputId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("ExitMeaning")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("ExitReaderId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("FromId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<short>("HeldOpenSeconds")
+                        .HasColumnType("smallint");
+
+                    b.Property<Guid>("LeadsToId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<short?>("LeadsToOrder")
                         .HasColumnType("smallint");
 
                     b.Property<Guid>("LockOutputId")
@@ -307,6 +322,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
 
                     b.Property<short>("Number")
                         .HasColumnType("smallint");
+
+                    b.Property<int>("Purpose")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("ScpId")
                         .HasColumnType("uniqueidentifier");
@@ -341,9 +359,16 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_Doors_ExitReaderId")
                         .HasFilter("[ExitReaderId] IS NOT NULL");
 
+                    b.HasIndex("FromId");
+
                     b.HasIndex("LockOutputId")
                         .IsUnique()
                         .HasDatabaseName("IX_Doors_LockOutputId");
+
+                    b.HasIndex("LeadsToId", "LeadsToOrder")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Doors_LeadsToId_LeadsToOrder")
+                        .HasFilter("[LeadsToOrder] IS NOT NULL");
 
                     b.HasIndex("ScpId", "ExitAcrNumber")
                         .IsUnique()
@@ -994,6 +1019,9 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<short>("Address")
                         .HasColumnType("smallint");
 
+                    b.Property<Guid?>("InstalledInId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Model")
                         .HasColumnType("int");
 
@@ -1012,6 +1040,8 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("InstalledInId");
 
                     b.HasIndex("ScpId", "Number")
                         .IsUnique()
@@ -1498,6 +1528,17 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ExitReaderId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("AccessControl.Domain.Entities.Location", null)
+                        .WithMany()
+                        .HasForeignKey("FromId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("AccessControl.Domain.Entities.Location", null)
+                        .WithMany()
+                        .HasForeignKey("LeadsToId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("AccessControl.Domain.Entities.OutputPoint", null)
                         .WithMany()
                         .HasForeignKey("LockOutputId")
@@ -1597,6 +1638,11 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AccessControl.Domain.Entities.SioPanel", b =>
                 {
+                    b.HasOne("AccessControl.Domain.Entities.Location", null)
+                        .WithMany()
+                        .HasForeignKey("InstalledInId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("AccessControl.Domain.Entities.Scp", null)
                         .WithMany("SioPanels")
                         .HasForeignKey("ScpId")

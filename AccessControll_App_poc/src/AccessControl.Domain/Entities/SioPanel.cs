@@ -32,6 +32,12 @@ public sealed class SioPanel : BaseEntity
     public short Address { get; private set; }
     public string Name { get; private set; } = null!;
 
+    /// <summary>
+    /// Where a technician finds an external board; optional, no effect on access. The built-in board has none: it is
+    /// where the controller is.
+    /// </summary>
+    public Guid? InstalledInId { get; private set; }
+
     public IReadOnlyList<InputPoint> Inputs => _inputs;
     public IReadOnlyList<OutputPoint> Outputs => _outputs;
 
@@ -41,12 +47,16 @@ public sealed class SioPanel : BaseEntity
     internal static SioPanel CreateInternal(SioModel model) => CreateWithPoints(0, model, SioPort.Internal, 0, "Internal I/O");
 
     /// <summary>An external board on RS-485 port 1 or 2; port, address and model are validated by the controller.</summary>
-    internal static SioPanel CreateExternal(short number, SioModel model, SioPort port, short address, string name) =>
-        CreateWithPoints(number, model, port, address, name);
+    internal static SioPanel CreateExternal(short number, SioModel model, SioPort port, short address, string name, Guid? installedInId)
+    {
+        var panel = CreateWithPoints(number, model, port, address, name);
+        panel.InstalledInId = installedInId;
+        return panel;
+    }
 
     internal static string NormalizeName(string? name) => (name ?? string.Empty).Trim();
 
-    internal Result Rename(string name)
+    internal Result Update(string name, Guid? installedInId)
     {
         var trimmed = NormalizeName(name);
         if (trimmed.Length is 0 or > NameMaxLength)
@@ -55,6 +65,7 @@ public sealed class SioPanel : BaseEntity
         }
 
         Name = trimmed;
+        InstalledInId = IsInternal ? null : installedInId;
         return Result.Success();
     }
 

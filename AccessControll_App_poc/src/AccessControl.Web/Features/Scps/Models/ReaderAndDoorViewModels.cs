@@ -68,6 +68,9 @@ public sealed class ReaderFormViewModel
 
 public sealed class DoorFormViewModel : IValidatableObject
 {
+    /// <summary>The value "Outside" posts for <see cref="FromId"/>, so it is a choice and not a forgotten field.</summary>
+    public static readonly Guid Outside = Guid.Empty;
+
     [Required]
     [Range(0, 63)]
     [Display(Name = "Access point number")]
@@ -80,6 +83,24 @@ public sealed class DoorFormViewModel : IValidatableObject
     [Required]
     [Display(Name = "Type")]
     public AccessPointType? Type { get; set; } = AccessPointType.Door;
+
+    [Required(ErrorMessage = "Choose where people come from, or Outside.")]
+    [Display(Name = "From")]
+    public Guid? FromId { get; set; }
+
+    [Required(ErrorMessage = "Choose the location this access point leads to.")]
+    [Display(Name = "Leads to")]
+    public Guid? LeadsToId { get; set; }
+
+    [Required(ErrorMessage = "Choose the purpose.")]
+    [Display(Name = "Purpose")]
+    public AccessPointPurpose? Purpose { get; set; }
+
+    [Display(Name = "A badge at the exit reader means")]
+    public ExitReaderMeaning? ExitMeaning { get; set; } = ExitReaderMeaning.Leaving;
+
+    [Display(Name = "Counts for attendance")]
+    public bool CountsForAttendance { get; set; }
 
     [Required]
     [Display(Name = "Entry reader")]
@@ -160,6 +181,13 @@ public sealed class DoorFormViewModel : IValidatableObject
     [BindNever]
     public IReadOnlyList<OptionItem> InputOptions { get; set; } = [];
 
+    /// <summary>The controller's site and everything inside it.</summary>
+    [BindNever]
+    public IReadOnlyList<AccessControl.Application.Features.Scps.DTOs.ScpLocationOptionDto> LocationOptions { get; set; } = [];
+
+    /// <summary>Generated name for the chosen <see cref="LeadsToId"/>; empty until one is chosen.</summary>
+    public string? Code() => LocationOptions.FirstOrDefault(option => option.Id == LeadsToId)?.NextCode;
+
     public static IEnumerable<SelectListItem> Items(IEnumerable<OptionItem> options) =>
         options.Select(option => new SelectListItem(option.Text, option.Id.ToString()));
 
@@ -169,6 +197,16 @@ public sealed class DoorFormViewModel : IValidatableObject
         if (ExitReaderId is not null && ExitReaderId == EntryReaderId)
         {
             yield return new ValidationResult("Entry and exit readers must be different.", [nameof(ExitReaderId)]);
+        }
+
+        if (FromId is not null && FromId == LeadsToId)
+        {
+            yield return new ValidationResult("Choose a different location: an access point connects two.", [nameof(FromId)]);
+        }
+
+        if (ExitReaderId is not null && ExitMeaning == ExitReaderMeaning.EnteringFrom && FromId == Outside)
+        {
+            yield return new ValidationResult("From is Outside, so the exit reader can only mean leaving.", [nameof(ExitMeaning)]);
         }
 
         if (DoorContactInputId is not null && DoorContactInputId == ExitButtonInputId)

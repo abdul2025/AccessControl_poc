@@ -34,8 +34,17 @@ public sealed class LocationTree
     }
 
     /// <summary>Codes from the site down to this location, e.g. "HQ / A / GF".</summary>
-    public string PathOf(Guid id) =>
-        string.Join(" / ", AncestorsOf(_nodes[id]).Append(_nodes[id]).Select(node => node.Code));
+    public string PathOf(Guid id) => string.Join(" / ", CodesOf(id));
+
+    /// <summary>Codes from the site down to this location.</summary>
+    public IEnumerable<string> CodesOf(Guid id) => AncestorsOf(_nodes[id]).Append(_nodes[id]).Select(node => node.Code);
+
+    /// <summary>Path and name, e.g. "HQ / B1 — Building One".</summary>
+    public string LabelOf(Guid id) => $"{PathOf(id)} — {_nodes[id].Name}";
+
+    public IEnumerable<LocationNode> Nodes => _nodes.Values;
+
+    public IEnumerable<LocationNode> DirectlyInside(Guid id) => _children[id];
 
     /// <summary>Its own level, or the area's for a room that has none.</summary>
     public string? SecurityLevelNameOf(LocationNode node) => node.SecurityLevelName

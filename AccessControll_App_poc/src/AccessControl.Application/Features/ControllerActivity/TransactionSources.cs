@@ -83,6 +83,10 @@ public static class TransactionSources
         _ => string.Create(CultureInfo.InvariantCulture, $"Source type {sourceType}"),
     };
 
+    /// <summary>The source number is an ACR number.</summary>
+    public static bool IsAccessPoint(short sourceType) =>
+        sourceType is Acr or AcrTamper or AcrDoor or AcrRex0 or AcrRex1 or AcrTamperAlternate;
+
     /// <summary>
     /// "Input 12 · 'IN 5' — SIO 1 'SIO 1', input 4". Falls back to the source type and number when there is no published
     /// configuration or the number is not in it.
@@ -108,7 +112,7 @@ public static class TransactionSources
                 return string.Create(CultureInfo.InvariantCulture,
                     $"{plain} · '{output.Output?.Name ?? "?"}' — SIO {output.Sio.Number} '{output.Sio.Name}', relay {output.Number}");
 
-            case Acr or AcrTamper or AcrDoor or AcrRex0 or AcrRex1 or AcrTamperAlternate:
+            case var _ when IsAccessPoint(sourceType):
                 var entry = snapshot.Doors.FirstOrDefault(door => door.Number == sourceNumber);
                 var exit = snapshot.Doors.FirstOrDefault(door => door.ExitAcrNumber == sourceNumber);
                 return entry is not null

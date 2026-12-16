@@ -147,6 +147,13 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
             return Result.Failure(NumberLockedErrorCode, "The SCP number cannot change after the configuration has been published.");
         }
 
+        // Access points and boards point to locations of this site, so the site cannot change under them (spec §3.8 rule 4).
+        if (siteId != SiteId && (_doors.Count > 0 || _sioPanels.Any(panel => panel.InstalledInId is not null)))
+        {
+            return Result.Failure(SiteInUseErrorCode,
+                "The site cannot change while this controller has access points, or boards with an \"Installed in\" location. Remove those first.");
+        }
+
         return Apply(siteId, installedInId, name, scpNumber, connectionMode, serialNumber, ipAddress, port, description);
     }
 
@@ -200,7 +207,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
     /// Adds an external X100 / X200 / X300 on an RS-485 port, with all its points (commands 108 / 109). At most 16 SIOs
     /// per port and 32 per controller; the address is unique on its port.
     /// </summary>
-    public Result AddSio(short number, SioModel model, SioPort port, short address, string name)
+    public Result AddSio(short number, SioModel model, SioPort port, short address, string name, Guid? installedInId)
     {
         if (!HardwareCatalog.IsKnown(model) || model == HardwareCatalog.For(Model).InternalSio)
         {
@@ -244,11 +251,11 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
             return nameCheck;
         }
 
-        _sioPanels.Add(SioPanel.CreateExternal(number, model, port, address, SioPanel.NormalizeName(name)));
+        _sioPanels.Add(SioPanel.CreateExternal(number, model, port, address, SioPanel.NormalizeName(name), installedInId));
         return Result.Success();
     }
 
-    public Result RenameSio(Guid sioId, string name)
+    public Result UpdateSio(Guid sioId, string name, Guid? installedInId)
     {
         if (FindSio(sioId) is not { } panel)
         {
@@ -256,7 +263,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
         }
 
         var nameCheck = CheckSioName(name, excludeSioId: sioId);
-        return nameCheck.IsFailure ? nameCheck : panel.Rename(name);
+        return nameCheck.IsFailure ? nameCheck : panel.Update(name, installedInId);
     }
 
     /// <summary>Removes an external SIO and its points. The built-in SIO is part of the controller and stays.</summary>

@@ -7,7 +7,7 @@
     <div class="modal-header">
         <div>
             <p class="eyebrow">@Model.ScpDisplayName</p>
-            <h2 class="modal-title" id="hardware-form-title">Rename SIO</h2>
+            <h2 class="modal-title" id="hardware-form-title">Edit SIO</h2>
         </div>
         <partial name="_FormCloseButton" />
     </div>
@@ -21,6 +21,17 @@
                 <input asp-for="Name" autocomplete="off" />
                 <span asp-validation-for="Name" class="field-error"></span>
             </div>
+            @if (!Model.IsInternal)
+            {
+                <div class="form-field form-field--full">
+                    <label asp-for="InstalledInId"></label>
+                    <select asp-for="InstalledInId" asp-items="DoorFormViewModel.Items(Model.InstalledInOptions)">
+                        <option value="">Not recorded</option>
+                    </select>
+                    <span class="field-hint">Where a technician finds the board. It has no effect on access.</span>
+                    <span asp-validation-for="InstalledInId" class="field-error"></span>
+                </div>
+            }
         </div>
     </div>
     <div class="modal-footer">

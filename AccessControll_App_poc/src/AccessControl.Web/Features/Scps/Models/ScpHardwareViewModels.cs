@@ -30,13 +30,19 @@ public sealed class AddSioFormViewModel
     [StringLength(SioPanel.NameMaxLength)]
     public string Name { get; set; } = string.Empty;
 
+    [Display(Name = "Installed in (optional)")]
+    public Guid? InstalledInId { get; set; }
+
     public string? RowVersion { get; set; }
 
     [BindNever]
     public string ScpDisplayName { get; set; } = string.Empty;
+
+    [BindNever]
+    public IReadOnlyList<OptionItem> InstalledInOptions { get; set; } = [];
 }
 
-/// <summary>Rename an SIO; model, port and address are fixed once added (remove and re-add to change them).</summary>
+/// <summary>Rename an SIO or change where it is installed; model, port and address are fixed once added (remove and re-add to change them).</summary>
 public sealed class EditSioFormViewModel
 {
     [Required]
@@ -50,6 +56,16 @@ public sealed class EditSioFormViewModel
 
     [BindNever]
     public string HardwareSummary { get; set; } = string.Empty;
+
+    [Display(Name = "Installed in (optional)")]
+    public Guid? InstalledInId { get; set; }
+
+    /// <summary>The built-in board is where the controller is, so it has no choice of its own.</summary>
+    [BindNever]
+    public bool IsInternal { get; set; }
+
+    [BindNever]
+    public IReadOnlyList<OptionItem> InstalledInOptions { get; set; } = [];
 }
 
 /// <summary>Confirmation for removing an external SIO together with its points.</summary>

@@ -36,6 +36,7 @@
         <div class="ws-card__head">
             <div>
                 <h3 id="door-@door.Number-title">@door.Name</h3>
+                <p class="ws-card__sub"><code>@door.EntryCode</code>@if (door.ExitCode is { } exitCode) { <text> · </text><code>@exitCode</code> }</p>
                 <p class="ws-card__sub">
                     @ScpLabels.ToLabel(door.Type) · entry ACR @door.Number@(door.ExitAcrNumber is { } exitAcr ? $" · exit ACR {exitAcr} (paired)" : "") · @ScpLabels.ToLabel(door.AccessMode)@(door.ExitAccessMode is { } exitMode ? $" in, {ScpLabels.ToLabel(exitMode)} out" : "")
                 </p>
@@ -53,6 +54,13 @@
         <div class="ws-grid-2">
             <div class="illus-frame"><partial name="_IlluDoorPlan" model="DoorPlanModel.From(item)" /></div>
             <dl class="ws-facts">
+                <dt>From</dt><dd>@(door.From ?? "Outside")</dd>
+                <dt>Leads to</dt><dd><a asp-controller="Locations" asp-action="Details" asp-route-id="@door.LeadsToId">@door.LeadsTo</a></dd>
+                <dt>Purpose</dt><dd>@ScpLabels.ToLabel(door.Purpose)@(door.CountsForAttendance ? " · counts for attendance" : "")</dd>
+                @if (door.ExitMeaning is { } exitMeaning)
+                {
+                    <dt>Exit badge means</dt><dd>@ScpLabels.ToLabel(exitMeaning)</dd>
+                }
                 <dt>@(door.ExitReaderId is null ? "Reader" : "Entry reader")</dt><dd>@door.EntryReaderName <span class="ws-card__sub">· @item.EntryReaderAt</span></dd>
                 @if (door.ExitReaderId is not null)
                 {

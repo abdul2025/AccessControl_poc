@@ -42,6 +42,14 @@
                 <input asp-for="Name" autocomplete="off" placeholder="e.g. Gate I/O" />
                 <span asp-validation-for="Name" class="field-error"></span>
             </div>
+            <div class="form-field form-field--full">
+                <label asp-for="InstalledInId"></label>
+                <select asp-for="InstalledInId" asp-items="DoorFormViewModel.Items(Model.InstalledInOptions)">
+                    <option value="">Not recorded</option>
+                </select>
+                <span class="field-hint">Where a technician finds the board. It has no effect on access.</span>
+                <span asp-validation-for="InstalledInId" class="field-error"></span>
+            </div>
         </div>
         <p class="field-hint">All of the board's inputs and relays are created automatically; name and configure them afterwards.</p>
     </div>

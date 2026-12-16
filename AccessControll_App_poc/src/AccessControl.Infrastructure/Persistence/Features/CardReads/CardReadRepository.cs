@@ -5,6 +5,7 @@ using AccessControl.Domain.Enums.ControllerCommands;
 using AccessControl.Infrastructure.Persistence.Features.ScpProvisioning;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using AccessControl.Infrastructure.Persistence.Features.Scps;
 
 namespace AccessControl.Infrastructure.Persistence.Features.CardReads;
 
@@ -72,16 +73,8 @@ internal sealed class CardReadRepository(AccessControlDbContext dbContext) : ICa
 
         // The access point each ACR number belongs to now (entry ACR = door number, exit ACR = paired number).
         var scpIds = rows.Select(row => row.Read.ScpId).Distinct().ToList();
-        var doors = await dbContext.Scps
-            .AsNoTracking()
-            .Where(scp => scpIds.Contains(scp.Id))
-            .SelectMany(scp => scp.Doors.Select(door => new { ScpId = scp.Id, door.Number, door.ExitAcrNumber, door.Name }))
-            .ToListAsync(cancellationToken);
-        var accessPoints = doors
-            .Select(door => (Key: (door.ScpId, door.Number), door.Name))
-            .Concat(doors.Where(door => door.ExitAcrNumber is not null)
-                .Select(door => (Key: (door.ScpId, door.ExitAcrNumber!.Value), Name: $"{door.Name} (exit reader)")))
-            .ToDictionary(pair => pair.Key, pair => pair.Name);
+        var accessPoints = (await dbContext.LoadAccessPointLabelsAsync(scpIds, cancellationToken))
+            .ToDictionary(pair => pair.Key, pair => $"{pair.Value.Name}{(pair.Value.IsExit ? " (exit reader)" : "")} · {pair.Value.Code}");
 
         return rows
             .Select(row => new StoredCardReadDto(

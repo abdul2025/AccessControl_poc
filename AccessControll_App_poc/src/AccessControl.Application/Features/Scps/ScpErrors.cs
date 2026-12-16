@@ -44,6 +44,10 @@ public static class ScpErrors
     public const string ReaderTerminal = ScpEntity.ReaderTerminalErrorCode;
     public const string DoorInputMonitored = ScpEntity.DoorInputMonitoredErrorCode;
 
+    public const string SiteInUse = ScpEntity.SiteInUseErrorCode;
+    public const string LeadsToNotInSite = "Scp.LeadsToNotInSite";
+    public const string FromNotInSite = "Scp.FromNotInSite";
+
     public const string VersionNotFound = "Scp.VersionNotFound";
 
     public const string NotFoundMessage = "The controller was not found.";
@@ -53,6 +57,7 @@ public static class ScpErrors
     public const string DuplicateNameMessage = "Another controller on this site already uses this name.";
     public const string SiteNotFoundMessage = "The selected site does not exist.";
     public const string InstalledInNotInSiteMessage = "Choose a location inside the selected site, or leave it empty.";
+    public const string LocationNotInSiteMessage = "Choose a location in the controller's own site.";
     public const string ConcurrencyConflictMessage =
         "This controller was changed by someone else after you opened it. Reload and try again.";
 }

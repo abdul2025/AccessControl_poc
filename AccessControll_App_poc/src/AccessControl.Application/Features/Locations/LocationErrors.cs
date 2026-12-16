@@ -15,6 +15,7 @@ public static class LocationErrors
     public const string DuplicateName = "Location.DuplicateName";
     public const string HasLocations = "Location.HasLocations";
     public const string HasScps = "Location.HasScps";
+    public const string HasAccessPoints = "Location.HasAccessPoints";
     public const string ConcurrencyConflict = "Location.ConcurrencyConflict";
 
     public const string NotFoundMessage = "The location was not found.";
@@ -25,7 +26,8 @@ public static class LocationErrors
     public const string DuplicateCodeMessage = "Another location directly inside the same parent already uses this code.";
     public const string DuplicateNameMessage = "Another location directly inside the same parent already uses this name.";
     public const string HasLocationsMessage = "There are still locations inside this one. Delete them first.";
-    public const string HasScpsMessage = "Controllers still use this location. Move or delete them first.";
+    public const string HasScpsMessage = "Controllers or boards still use this location. Move or delete them first.";
+    public const string HasAccessPointsMessage = "Access points still lead to or from this location. Change or remove them first.";
     public const string ConcurrencyConflictMessage =
         "This location was changed by someone else after you opened it. Reload and try again.";
 }

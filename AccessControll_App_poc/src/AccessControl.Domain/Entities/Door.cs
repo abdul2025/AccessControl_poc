@@ -61,6 +61,25 @@ public sealed class Door : BaseEntity
     /// <summary>Door, gate, turnstile or barrier — display only (UI label "access point"); see <see cref="AccessPointType"/>.</summary>
     public AccessPointType Type { get; private set; } = AccessPointType.Door;
 
+    /// <summary>The location people enter here: a site, building, area or room in the controller's site.</summary>
+    public Guid LeadsToId { get; private set; }
+
+    /// <summary>
+    /// Tells several access points into the same location apart in their generated names (1 is not shown). Kept while
+    /// <see cref="LeadsToId"/> stays; emptied when the controller is deleted, so the number is free again.
+    /// </summary>
+    public short? LeadsToOrder { get; private set; }
+
+    /// <summary>The location people come from; empty = outside.</summary>
+    public Guid? FromId { get; private set; }
+
+    public AccessPointPurpose Purpose { get; private set; }
+
+    /// <summary>Set exactly when <see cref="ExitReaderId"/> is.</summary>
+    public ExitReaderMeaning? ExitMeaning { get; private set; }
+
+    public bool CountsForAttendance { get; private set; }
+
     internal static string NormalizeName(string? name) => (name ?? string.Empty).Trim();
 
     internal static Door CreateEmpty() => new();
@@ -80,7 +99,8 @@ public sealed class Door : BaseEntity
         short heldOpenSeconds,
         DoorAccessMode accessMode,
         DoorAccessMode? exitAccessMode,
-        AccessPointType type)
+        AccessPointType type,
+        DoorPlacement placement)
     {
         var trimmedName = NormalizeName(name);
         if (trimmedName.Length is 0 or > NameMaxLength)
@@ -119,6 +139,32 @@ public sealed class Door : BaseEntity
             return Invalid("Access point type is not valid.");
         }
 
+        if (placement.LeadsToId == Guid.Empty || placement.LeadsToOrder < 1)
+        {
+            return Invalid("Choose the location this access point leads to.");
+        }
+
+        if (placement.FromId == placement.LeadsToId)
+        {
+            return Invalid("An access point connects two different locations.");
+        }
+
+        if (!Enum.IsDefined(placement.Purpose))
+        {
+            return Invalid("Access point purpose is not valid.");
+        }
+
+        var exitMeaning = exitReaderId is null ? (ExitReaderMeaning?)null : placement.ExitMeaning ?? ExitReaderMeaning.Leaving;
+        if (exitMeaning is { } meaning && !Enum.IsDefined(meaning))
+        {
+            return Invalid("Exit reader meaning is not valid.");
+        }
+
+        if (exitMeaning == ExitReaderMeaning.EnteringFrom && placement.FromId is null)
+        {
+            return Invalid("The exit reader can only enter another location when the access point does not come from outside.");
+        }
+
         Number = number;
         Name = trimmedName;
         EntryReaderId = entryReaderId;
@@ -133,6 +179,12 @@ public sealed class Door : BaseEntity
         AccessMode = accessMode;
         ExitAccessMode = effectiveExitMode;
         Type = type;
+        LeadsToId = placement.LeadsToId;
+        LeadsToOrder = placement.LeadsToOrder;
+        FromId = placement.FromId;
+        Purpose = placement.Purpose;
+        ExitMeaning = exitMeaning;
+        CountsForAttendance = placement.CountsForAttendance;
         return Result.Success();
     }
 

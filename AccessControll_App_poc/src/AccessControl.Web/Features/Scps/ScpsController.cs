@@ -299,7 +299,7 @@ public sealed partial class ScpsController(
             or ScpErrors.DuplicateReaderNumber or ScpErrors.DuplicateReaderName
             or ScpErrors.DuplicateDoorNumber or ScpErrors.DuplicateDoorName
             or ScpErrors.ReaderInUse or ScpErrors.PointInUse or ScpErrors.DoorLimit
-            or ScpErrors.ReaderTerminal or ScpErrors.DoorInputMonitored => StatusCodes.Status409Conflict,
+            or ScpErrors.ReaderTerminal or ScpErrors.DoorInputMonitored or ScpErrors.SiteInUse => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status422UnprocessableEntity,
     };
 
@@ -312,7 +312,9 @@ public sealed partial class ScpsController(
             ScpErrors.DuplicateSerial or ScpErrors.SerialLocked => nameof(ScpFormViewModel.SerialNumber),
             ScpErrors.ConnectionModeLocked => nameof(ScpFormViewModel.ConnectionMode),
             ScpErrors.DuplicateName => nameof(ScpFormViewModel.Name),
-            ScpErrors.SiteNotFound => nameof(ScpFormViewModel.SiteId),
+            ScpErrors.SiteNotFound or ScpErrors.SiteInUse => nameof(ScpFormViewModel.SiteId),
+            ScpErrors.LeadsToNotInSite => nameof(DoorFormViewModel.LeadsToId),
+            ScpErrors.FromNotInSite => nameof(DoorFormViewModel.FromId),
             ScpErrors.InstalledInNotInSite => nameof(ScpFormViewModel.InstalledInId),
             ScpErrors.DuplicateSioNumber => nameof(AddSioFormViewModel.Number),
             ScpErrors.DuplicateSioAddress => nameof(AddSioFormViewModel.Address),
