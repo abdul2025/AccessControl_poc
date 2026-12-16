@@ -5,6 +5,9 @@ Signo 40K), then widen each step in round 2. Binding references: `docs/PROJECT_S
 (1105 card record), §7.4–7.6; HID Getting Started ch. 05 (formats → holidays → time zones → access levels → cards);
 SDK §8.7 (1102), §9.2 (3103), 2116, 5304 / 3305, §11.10.4–11.10.7 (card transactions).
 
+> **Changed 2026-12-15** (`PROJECT_SPEC.md` §3.8): parts 2 and 3 are not built as written here. Access levels come from
+> reader groups and a schedule (2026-12-16), and level numbers are allocated **per controller**, not 1–254 system-wide. Part 1 is unchanged.
+
 ## 1. What round 1 delivers
 
 | # | Piece | Users see | Controller gets |

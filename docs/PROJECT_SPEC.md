@@ -1,6 +1,6 @@
 # AccessControll_poc — Project Specification
 
-> **Status:** Draft v0.3 · 2026-11-22 (2026-12-08: VL70LF identified as the HID Amico face-recognition reader; face enrolment added as step 12 — §1.3, §2, §3.2, §3.5, §3.6, §7.7, §10, §11, §12; 2026-11-29: driver settings shown in the Web, §5.3; 2026-11-30: hardware review against the SDK — clearing removed objects §3.7 rule 3a, 308 after 115 §6.1, OSDP Secure Channel linking §7.1, reader terminal rules §7.1, door inputs never monitored §6.4, first outbox command §3.3) — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
+> **Status:** Draft v0.3 · 2026-11-22 (2026-12-16: AAMS requirement document becomes a base reference; access model of reader groups, schedules, access levels and access groups replaces "access rules"; 5,000 levels per controller — §1.1, §1.3, §3.4, §3.6, §3.8, §4, §6.3, §7.5, §7.6, §9, §12, §13; 2026-12-15: location structure, access points between two places, access rules — §3.8 new, §3.4, §3.6, §4, §7.5, §7.6, §9, §12; 2026-12-08: VL70LF identified as the HID Amico face-recognition reader; face enrolment added as step 12 — §1.3, §2, §3.2, §3.5, §3.6, §7.7, §10, §11, §12; 2026-11-29: driver settings shown in the Web, §5.3; 2026-11-30: hardware review against the SDK — clearing removed objects §3.7 rule 3a, 308 after 115 §6.1, OSDP Secure Channel linking §7.1, reader terminal rules §7.1, door inputs never monitored §6.4, first outbox command §3.3) — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
 > **Scope:** Proof of concept — use the HID Aero SDK to **establish** a connection with, **configure**, and **communicate** with an HID Aero **X1100** controller driving a **VL70LF** reader (HID Amico face-recognition reader, §2).
 > This document is the binding reference for all work in this repository. When code and this spec disagree, fix one of them explicitly — never silently.
 
@@ -15,6 +15,8 @@ This POC is the hardware-integration foundation for the **VMS & ACS** programme 
 - HID hardware is **retained**; NERA builds the integration **via the SDK** (replacing manual work in Access360 / IDCube).
 - Rollout starts at one SANS site, then remaining SANS sites, then SACA and NERA → many controllers at remote sites talking to one central host.
 - SANS supplies in/out readers, one controller and sample cards for the initial integration test.
+
+**Base requirement reference (2026-12-16, user):** `HID Doc/Extracted/AAMS_Development_Requirement_Specification_Phase1.docx`, an almost final draft. It describes the whole product (access, attendance, visitors, integrations); being listed here does not move its features into the POC scope (§1.3). So far only its access levels and permissions have been checked against our design (§3.8).
 
 Requirements from the workshops that this POC must prove are technically achievable:
 
@@ -40,7 +42,7 @@ Requirements from the workshops that this POC must prove are technically achieva
 
 ### 1.3 Out of scope (for this POC)
 
-Visitor management, attendance rules, ERP/Fusion/TeamSmart/Yaqeen/Elm integrations, IDCube migration, mobile credentials, bench testing of SIO expansion boards (X100/X200/X300 — they can be configured in the MVC since step 3a and are compiled like the internal SIO, but no board is on the bench; 2026-12-06), anti-passback, elevator control, OSDP file transfer (reader firmware update).
+Visitor management, attendance rules, ERP/Fusion/TeamSmart/Yaqeen/Elm integrations, IDCube migration, mobile credentials, bench testing of SIO expansion boards (X100/X200/X300 — they can be configured in the MVC since step 3a and are compiled like the internal SIO, but no board is on the bench; 2026-12-06), anti-passback (required by the AAMS document, so a later stage with its own design; §12 item 33), elevator control, OSDP file transfer (reader firmware update).
 
 **Face recognition is in scope** (decided 2026-12-08) as build step 12 (§3.6, §7.7): faces enrolled on the VL70LF, matched by the reader, access decided by the controller on the person's card number. Mobile credentials stay out of scope.
 
@@ -166,8 +168,8 @@ Dependency rules (in addition to code-style §1):
 AccessControl.Domain/
   Common/Entities/                 BaseEntity, AuditableEntity, IHasDisplayName        (shared kernel)
   Common/Results/                  Result, Result<T>
-  Entities/                        Site, Controller, Door (+ Reader child), CardFormat, Schedule (+ ScheduleInterval),
-                                   Holiday, AccessLevel (+ AccessLevelDoor), Cardholder, Credential,
+  Entities/                        Site (→ Organization, Location, SecurityLevel in L1, §3.8), Controller, Door (+ Reader child), CardFormat, Schedule (+ ScheduleInterval),
+                                   Holiday, ReaderGroup, AccessLevel, AccessGroup (§3.8), Cardholder, Credential,
                                    AccessEvent, ControllerCommand
   Enums/{Feature}/                 ControllerStatus, ConnectionMode, ReaderInterface (Osdp/Wiegand), DoorMode,
                                    CredentialStatus, CommandStatus, CommandKind, AccessEventKind …
@@ -221,7 +223,7 @@ AccessControl.Web/
 
 **Naming (decided 2026-11-23):** the HID controller is called **`Scp`** in code — entity `Scp`, feature folder `Scps`, MVC `ScpsController`, route `/Scps`, related types `SioPanel`, `ScpConfigVersion`, `PendingScp`, `ScpSyncStatus`. It matches the SDK vocabulary (`nSCPId`, SCP number) and avoids clashing with MVC's `Controller`. **UI labels say "Controller"** ("New controller", "Controller: Main gate"). Where this spec says *Controller* / *Controllers* for the entity or table, read `Scp` / `Scps`.
 
-**Naming (decided 2026-11-30): "Access point" in the UI, `Door` in code.** What the controller models as an ACR (command 115) is labelled **access point** everywhere in the Web (the SDK's own term in `ap_status`, 9:x); the entity, table and code stay `Door` / `Doors`. Each access point has a display-only **Type** — Door, Gate, Turnstile, Barrier (`Doors.Type`, migration `AddAccessPointType`, existing rows = Door). The type changes wording and drawings only: it is not in the published snapshot and never changes a command. The sensor keeps its standard name **door contact** (SDK door status monitor).
+**Naming (decided 2026-11-30): "Access point" in the UI, `Door` in code.** What the controller models as an ACR (command 115) is labelled **access point** everywhere in the Web (the SDK's own term in `ap_status`, 9:x); the entity, table and code stay `Door` / `Doors`. Each access point has a display-only **Type** — Door, Gate, Turnstile, Barrier (`Doors.Type`, migration `AddAccessPointType`, existing rows = Door). Today the type changes wording and drawings only: it is not in the published snapshot and changes no command. **Corrected 2026-12-15:** HID does have a setting for turnstiles (115 `access_cfg` 3, SDK §8.2). When turnstile support is built (§3.8 rule 8), the type becomes part of the snapshot. *Barrier* stays in the code but vehicle barriers are out of scope. The sensor keeps its standard name **door contact** (SDK door status monitor).
 
 ### 3.5 Rules
 
@@ -251,9 +253,11 @@ Each step is finished across all layers and builds cleanly before the next (code
 | 4c-fix | **Hardware review against the SDK** ✅ code (2026-11-30), bench pending: compiler clears objects removed since any earlier version (§3.7 rule 3a) and ends the download with 308 per ACR (§6.1); Secure Channel adds "no discover" and the Readers view queues **Link reader** (308 mode 29 / 30) through the new `ControllerCommands` outbox + Gateway `CommandDispatchService` (§7.1); reader terminal rules and OSDP keypad flag (§7.1); door inputs never monitored (§6.4). Migration `AddControllerCommands` applied (recompiles all versions). | removals reach the controller; mode changes take effect; Secure Channel readers can be paired | §3.7, §6, §7.1 |
 | 4e | **IP Server connections** ✅ code (2026-12-14), bench pending: the Gateway connects to IP Server records (12 / 1013 / pre-connect 1116 / 1107 / 1105 / 207 at start, before the IP Client listener; 10 s re-sync with 208 / 015 / 014 on delete or change), identifies the answering controller by record + serial (first serial pinned when the record has none; migration `AddReportedSerialNumber`), then the same acceptance and apply engine as IP Client. For taking over controllers installed as IP Server. Plan: `docs/plans/step-4e-ip-server-connections.md` | both connection modes in one Gateway | §5.0, §5.4 |
 | 5 | **Card formats** (+ raw 3:1 capture view to discover VL70LF format) — **5-thin ✅ code (2026-12-03), bench pending** (the 4c apply engine now sends published versions): system-wide `CardFormats` (number 0–7, HID presets H10301 / H10304 / H10302 or custom layout) in every controller's snapshot → compiler sends 1102 after 308 and sets every ACR's `cd_format` bitmap; removed numbers → 1102 function_id 0. Gateway `CardReadRecorder` stores card transactions (3:x / 5:x / 6:x families) in `CardReads`; Web **Card reads** page (live, raw bits decoded with presets and defined formats → "Add as card format"). Migration `AddCardFormatsAndCardReads` applied. Plan: `docs/plans/step-5-8-card-thin-slice.md` | 1102 | §7.4 |
-| 6 | **Schedules & Holidays** | 1104 / 3103 | §7.5 |
-| 7 | **Access levels** | 2116 | §7.5 |
-| 8 | **Cardholders & Credentials** | 8304 / 3305, suspend / activate / replace | §7.6 |
+| L1 | **Places** — structure approved 2026-12-15, **build on hold** (user) | Organizations, place tree (site, building, area, room), city, security levels; the existing site moves in and keeps its ID; controllers get *installed in* | §3.8 |
+| L2 | **Access points between places** — after L1 | Leads to / From, meaning of the exit reader, purpose, attendance flag, generated names, emergency exit without reader | §3.8 |
+| 6 | **Schedules & Holidays** (stage L3) | 1104 / 3103, including Ramadan hours | §7.5 |
+| 7 | **Reader groups and access levels** (stage L3) | created by administrators, with change history and their own permission → 2116 per controller; 1107 `nAlvl` 5,000; route check, preview | §3.8, §6.3, §7.5 |
+| 8 | **Cardholders & Credentials** (stage L4) | 8304 / 3305 / 1220, suspend / activate / replace, access groups, assignments (validity, how granted), 124 for dated levels, 32-level check, exceptions, area owners, pending state per controller | §3.8, §7.6 |
 | 9 | **Access events** (live list, filters) — **9a part 1 ✅ code (2026-12-07), bench pending:** controller activity log (`docs/plans/step-9a-part1-controller-activity-log.md`): every transaction in `ControllerTransactions` (type, code, serial, source, the type's fields as JSON; unique per controller + serial + time) and every other driver reply plus the Gateway's own notes in `DriverMessages` (connection, ID report, acceptance, command status / NAK / unanswered, transaction log status, serial gap, status replies, driver start / stop); written by one batched background writer in the Gateway (reply loop never waits for SQL); `/ControllerActivity` page (two tabs, filters, live page 1), *Latest driver messages* on the Gateway driver page, links from the workspace Live status; driver debug file in Development. Part 2 (classification, alarms, Events page): `docs/plans/step-9a-events-and-alarms.md` | granted/denied, door alarms | §8.2 |
 | 10 | **Door commands** (unlock, mode, LED) | 311 / 308 / 315 via outbox | §8.4 |
 | 11 | Bench checklist | POC sign-off | §11 |
@@ -309,6 +313,42 @@ MVC (user)                                  DB                                  
 
 **Web access (later):** the MVC will be used only by administrators and authorized technicians, with configuration and publish pages restricted to specific people. The design is deferred; pages are built so a server-side authorization check can be added per controller/action without restructuring.
 
+### 3.8 Places, access points and access levels
+
+Structure approved by the user on 2026-12-15, access model (rules 7–7e) on 2026-12-16; **not built yet (on hold)**.
+Cases, examples and the check against the workshop minutes and the AAMS requirement document: `docs/plans/location-structure-and-access-points.md`.
+
+**Places:** Organization → Site → Building → Area → Room. They exist only in our database; a controller never receives
+a place.
+
+| Level | Parent | Fields besides code and name |
+|---|---|---|
+| Organization (SANS, NERA, SACA) | — | |
+| Site | Organization | city, owners |
+| Building | Site | owners |
+| Area (floor, wing, department, yard) | Building, Site, or another area (one level deep) | security level, owners |
+| Room | Area or Building | security level, owners |
+
+A place can have one or more **area owners** (added in L4, because they are people).
+
+| # | Rule |
+|---|---|
+| 1 | **Levels can be skipped, never reordered.** City is a field of the site; a floor is an area. A code is unique inside its parent. A place that is in use cannot be deleted. |
+| 2 | **Storage:** `Organizations`, plus one `Locations` table (level, parent, code, name) for site, building, area and room, so an access point or reader group needs one link to "a place". |
+| 3 | **Security levels are data** (`SecurityLevels`: code, name, rank, review period, owner approval). They start as General and Restricted and take the SMS values later. Every new area or room must be given one. |
+| 4 | **An access point links two places:** *From* (or Outside) and *Leads to* (required). It is not a child of a room. Its places are in the same site as its controller; buildings may differ. |
+| 5 | **Exit reader meaning:** *Leaving* (default) or *Entering the other place*, where the reader needs access to the place it leads into. |
+| 6 | **A controller belongs to a site**, with an optional *installed in* place that has no effect on access. |
+| 7 | **Access model — four parts created by administrators** (2026-12-16; replaces "access rule"). **Reader group** = name, site, description and access points. **Schedule** = days, hours, holidays; enabled or disabled. **Access level** = one or more reader groups + one schedule. **Access group** = several access levels, given by job role and site. A single access level can also be given directly to a person. Groups are not nested. Administrators never see HID level numbers. |
+| 7a | **Access points of a reader group** = a list of: entrances of a place, a place with everything inside up to a chosen security level, or single access points. Nothing opens by default. Higher security levels are never included silently. The exit reader (*Leaving*) is open at all times to people with the access level. Changes that open doors to more people are previewed. Personal exceptions override access levels and have a reason and an end date. A **security level** describes a place; an **access level** describes who may enter and when. |
+| 7b | **Sites and permissions.** A reader group belongs to one site. An access level may combine reader groups of different sites, but only a central administrator can create or change it. These pages have their own permission; sign-in and administrator rights by site are needed before real use. |
+| 7c | **History.** Reader groups and access levels record who changed them and when. Each assignment to a person records its validity dates and how it was granted (role, request, temporary). |
+| 7d | **At most 32 access levels per card on each controller.** The software refuses the 33rd. |
+| 7e | **Temporary access.** Visitors and contractors: the card's own activation / deactivation dates. Employees: a dated level (2116 + 124), shared by everyone with the same access level and period, because each different period uses another level number on the controller. |
+| 8 | **Entrance types:** doors, gates, emergency exits without a reader (L2); schedule-unlocked doors (L3); turnstiles once model and wiring are known. **Excluded:** elevators, vehicle barriers, outdoor readers. Reader-only points and airlocks: not planned now. |
+| 9 | **Card numbers are unique in one installation**, because a controller finds a card by its number alone. SANS and NERA confirmed no duplicates (user, 2026-12-15). SACA may be isolated (§12 item 27). |
+| 10 | **Removed access at an offline controller keeps working until it reconnects.** The software shows the change as pending. |
+
 ---
 
 ## 4. Identifier plan
@@ -325,7 +365,7 @@ MVC (user)                                  DB                                  
 | ACR numbers | Door number = entry ACR; a door with an exit reader gets a second, **paired** ACR (`Doors.ExitAcrNumber`, lowest free number, stable while the exit reader stays) | SDK §8.1.3 paired readers: entry ACR `access_cfg` 1 controls the door; exit ACR `access_cfg` 2, strike/door/REX −1. Doors + exit ACRs ≤ 64. |
 | Card format 0..7 | Defined per actual card bit-layout | Max **8 formats per ACR** (`cd_format` bitmap). |
 | Timezone 1 | 24×7 | Timezone 0 is reserved ("none"). |
-| Access level 1.. | Host-allocated | Access level 0 = none. |
+| Access level 1.. | Host-allocated **per controller** (2026-12-15) | Access level 0 = none. Level 1 on two controllers can mean different things; 5,000 per controller (1107, §6.3), 32 per card per controller (1105). |
 
 ---
 
@@ -559,7 +599,7 @@ Sending 109 first with `enable` off and again after 115 with `enable` on avoids 
 | nSio | 32 | |
 | nMp / nCp | 615 / 388 | X1100 max |
 | nAcr | 64 | X1100 max |
-| nAlvl | 255 | |
+| nAlvl | **5000** (decided 2026-12-16; the code still sends **255** until L3 is built) | HID maximum 32,000. Dated levels use extra numbers (§3.8 rule 7e). Must be changed before rollout: later it needs a reset (§3.7 rule 4a) |
 | nTrgr / nProc | 1000 / 1000 | |
 | gmt_offset | **-10800** | UTC+3 |
 | nDstID | 0 | no DST |
@@ -578,6 +618,14 @@ Sending 109 first with `enable` off and again after 115 with `enable` on avoids 
 | Use limit | yes | visitor cards (later) |
 | Host response timeout | 5 s | |
 | Exception list | yes | |
+
+**Controller memory (2026-12-16).** HID's sample ID reports (Getting Started ch. 03, X1100A and X1100C) show `ram_size`
+16,777,216 bytes (16 MB), the memory available for the card database (SDK §11.13.1), and `ram_free` 5,577,216 with
+100,000 cards reserved, i.e. 112 bytes per card. By the SDK §10.2 formula our 1105 layout takes 72 bytes per card with
+`nAlvl` 255 and 104 with 5,000 (above 256 levels, each of the 32 level slots takes 2 bytes). Adding the 8 bytes seen in
+the samples (**our estimate**, not documented by HID), 100,000 cards need about 8.0 MB or 11.2 MB. The 5,000 levels
+themselves may take another 0.3–0.6 MB (our estimate), so they should fit with about 5 MB free. Bench: §12 item 34. The **controller page will show** total and free memory from the ID
+report (not built yet).
 
 ### 6.4 Hardware objects (POC)
 
@@ -734,11 +782,22 @@ Max 8 formats per ACR; each facility code is a separate format.
 ### 7.5 Schedules and access levels
 
 - **1104** holidays (type mask), **3103** time zones (1–12 intervals, day mask includes holiday bits), **2116** access levels (`tz[acr]` = timezone, 0 = no access).
+- **From access level to controller (2026-12-15, names updated 2026-12-16):** the Gateway turns each access level (§3.8)
+  into one 2116 level on every controller that has a door in its reader groups: entry ACR = the schedule's time zone,
+  exit ACR (*Leaving*) = TZ 1, other ACRs = 0. Reader groups and access groups are never sent.
+  Temporary access for employees uses its own level with a date range (**124**; §3.8 rule 7e). HID's temporary level is not used: 1105 does
+  not reserve it (`bUpgradeDate` 0) and adding it needs a controller reset.
+- **Order:** giving access = time zones → levels → cards. Removing access = cards → levels.
+- Ramadan = a holiday entry of its own type with its own hours. A shift over midnight = two intervals.
 - POC: TZ 1 = 24×7; AL 1 = ACR 0 + ACR 1 on TZ 1.
 
 ### 7.6 Credentials
 
 - **8304** add/update card (requires firmware ≥ 1.30.0 and driver ≥ 4.7.1.32; otherwise 5304). Fields follow the 1105 layout.
+- A card goes only to controllers where the person has at least one door, with that controller's level numbers: those
+  of the person's access groups, direct access levels and dated levels, at most 32 (§3.8 rule 7d).
+- Visitors and contractors: the approved period is the card's activation / deactivation date (§3.8 rule 7e).
+- **1220** personal exception per card: ACR + time zone, 0 = blocked; overrides levels. Already reserved in 1105.
 - **3305** delete card, **1709** read card record, **3323** use limit, **343** card cleanup.
 - Suspension = clear active flag or set deactivation time; replacement = new issue code (one active card per employee — MoM).
 - A **face** (§7.7) is an extra way to present a person's card, not a separate credential: it is enrolled against the person's card number and is suspended, replaced and deleted together with that card.
@@ -833,7 +892,7 @@ Unknown types are persisted raw and logged, never dropped. ✅ 2026-12-07: all 3
 
 **Development database:** local SQL Server default instance (`localhost`, MSSQLSERVER), Windows Authentication, database **`AccessControl_poc`**. Connection string key `ConnectionStrings:AccessControl`, supplied via user-secrets in Web and Gateway — never committed. (User decision, overrides the standards' "SQL Server in a container" default.)
 
-Minimum tables for the POC: `Sites` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `GatewayDriverStates` ✅ (Gateway-written: driver start values, heartbeat, §5.3), `ScpHardwareStates` ✅ (Gateway-written: last 404 / 407 status per SIO, input, relay, reader, door; step 4c), `ControllerTransactions` ✅ and `DriverMessages` ✅ (Gateway-written, append-only activity log, step 9a part 1, migration `AddControllerActivityLog`), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Schedules`, `Holidays`, `AccessLevels`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` ✅ (outbox: intent = kind + ACR + target name, status Pending/Sent/Succeeded/Failed, session driver ID + tag, failure reason, requested by / at; migration `AddControllerCommands`, which also recompiled every version and un-monitored door inputs; first kind = OSDP reader linking, 2026-11-30). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
+Minimum tables for the POC: `Sites` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `GatewayDriverStates` ✅ (Gateway-written: driver start values, heartbeat, §5.3), `ScpHardwareStates` ✅ (Gateway-written: last 404 / 407 status per SIO, input, relay, reader, door; step 4c), `ControllerTransactions` ✅ and `DriverMessages` ✅ (Gateway-written, append-only activity log, step 9a part 1, migration `AddControllerActivityLog`), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Organizations`, `Locations` (takes over `Sites`), `SecurityLevels`, `Schedules`, `Holidays`, `ReaderGroups`, `AccessLevels`, `AccessGroups`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` ✅ (outbox: intent = kind + ACR + target name, status Pending/Sent/Succeeded/Failed, session driver ID + tag, failure reason, requested by / at; migration `AddControllerCommands`, which also recompiled every version and un-monitored door inputs; first kind = OSDP reader linking, 2026-11-30). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
 
 ---
 
@@ -906,6 +965,15 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | 23 | **Transaction recovery and retention** (open, step 9a part 1): (a) SDK §11.2 / §11.8 — 303 can restart reporting from a given transaction index; is that index the transaction serial? Until known the Gateway keeps 303 −2 and records a *Serial gap* problem row when serials jump; decide after item 22 (6). (b) `ControllerTransactions` / `DriverMessages` only grow (status replies and OK command statuses are frequent); retention / purge rule to decide | Bench; retention: us |
 | 17 | Bench-confirm **mixed mode** (low risk — SDK §5.3.2 shows both channel types in one driver): one IP Client and one IP Server X1100 on the same Gateway at the same time, both accepted and reporting events; a pending controller receives an ID from the cmd 19 range. Since step 4e also: the IP Server checks in `docs/plans/step-4e-ip-server-connections.md` §4 (pre-connect 1107 answer while offline, redial after unplug, readdress / delete while running, SCP number free for IP Client after 015, serial mismatch), and *Connect IP Server controller*: the ID report arrives without a pre-connect 1107 / 1105 and the controller is released afterwards. Seen 2026-12-15 with driver 4.7.1.41: the pre-connect 1107 / 1105 of an IP Server record are not queued while it is offline (post error 2); they are sent again after the ID report | NERA on receipt |
 | 19 | **Which controller model arrives: X1100 or X1100C** (added 2026-12-02). The POC targets the X1100 (internal SIO model **196**, hardware ID 217, product/device ID 3; `HardwareCatalog`). The **X1100C** (install guide PLT-08293 A.4, Aug 2026) has the same I/O and capacity (4 readers, 7 inputs, 4 relays; 64 readers / 615 inputs / 388 outputs; 32 IO modules) and the same DIP switches 1–3, plus **DIP 4 ON = "reports and functions like an X1100"** for host software not updated for the X1100C line. HID's documents disagree on its identity: the Getting Started guide's real ID report shows an X1100C as device ID **4**, hardware ID **109** (AES132 crypto), whereas SDK PLT-04238 B.5 does not list hardware ID 109 and gives product ID 4 to the **X1050C** (§11.25; internal SIO model 197). On receipt: (a) note the model on the label; (b) for an X1100C, first try **DIP 4 ON** (X1100 mode) so the POC's model 196 assumptions hold; (c) record the first ID report (device ID, hardware ID, firmware) with DIP 4 OFF and ON, and the model the internal SIO reports in its 404 status, and whether 109 with model 196 is accepted; (d) decide whether to support native X1100C mode (catalog entry + ID mapping) or require DIP 4. Do not assume device 3 / hardware 217 in code. Also not in scope: **X1050C** (single door, 1 reader port / 2 inputs / 2 relays, PoE, no IO module ports; "contact HID sales for availability") | NERA on receipt; decision (d): us |
+| 27 | **SACA isolation** (2026-12-15): SACA "could be isolated" — its own installation (database and Gateway), or an organization in the shared one? If shared, its card numbers must not repeat SANS or NERA numbers (§3.8 rule 9). Does not block L1–L4 for SANS and NERA | User / SACA |
+| 28 | **SMS access levels:** final names, number and review periods (§3.8 rule 3). General and Restricted until then | SANS |
+| 29 | **Existing entrances at the first site** (doors, gates, turnstiles), and turnstile model and wiring — later stage | SANS |
+| 30 | Is a **reader-only point** needed (attendance, guard tour, assembly point)? Recommendation: not now | User / SANS |
+| 31 | Bench-verify: (a) an ACR without reader and lock as an emergency exit; (b) 124 date range on a level; (c) 1220 exception, and whether it survives a new 8304 for the same card | NERA |
+| 32 | **Meaning of *access group*** in the AAMS requirement document, which names it without defining it. Assumed: several access levels given by job role (§3.8 rule 7) | SANS |
+| 33 | **Anti-passback** (later stage): the AAMS document sets soft / hard per reader group, but HID sets it per reader (115 `apb_mode`). Which mode applies when a reader is in two groups with different modes? It also works only within one controller | SANS; design: us |
+| 34 | Bench-verify **memory**: `ram_size` / `ram_free` in the ID report of our X1100 with `nAlvl` 5,000 and 100,000 cards, before rollout (§6.3) | NERA on receipt |
+| 35 | **AAMS document, delivery schedule:** Requirements (31 Dec 2026) end after Development (17 Aug 2026) and UAT (30 Sep 2026); correct before it is final | SANS |
 
 ---
 
@@ -922,6 +990,8 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | X1100 wiring / DIP / LEDs | `HID Doc/Extracted/Docs/Docs/Installation-Guides/PLT-04233…X1100…pdf`, `PLT-08293…X1100C…pdf` |
 | C# sample (structure-based) | `HID Doc/Extracted/Code Samples/Code Samples/hidaerosamplecs_1_0_0_2/` |
 | C# sample (console, OSDP reader) | `HID Doc/Extracted/Code Samples/Code Samples/aerochat1_4_15/` (`OsdpReader.cs`, `Description.cs`, `StatusResponses.cs`) |
+| Product requirements (AAMS Phase 1, near-final draft; base reference) | `HID Doc/Extracted/AAMS_Development_Requirement_Specification_Phase1.docx` |
+| Places, access points, access levels | `docs/plans/location-structure-and-access-points.md` |
 | Workshop decisions | `HID Doc/Extracted/MoM_Access_Visitor_Workshop_2026-11-12.docx`, `MoM_Attendance_Workshop_2026-11-11.docx` |
 | House code style | `.claude/skills/code-style/SKILL.md` |
 | SDK DLLs used by the build | `AccessControll_App_poc/lib/HIDAero/<sdk-version>/` |
