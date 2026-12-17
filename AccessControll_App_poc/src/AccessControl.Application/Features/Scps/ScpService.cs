@@ -163,7 +163,8 @@ public sealed class ScpService(
             controller.IpAddress,
             controller.Port,
             dto.Description,
-            ScpAllocation.GmtOffsetSecondsFromUtcHours(dto.UtcOffsetHours));
+            ScpAllocation.GmtOffsetSecondsFromUtcHours(dto.UtcOffsetHours),
+            dto.PinDigits);
 
         if (created.IsFailure)
         {

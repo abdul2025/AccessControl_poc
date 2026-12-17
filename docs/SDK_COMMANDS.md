@@ -335,7 +335,7 @@ Declares a relay. Mode 0 = normal while online, no change while offline.
 
 | Interface | dt_fmt | keypad_mode | led_drive_mode | osdp_flags |
 |---|---|---|---|---|
-| **OSDP** (VL70LF target) | 1 | 0 | 7 | baud code + address × 32 + 128 if Secure Channel |
+| **OSDP** | 1 | 0 | 7 | baud code + address × 32 + 128 if Secure Channel |
 | **Wiegand** (fallback) | 1 | 2 with keypad, else 0 | 1 | 0 |
 
 OSDP baud codes: 9600 = 1 · 19200 = 2 · 38400 = 3 · 115200 = 4 · 57600 = 5 · 230400 = 6.
@@ -422,7 +422,7 @@ Same publish → compile → apply pipeline, appended after 115 in the command l
 
 | Cmd | Name | What it carries | Step |
 |---|---|---|---|
-| **1102** | Card Format | Bit layout of a badge (length, facility code, card number, parity). Up to 8 formats per ACR (`cd_format` bitmap). The VL70LF format is discovered from raw 3:1 events first. | 5 |
+| **1102** | Card Format | Bit layout of a badge (length, facility code, card number, parity). Up to 8 formats per ACR (`cd_format` bitmap). A new card's format is discovered from raw 3:1 events first. | 5 |
 | **1104** | Holiday | Holiday dates and their type mask | 6 |
 | **3103** | Time Zone | Up to 12 intervals with day masks (holiday bits included). Time zone 0 = none, 1 = 24×7 | 6 |
 | **2116** | Access Level | Per ACR the time zone that applies (0 = no access). A paired door needs **both** its ACRs | 7 |

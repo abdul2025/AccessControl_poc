@@ -78,7 +78,7 @@ public sealed record SimulatedCard
 
         if (cardNumber is < 0 or > MaxCardNumber)
         {
-            return Invalid($"The card number is 0 to {MaxCardNumber} (the card record stores 4 bytes).");
+            return Invalid($"The card number is 0 to {MaxCardNumber} (the largest this system supports).");
         }
 
         if (issueCode is < 0 or > MaxIssueCode)

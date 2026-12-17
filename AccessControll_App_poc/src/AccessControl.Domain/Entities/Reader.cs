@@ -6,13 +6,12 @@ namespace AccessControl.Domain.Entities;
 
 /// <summary>
 /// A card reader on one of an SIO's reader slots (command 112). Part of the <see cref="Scp"/> aggregate; created and
-/// changed only through it. Interface settings are entered, not guessed: the VL70LF's interface is open item 1.
+/// changed only through it. Interface settings are entered, not guessed.
 /// </summary>
 public sealed class Reader : BaseEntity
 {
     public const int NameMaxLength = 100;
     public const int DescriptionMaxLength = 500;
-    public const ReaderModel DefaultModel = ReaderModel.VL70LF;
     public const short MaxOsdpAddress = 3;   // osdp_flags bits 5-6 (SDK §6.7)
 
     private Reader()
@@ -36,10 +35,18 @@ public sealed class Reader : BaseEntity
     public bool SecureChannel { get; private set; }
 
     /// <summary>
-    /// The reader has a keypad, so PIN modes can work at it. Wiegand: sets command 112 keypad_mode (HID 4-bit format).
+    /// The reader has a keypad, so PIN modes can work at it. Follows the model (<see cref="KeypadOf"/>). Wiegand: sets command 112 keypad_mode (HID 4-bit format).
     /// OSDP: keys arrive over OSDP and 112 is unchanged; the flag only feeds the access point checks.
     /// </summary>
     public bool HasKeypad { get; private set; }
+
+    /// <summary>Whether a model has a keypad; null when the model does not say (older records), so the user states it.</summary>
+    public static bool? KeypadOf(ReaderModel model) => model switch
+    {
+        ReaderModel.Signo20 or ReaderModel.Signo40 => false,
+        ReaderModel.Signo20K or ReaderModel.Signo40K or ReaderModel.Signo40T => true,
+        _ => null,
+    };
 
     internal static string NormalizeName(string? name) => (name ?? string.Empty).Trim();
 
@@ -129,7 +136,7 @@ public sealed class Reader : BaseEntity
         OsdpAddress = osdpAddress;
         OsdpBaudRate = osdpBaudRate;
         SecureChannel = secureChannel;
-        HasKeypad = hasKeypad;
+        HasKeypad = KeypadOf(model) ?? hasKeypad;
         return Result.Success();
     }
 

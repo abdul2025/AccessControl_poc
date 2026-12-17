@@ -25,7 +25,7 @@ public sealed partial class ControllerAcceptance(AeroCommandWriter writer, ILogg
             (AeroCommand.ScpDeviceSpecification,
                 ControllerSessionCommands.DeviceSpecification(driverScpId, allocation.Transactions, allocation.GmtOffsetSeconds)),
             (AeroCommand.AccessDatabaseSpecification,
-                ControllerSessionCommands.AccessDatabaseSpecification(driverScpId, allocation.Cards, allocation.AccessLevelsPerCard)),
+                ControllerSessionCommands.AccessDatabaseSpecification(driverScpId, allocation.Cards, allocation.AccessLevelsPerCard, allocation.EffectivePinDigits)),
             (AeroCommand.DaylightSavingTimeConfiguration, ControllerSessionCommands.NoDaylightSaving(driverScpId)),
             (AeroCommand.TimeSet, ControllerSessionCommands.TimeSet(driverScpId)),
         ];

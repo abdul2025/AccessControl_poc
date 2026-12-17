@@ -209,12 +209,18 @@ public static class ScpLabels
     public static string ToLabel(ReaderModel model) => model switch
     {
         ReaderModel.VL70LF => "HID VL70LF",
-        ReaderModel.Signo => "HID Signo",
+        ReaderModel.Signo => "HID Signo (model not set)",
+        ReaderModel.Signo20 => "HID Signo 20",
+        ReaderModel.Signo40 => "HID Signo 40",
+        ReaderModel.Signo20K => "HID Signo 20K (keypad)",
+        ReaderModel.Signo40K => "HID Signo 40K (keypad)",
+        ReaderModel.Signo40T => "HID Signo 40T (mechanical keypad)",
         _ => model.ToString(),
     };
 
-    public static IEnumerable<SelectListItem> ReaderModelOptions() =>
-        Enum.GetValues<ReaderModel>().Select(value => new SelectListItem(ToLabel(value), value.ToString()));
+    /// <summary>Older models are listed only for a reader that already has one, so saving keeps its model.</summary>
+    public static IEnumerable<SelectListItem> ReaderModelOptions(ReaderModel? current) =>
+        Enum.GetValues<ReaderModel>().Where(value => value is not (ReaderModel.VL70LF or ReaderModel.Signo) || value == current).Select(value => new SelectListItem(ToLabel(value), value.ToString()));
 
     public static IEnumerable<SelectListItem> ReaderInterfaceOptions() =>
         Enum.GetValues<ReaderInterface>().Select(value => new SelectListItem(ToLabel(value), value.ToString()));

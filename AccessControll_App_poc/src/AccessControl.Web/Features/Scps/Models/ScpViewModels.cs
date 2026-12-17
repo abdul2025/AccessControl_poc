@@ -3,6 +3,7 @@ using System.Globalization;
 using AccessControl.Application.Common.Paging;
 using AccessControl.Application.Features.PendingScps.DTOs;
 using AccessControl.Application.Features.Scps.DTOs;
+using AccessControl.Domain.Entities;
 using AccessControl.Domain.Enums.Scps;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
@@ -12,7 +13,7 @@ using ScpEntity = AccessControl.Domain.Entities.Scp;
 namespace AccessControl.Web.Features.Scps.Models;
 
 /// <summary>
-/// Create and edit share this form. Model and time zone are set only on create (allocation is fixed at creation,
+/// Create and edit share this form. Model, time zone and PIN length are set only on create (allocation is fixed at creation,
 /// spec §3.7 rule 4a). Display-only values are [BindNever] and reloaded by the controller on every render.
 /// </summary>
 public sealed class ScpFormViewModel : IValidatableObject
@@ -60,6 +61,11 @@ public sealed class ScpFormViewModel : IValidatableObject
     [Range(-12, 14)]
     [Display(Name = "Time zone (UTC offset, hours)")]
     public double? UtcOffsetHours { get; set; } = DefaultUtcOffsetHours;
+
+    [Required(ErrorMessage = "PIN length is required.")]
+    [Range(ScpAllocation.MinPinDigits, ScpAllocation.MaxPinDigits, ErrorMessage = "PIN length must be between {1} and {2} digits.")]
+    [Display(Name = "PIN length (maximum digits)")]
+    public short? PinDigits { get; set; } = ScpAllocation.DefaultPinDigits;
 
     /// <summary>Base64 row version captured when the edit form was loaded.</summary>
     public string? RowVersion { get; set; }

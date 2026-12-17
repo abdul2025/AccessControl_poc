@@ -41,7 +41,7 @@ public sealed record WiegandLayout(
 
         if (CardNumberLength is < 1 or > MaxCardNumberBits)
         {
-            return $"The card number must be 1 to {MaxCardNumberBits} bits (the card record stores 4 bytes).";
+            return $"The card number must be 1 to {MaxCardNumberBits} bits (the longest this system supports).";
         }
 
         if (FacilityLength is < 0 or > MaxFacilityBits)

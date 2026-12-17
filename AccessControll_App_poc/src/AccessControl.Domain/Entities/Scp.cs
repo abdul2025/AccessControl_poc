@@ -101,7 +101,8 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
         string? ipAddress,
         int? port,
         string? description,
-        int gmtOffsetSeconds)
+        int gmtOffsetSeconds,
+        short pinDigits)
     {
         if (!HardwareCatalog.IsKnown(model))
         {
@@ -113,10 +114,16 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
             return Result<Scp>.Failure(ValidationErrorCode, "Time zone offset must be between UTC-12 and UTC+14 in 15-minute steps.");
         }
 
+        if (!ScpAllocation.IsValidPinDigits(pinDigits))
+        {
+            return Result<Scp>.Failure(ValidationErrorCode,
+                $"PIN length must be between {ScpAllocation.MinPinDigits} and {ScpAllocation.MaxPinDigits} digits.");
+        }
+
         var scp = new Scp
         {
             Model = model,
-            Allocation = ScpAllocation.Default with { GmtOffsetSeconds = gmtOffsetSeconds },
+            Allocation = ScpAllocation.Default with { GmtOffsetSeconds = gmtOffsetSeconds, PinDigits = pinDigits },
         };
 
         var applied = scp.Apply(siteId, installedInId, name, scpNumber, connectionMode, serialNumber, ipAddress, port, description);

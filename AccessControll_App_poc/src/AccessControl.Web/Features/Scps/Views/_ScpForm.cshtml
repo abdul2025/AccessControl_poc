@@ -171,9 +171,15 @@
                 <span id="utc-hint" class="field-hint">Controller local time zone. Saudi Arabia: 3 (UTC+03:00, no daylight saving).</span>
                 <span asp-validation-for="UtcOffsetHours" class="field-error"></span>
             </div>
+            <div class="form-field">
+                <label asp-for="PinDigits"></label>
+                <input asp-for="PinDigits" type="number" min="@ScpAllocation.MinPinDigits" max="@ScpAllocation.MaxPinDigits" aria-describedby="pin-digits-hint" />
+                <span id="pin-digits-hint" class="field-hint">The longest PIN people can use at keypad readers. Use the same length on every controller. <strong>You can't change it later</strong> without resetting the controller, which erases its cards.</span>
+                <span asp-validation-for="PinDigits" class="field-error"></span>
+            </div>
         </div>
         <p class="field-hint">
-            Event buffer 60,000 · cards 100,000 · 32 access levels per card (spec defaults, fixed at creation).
+            Event buffer 60,000 · cards 100,000 · 32 access levels per card (fixed values).
         </p>
     }
 </details>

@@ -83,7 +83,8 @@ internal sealed class ScpProvisioningRepository(AccessControlDbContext dbContext
                     scp.Allocation.Transactions,
                     scp.Allocation.Cards,
                     scp.Allocation.AccessLevelsPerCard,
-                    scp.Allocation.GmtOffsetSeconds)))
+                    scp.Allocation.GmtOffsetSeconds,
+                    scp.Allocation.PinDigits)))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<PendingScp?> GetPendingBySerialAsync(int serialNumber, CancellationToken cancellationToken) =>
@@ -120,7 +121,8 @@ internal sealed class ScpProvisioningRepository(AccessControlDbContext dbContext
                     scp.Allocation.Transactions,
                     scp.Allocation.Cards,
                     scp.Allocation.AccessLevelsPerCard,
-                    scp.Allocation.GmtOffsetSeconds)))
+                    scp.Allocation.GmtOffsetSeconds,
+                    scp.Allocation.PinDigits)))
             .ToListAsync(cancellationToken);
 
     public Task<IpServerIdentityDto?> GetIpServerIdentityAsync(Guid scpId, CancellationToken cancellationToken) =>
@@ -137,7 +139,8 @@ internal sealed class ScpProvisioningRepository(AccessControlDbContext dbContext
                         scp.Allocation.Transactions,
                         scp.Allocation.Cards,
                         scp.Allocation.AccessLevelsPerCard,
-                        scp.Allocation.GmtOffsetSeconds)),
+                        scp.Allocation.GmtOffsetSeconds,
+                        scp.Allocation.PinDigits)),
                 scp.SerialNumber,
                 dbContext.Set<ScpConnectionStateRecord>()
                     .Where(state => state.ScpId == scp.Id)

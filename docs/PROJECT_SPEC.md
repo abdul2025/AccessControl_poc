@@ -1,7 +1,7 @@
 # AccessControll_poc — Project Specification
 
-> **Status:** Draft v0.3 · 2026-11-22 (2026-12-16: AAMS requirement document becomes a base reference; access model of reader groups, schedules, access levels and access groups replaces "access rules"; 5,000 levels per controller — §1.1, §1.3, §3.4, §3.6, §3.8, §4, §6.3, §7.5, §7.6, §9, §12, §13; 2026-12-15: location structure, access points between two places, access rules — §3.8 new, §3.4, §3.6, §4, §7.5, §7.6, §9, §12; 2026-12-08: VL70LF identified as the HID Amico face-recognition reader; face enrolment added as step 12 — §1.3, §2, §3.2, §3.5, §3.6, §7.7, §10, §11, §12; 2026-11-29: driver settings shown in the Web, §5.3; 2026-11-30: hardware review against the SDK — clearing removed objects §3.7 rule 3a, 308 after 115 §6.1, OSDP Secure Channel linking §7.1, reader terminal rules §7.1, door inputs never monitored §6.4, first outbox command §3.3) — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
-> **Scope:** Proof of concept — use the HID Aero SDK to **establish** a connection with, **configure**, and **communicate** with an HID Aero **X1100** controller driving a **VL70LF** reader (HID Amico face-recognition reader, §2).
+> **Status:** Draft v0.3 · 2026-11-22 (2026-12-17: the VL70LF and face recognition are out of this phase, details moved to [parked/VL70LF.md](parked/VL70LF.md) — §1.3, §2, §3, §7, §10, §11, §12; both OSDP and Wiegand required — §7.1; 2026-12-16: AAMS requirement document becomes a base reference; access model of reader groups, schedules, access levels and access groups replaces "access rules"; 5,000 levels per controller — §1.1, §1.3, §3.4, §3.6, §3.8, §4, §6.3, §7.5, §7.6, §9, §12, §13; 2026-12-15: location structure, access points between two places, access rules — §3.8 new, §3.4, §3.6, §4, §7.5, §7.6, §9, §12; 2026-12-08: VL70LF identified as the HID Amico face-recognition reader; face enrolment added as step 12 — §1.3, §2, §3.2, §3.5, §3.6, §7.7, §10, §11, §12; 2026-11-29: driver settings shown in the Web, §5.3; 2026-11-30: hardware review against the SDK — clearing removed objects §3.7 rule 3a, 308 after 115 §6.1, OSDP Secure Channel linking §7.1, reader terminal rules §7.1, door inputs never monitored §6.4, first outbox command §3.3) — v0.2 adds SDK terminology, .NET 10 compatibility results (§2.1–2.2) and the solution structure (§3); v0.3 adds hardware configuration via MVC with desired state + publish (§3.7) and the revised build order (§3.6); v0.4 = review against HID SDK spec §3.3, 3.6, 5.3, 5.9–5.15, 11.8, 14.4, 14.7–14.11 (verify-then-reload via RMS, reset rule, IP Client ID assignment, 1116-before-302, IP Client cType values, nTransactions ≥ 60000)
+> **Scope:** Proof of concept — use the HID Aero SDK to **establish** a connection with, **configure**, and **communicate** with an HID Aero **X1100** controller driving **HID Signo** card readers over OSDP or Wiegand (§2, §7.1).
 > This document is the binding reference for all work in this repository. When code and this spec disagree, fix one of them explicitly — never silently.
 
 ---
@@ -35,8 +35,8 @@ Requirements from the workshops that this POC must prove are technically achieva
 ### 1.2 POC goals (definition of done)
 
 1. Host application connects to the X1100 and receives Comm Status + ID Report.
-2. Host fully configures the controller from scratch (system, SCP, cardholder DB, time, SIO, I/O, VL70LF reader, ACR, formats, schedules, access levels).
-3. A card presented to the VL70LF produces a **granted** transaction for an enrolled card and a **denied** transaction for an unknown card, both received and persisted by the host.
+2. Host fully configures the controller from scratch (system, SCP, cardholder DB, time, SIO, I/O, card readers, ACR, formats, schedules, access levels).
+3. A card presented to a reader produces a **granted** transaction for an enrolled card and a **denied** transaction for an unknown card, both received and persisted by the host.
 4. Host can remotely unlock the door (311), drive the reader LED/buzzer, and read live status (401/404/407).
 5. Host survives controller reboot and network loss: reconnects, re-sends required allocation commands, and collects buffered transactions without loss or duplication.
 
@@ -44,7 +44,7 @@ Requirements from the workshops that this POC must prove are technically achieva
 
 Visitor management, attendance rules, ERP/Fusion/TeamSmart/Yaqeen/Elm integrations, IDCube migration, mobile credentials, bench testing of SIO expansion boards (X100/X200/X300 — they can be configured in the MVC since step 3a and are compiled like the internal SIO, but no board is on the bench; 2026-12-06), anti-passback (required by the AAMS document, so a later stage with its own design; §12 item 33), elevator control, OSDP file transfer (reader firmware update).
 
-**Face recognition is in scope** (decided 2026-12-08) as build step 12 (§3.6, §7.7): faces enrolled on the VL70LF, matched by the reader, access decided by the controller on the person's card number. Mobile credentials stay out of scope.
+**The VL70LF reader and face recognition are out of this phase** (user, 2026-12-17; they were in scope from 2026-12-08). Nothing in the active work depends on them. What is known, the design and the open questions are kept in [parked/VL70LF.md](parked/VL70LF.md).
 
 ---
 
@@ -53,7 +53,7 @@ Visitor management, attendance rules, ERP/Fusion/TeamSmart/Yaqeen/Elm integratio
 | Item | Value | Notes |
 |---|---|---|
 | Controller (SCP) | HID Aero **X1100** (X1100A / X1100C) | Internal SIO: 2 reader ports, 7 inputs, 4 outputs (SIO model **196**). Max per SCP: 64 readers/doors, 615 inputs, 388 outputs. |
-| Reader | **VL70LF** (model list in the MVC: **VL70LF**, **HID Signo** — `ReaderModel`, 2026-11-26; Signo is the only reader the HID Aero installation guides show, for both OSDP and Wiegand wiring) | **Identified 2026-12-08:** the VL70LF is the **HID Amico 7" biometric face-recognition reader** (part VL70LF-000-0000; 3.5" sibling VL35LF; North American launch July 2026). Not in the HID Aero document set; described by HID user guide **PLT-07752** and the Amico datasheet. Documented: **OSDP v2** on one RS-485 port (shared with the External Access Module) with a setting that allows only a secure OSDP channel, native Wiegand, **power 12 V DC 2 A or PoE 802.3af (802.3at compatible)** — 600 mA @ 12 V idle, 1 A max (HID datasheet PLT-08083, corrected 2026-12-09; the earlier "PoE only" came from the reseller page); not powered from the X1100 reader port, so only RS-485 A/B + ground run to it, never the port's +12 V; one native **10/100 Ethernet** port (REST API, enrolment — not the controller link). Bench: TP-Link TL-PoE160S injector (802.3af/at), laptop → LAN IN, PoE OUT → reader, solid-copper Cat5e/Cat6 T568B (the injector's 28 AWG patch cable only for short runs); use one power source, not adapter and PoE together. Its **own face database** (50,000 faces; 100,000 licensed), a **REST API** offered by HID to partner software, cards (Seos, iCLASS, MIFARE, DESFire, Prox), PIN, QR, HID Mobile Access. Spec keeps **OSDP over RS-485** as the target, Wiegand as fallback. **Unconfirmed:** that it works with Aero, and what it sends on a face match (§12 items 1, 24). Sources: [PLT-07752 user guide](https://www.assaabloy.com/tw/zh-tw/content-fragments/products/biometric-facial-recognition-readers/hid-amico-biometric-facial-recognition-readers/product-assets/PLT-07752%20A.2%20-%20HID%20Amico%20Biometric%20Readers%20VL35LF%20and%20VL70LF%20User%20Guide.pdf), [datasheet](https://www.assaabloy.com/tw/zh-tw/content-fragments/products/biometric-facial-recognition-readers/hid-amico-biometric-facial-recognition-readers/product-assets/pacs-amico-facial-recognition-reader-ds-en_1.pdf), [launch, SecurityInfoWatch 2026-07-16](https://www.securityinfowatch.com/access-identity/access-control/product/55391362/hid-global-hid-expands-biometric-access-portfolio-with-north-american-launch-of-amico-facial-recognition-readers); power, Ethernet and OSDP v2.2 from the datasheet (read 2026-12-09); capacities from a reseller page ([CSPL](https://csplsoftware.com/hid-amico-technical-specifications.php), lower confidence). |
+| Reader | **HID Signo 20, 40, 20K, 40K, 40T** (user, 2026-12-17) | On sale at HID, with OSDP and Wiegand. 20K and 40K have a keypad, 40T a mechanical one; the software sets *has a keypad* from the model (`Reader.KeypadOf`). The connection is chosen per reader (§7.1). Readers saved earlier as plain *Signo* keep that until someone chooses the exact model. The VL70LF is parked (§1.3). |
 | Driver (native) | `HIDAeroNet64.dll` | **In use: 4.7.1.41** (`lib/HIDAero/4.7.1.41/`). Target: 4.8.1.3 from `HID Doc/Extracted/Driver/Driver/HID_aero_4_8_1_3.zip` — every file in it is password-protected (§12). |
 | .NET wrapper | `HIDAeroWrap64.dll` | **In use: 4.7.1.32**, targets **netstandard 2.0**. Namespace `HID.Aero.ScpdNet.Wrapper`. Driver and wrapper ship together as one SDK package, named after the driver version (here **4.7.1.41**; build setting `AeroSdkVersion`). Since 2026-12-08 the Gateway reports the package, both file versions and the loaded paths at every driver start (`GatewayDriverStates.Sdk*`, migration `AddDriverSdkVersions`); the Gateway driver page shows them under "Configuration", with a warning when the running driver differs from the package. |
 | Host OS / arch | **Windows x64 only** | Driver is a native Windows DLL. Every project that loads it must target `x64`, and the DLLs must sit next to the executable (Copy to Output Directory). |
@@ -132,9 +132,8 @@ AccessControll_poc/                  repository root
   AccessControl.Application/         -> Domain
   AccessControl.Infrastructure/      -> Application, Domain      EF Core, SQL Server, auditing (portable, AnyCPU)
   AccessControl.Infrastructure.Aero/ -> Application, Domain      ONLY project that references HIDAeroWrap64 (x64)
-  AccessControl.Infrastructure.Amico/ -> Application, Domain     VL70LF (HID Amico) REST client — planned, step 12; not created yet
   AccessControl.Web/                 -> Application, Infrastructure                 MVC admin + monitoring UI
-  AccessControl.Gateway/             -> Application, Infrastructure, Infrastructure.Aero (+ Infrastructure.Amico from step 12)
+  AccessControl.Gateway/             -> Application, Infrastructure, Infrastructure.Aero
                                         Worker Service, x64, runs as Windows Service
 ```
 
@@ -142,7 +141,6 @@ Dependency rules (in addition to code-style §1):
 - `Web` **must not** reference `Infrastructure.Aero` → it never loads the driver and can run anywhere.
 - `Application` defines hardware ports; it never sees Aero types, command numbers or `CC_*` structures.
 - `Api` host is **not** built for the POC; add it later for ERP / IDM / visitor integrations (code-style Api rules apply).
-- **Readers with their own database (VL70LF, step 12):** the Gateway is the only host that talks to them, because it sits on the same network as the controllers and readers. Web writes intent ("enrol face of person X", "remove person X") to the existing `ControllerCommands` outbox, as for controller commands; the Gateway sends it to every VL70LF through `Infrastructure.Amico`. `Application` defines the reader port; it never sees Amico API types.
 
 ### 3.3 Runtime flow
 
@@ -236,7 +234,6 @@ AccessControl.Web/
 7. **Time.** Controller timestamps are **UTC epoch seconds**. Store as `DateTimeOffset …AtUtc`; convert for display only. Use `TimeProvider` in host code.
 8. Native-DLL failures (DllNotFound, BadImageFormat) must fail fast at startup with a clear message (x86/x64 mismatch is the usual cause).
 9. Only `AccessControl.Infrastructure.Aero` references the wrapper; only `AccessControl.Gateway` loads it. Exactly one Gateway instance per controller estate (it owns TCP 3001).
-10. Only `AccessControl.Infrastructure.Amico` calls the VL70LF REST API; only `AccessControl.Gateway` loads it (step 12). Face photos never travel through the controller or the driver.
 
 ### 3.6 Build order
 
@@ -252,7 +249,7 @@ Each step is finished across all layers and builds cleanly before the next (code
 | 4c-UX | **Hardware workspace** ✅ code (2026-11-30), bench pending: `/Scps/{id}/Hardware` with views System map · I/O boards · Readers · Doors · Enclosure & power · Inputs & relays · Review & publish · Live status; board / reader / DIP / door-plan drawings generated from `HardwareCatalog` (terminal labels and facts from the install guides, each with its source); point roles derived with the compiler's 113/114/115 rules (`PointRoles`); draft-vs-published diff; non-blocking checks; bulk enclosure monitoring; policy `HardwareConfiguration` on `ScpsController` (allows all until sign-in exists). **Live status:** the Gateway's `HardwareStatusService` sends **404** (SIO: `com_status`, `ct_stat`, `pw_stat`, `ip_stat` / `op_stat` / `rdr_stat`) and **407** (ACR: mode, `door_status`, `ap_status`, `strk_status`) every 30 s to accepted online controllers and after 2:x / 7:x / 9:x transactions → `ScpHardwareStates` (Gateway-written; migration `AddHardwareStatus` applied). Codes read per SDK TypeSioComm / TypeCoS / reader-tamper / TypeCoSDoor tables. Details page now links to the workspace. Note: external boards accept DIP addresses 0-31 (install guides); **2026-12-02:** `SioPanel.MaxRs485Address` raised to 31, 16 boards per port (SDK §6.2 / §6.3; see §6.4). Plan: `docs/plans/step-4c-hardware-workspace-ux.md` | hardware built, reviewed and monitored in one place | §3.7, §8.3 |
 | 4c-fix | **Hardware review against the SDK** ✅ code (2026-11-30), bench pending: compiler clears objects removed since any earlier version (§3.7 rule 3a) and ends the download with 308 per ACR (§6.1); Secure Channel adds "no discover" and the Readers view queues **Link reader** (308 mode 29 / 30) through the new `ControllerCommands` outbox + Gateway `CommandDispatchService` (§7.1); reader terminal rules and OSDP keypad flag (§7.1); door inputs never monitored (§6.4). Migration `AddControllerCommands` applied (recompiles all versions). | removals reach the controller; mode changes take effect; Secure Channel readers can be paired | §3.7, §6, §7.1 |
 | 4e | **IP Server connections** ✅ code (2026-12-14), bench pending: the Gateway connects to IP Server records (12 / 1013 / pre-connect 1116 / 1107 / 1105 / 207 at start, before the IP Client listener; 10 s re-sync with 208 / 015 / 014 on delete or change), identifies the answering controller by record + serial (first serial pinned when the record has none; migration `AddReportedSerialNumber`), then the same acceptance and apply engine as IP Client. For taking over controllers installed as IP Server. Plan: `docs/plans/step-4e-ip-server-connections.md` | both connection modes in one Gateway | §5.0, §5.4 |
-| 5 | **Card formats** (+ raw 3:1 capture view to discover VL70LF format) — **5-thin ✅ code (2026-12-03), bench pending** (the 4c apply engine now sends published versions): system-wide `CardFormats` (number 0–7, HID presets H10301 / H10304 / H10302 or custom layout) in every controller's snapshot → compiler sends 1102 after 308 and sets every ACR's `cd_format` bitmap; removed numbers → 1102 function_id 0. Gateway `CardReadRecorder` stores card transactions (3:x / 5:x / 6:x families) in `CardReads`; Web **Card reads** page (live, raw bits decoded with presets and defined formats → "Add as card format"). Migration `AddCardFormatsAndCardReads` applied. Plan: `docs/plans/step-5-8-card-thin-slice.md` | 1102 | §7.4 |
+| 5 | **Card formats** (+ raw 3:1 capture view to discover a card's format) — **5-thin ✅ code (2026-12-03), bench pending** (the 4c apply engine now sends published versions): system-wide `CardFormats` (number 0–7, HID presets H10301 / H10304 / H10302 or custom layout) in every controller's snapshot → compiler sends 1102 after 308 and sets every ACR's `cd_format` bitmap; removed numbers → 1102 function_id 0. Gateway `CardReadRecorder` stores card transactions (3:x / 5:x / 6:x families) in `CardReads`; Web **Card reads** page (live, raw bits decoded with presets and defined formats → "Add as card format"). Migration `AddCardFormatsAndCardReads` applied. Plan: `docs/plans/step-5-8-card-thin-slice.md` | 1102 | §7.4 |
 | L1 | **Locations** ✅ (2026-12-16; features `Organizations`, `Cities`, `Locations`, `SecurityLevels` → UI menu "Organizations"; migrations `AddLocationStructure`, `AddCities`) | Organizations, place tree (site, building, area, room), city list, security levels; the existing site moves in and keeps its ID; controllers get *installed in* | §3.8 |
 | L2 | **Access points between places** — **L2a ✅ (2026-12-16)**: locations, purpose, exit reader meaning, attendance, generated names, *installed in* for boards (migration `AddAccessPointLocations`). **L2b next**: emergency exit without reader, strike mode, extended time, reader enabled, 254 s maximum | Leads to / From, meaning of the exit reader, purpose, attendance flag, generated names, emergency exit without reader | §3.8 |
 | 6 | **Schedules & Holidays** (stage L3) | 1104 / 3103, including Ramadan hours | §7.5 |
@@ -261,7 +258,7 @@ Each step is finished across all layers and builds cleanly before the next (code
 | 9 | **Access events** (live list, filters) — **9a part 1 ✅ code (2026-12-07), bench pending:** controller activity log (`docs/plans/step-9a-part1-controller-activity-log.md`): every transaction in `ControllerTransactions` (type, code, serial, source, the type's fields as JSON; unique per controller + serial + time) and every other driver reply plus the Gateway's own notes in `DriverMessages` (connection, ID report, acceptance, command status / NAK / unanswered, transaction log status, serial gap, status replies, driver start / stop); written by one batched background writer in the Gateway (reply loop never waits for SQL); `/ControllerActivity` page (two tabs, filters, live page 1), *Latest driver messages* on the Gateway driver page, links from the workspace Live status; driver debug file in Development. Part 2 (classification, alarms, Events page): `docs/plans/step-9a-events-and-alarms.md` | granted/denied, door alarms | §8.2 |
 | 10 | **Door commands** (unlock, mode, LED) | 311 / 308 / 315 via outbox | §8.4 |
 | 11 | Bench checklist | POC sign-off | §11 |
-| 12 | **Face enrolment (VL70LF)** — added 2026-12-08, **not started**: needs step 8 (a face is linked to the person's card number) and the answers to §12 items 24–26. Delivers: photo capture / upload with recorded consent, `Infrastructure.Amico` REST client, Gateway sync of people + faces to every VL70LF through the outbox, enrolment status per person and reader, removal on suspend / delete, reader health. The detailed plan (`docs/plans/step-12-face-enrolment-vl70lf.md`) is written once the VL70LF REST API documentation is available — not before | faces recognised at the VL70LF, decided by the X1100 | §7.7 |
+| 12 | **Face enrolment** — **parked 2026-12-17**, not in this phase | — | [parked/VL70LF.md](parked/VL70LF.md) |
 
 Steps 2–10 each touch Web + Application + Infrastructure; steps 1, 4–8, 10 also add command builders in Infrastructure.Aero. Steps 5–7 use the same publish pattern as step 4.
 
@@ -279,7 +276,7 @@ MVC (user)                                  DB                                  
 2. Controller "Main gate", SCP 1,       ─►  Controller (ScpNumber 1, X1100, IpClient,
    X1100, IP Client (serial left empty)      Serial null, Status NotPublished)
                                              + SIO 0 (internal, model 196) auto-created
-3. Name I/O, add VL70LF reader, door 1  ─►  SIO / Inputs / Outputs / Readers / Doors
+3. Name I/O, add the reader, door 1     ─►  SIO / Inputs / Outputs / Readers / Doors
 4. "Publish configuration"              ─►  ConfigVersion 1 (who, when) → Pending
                                                                           ◄─ X1100 connects (ID report, serial 2001843)
                                             PendingScp (serial, model,       unknown serial → not accepted
@@ -365,7 +362,7 @@ A place can have one or more **area owners** (added in L4, because they are peop
 | MSP1 driver 0 | port **3** (internal) | X1100 internal SIO. |
 | MSP1 driver 1 / 2 | port **1** / **2** (RS-485) | Reserved for X100/X200/X300 later (16 SIOs each). |
 | SIO 0 | X1100 internal, model **196** | 7 inputs, 4 outputs, 2 reader ports (configure 4 reader slots as in guide). |
-| Reader 0 / 1 on SIO 0 | VL70LF **IN** / VL70LF **OUT** | Reader ports 1/2 on the board. |
+| Reader 0 / 1 on SIO 0 | Reader **IN** / reader **OUT** | Reader ports 1/2 on the board. |
 | ACR numbers | Door number = entry ACR; a door with an exit reader gets a second, **paired** ACR (`Doors.ExitAcrNumber`, lowest free number, stable while the exit reader stays) | SDK §8.1.3 paired readers: entry ACR `access_cfg` 1 controls the door; exit ACR `access_cfg` 2, strike/door/REX −1. Doors + exit ACRs ≤ 64. |
 | Card format 0..7 | Defined per actual card bit-layout | Max **8 formats per ACR** (`cd_format` bitmap). |
 | Timezone 1 | 24×7 | Timezone 0 is reserved ("none"). |
@@ -396,7 +393,7 @@ security, host IP for IP Client, port 3001 → Accept → Apply Settings, Reboot
 |---|---|---|
 | Getting on the **Available controllers** list | **Yes, automatic.** Every commissioned controller calls in and sends its ID report (serial, model, firmware, MAC, programmed SCP ID). An unknown serial is listed under **Available controllers** and **not** accepted; the driver drops it after ~15 s and it keeps calling back, so the list shows *last seen* (§3.7 rule 4). | **No.** The controller only waits; neither the SDK nor HID's tools offer a network scan. Since 2026-12-15 the user enters the IP and port on the **Available controllers** card (*Connect IP Server controller*); only a `PendingScps` row is added. The Gateway connects to read the ID report (§5.4), then disconnects. |
 | Linking | *Create controller from this* (serial pre-filled) or *Link to an existing controller* (serial written into the record) → **318** = record's SCP number → accepted on the next call-in → configured from the published version | *Create controller* from the row (serial, address filled in) → the Gateway connects to the record (§5.4); a serial mismatch is reported, not accepted. *Link to existing* is IP Client only |
-| Before linking | Only identity is known. SIOs / readers cannot be read (404 / 407 need an accepted controller, and 404 reports configured SIOs). After linking, 404 / 407 (milestone 4d) show what actually answered — SIOs online, the VL70LF's OSDP identity — to check the configuration against the hardware. Whether 404 also reveals **unconfigured** external SIOs: bench check, not relied on. | same |
+| Before linking | Only identity is known. SIOs / readers cannot be read (404 / 407 need an accepted controller, and 404 reports configured SIOs). After linking, 404 / 407 (milestone 4d) show what actually answered — SIOs online, an OSDP reader's identity — to check the configuration against the hardware. Whether 404 also reveals **unconfigured** external SIOs: bench check, not relied on. | same |
 
 **Both modes in one Gateway — supported.** Evidence:
 
@@ -616,7 +613,7 @@ Sending 109 first with `enable` off and again after 115 with `enable` on avoids 
 |---|---|---|
 | nCards | 100000 | Verify against record size with HID Card Size Calculator (`HID Doc/Extracted/Tools/Tools/hidaerocardsizecalculator_1_0_0_6`) |
 | nAlvl (per card) | **32** | Removes IDCube's 8-groups-per-card limit |
-| Card number bytes / PIN digits | 4 / 4 (encoded `nPinDigits` = 68) | Revisit once VL70LF credential length is known (§12) |
+| `nPinDigits` | 64 + PIN length (default 4 → **68**) | Card ID size code 4 = **64-bit** card number (SDK §10.3.3; corrected 2026-12-17, this row said 4 bytes). **PIN length** is the longest PIN a card can have: 4–15 digits, chosen on *Add controller* (Advanced — memory allocation) and fixed afterwards, because changing it needs a reset (301) that erases the cards (§3.7 rule 4a). Use one length on all controllers. Our own software still limits card numbers to 32 bits (`WiegandLayout`), to be reviewed with the SANS cards (§12 item 4). Duress PIN: HID's default, see §7.6 |
 | Issue code | yes | lost-card replacement |
 | Activation / deactivation date | 2 (date + time) | handover activation, expiry, suspension |
 | Use limit | yes | visitor cards (later) |
@@ -625,9 +622,9 @@ Sending 109 first with `enable` off and again after 115 with `enable` on avoids 
 
 **Controller memory (2026-12-16).** HID's sample ID reports (Getting Started ch. 03, X1100A and X1100C) show `ram_size`
 16,777,216 bytes (16 MB), the memory available for the card database (SDK §11.13.1), and `ram_free` 5,577,216 with
-100,000 cards reserved, i.e. 112 bytes per card. By the SDK §10.2 formula our 1105 layout takes 72 bytes per card with
-`nAlvl` 255 and 104 with 5,000 (above 256 levels, each of the 32 level slots takes 2 bytes). Adding the 8 bytes seen in
-the samples (**our estimate**, not documented by HID), 100,000 cards need about 8.0 MB or 11.2 MB. The 5,000 levels
+100,000 cards reserved, i.e. 112 bytes per card. By the SDK §10.2 formula our 1105 layout takes 76 bytes per card with
+`nAlvl` 255 and 108 with 5,000 (above 256 levels, each of the 32 level slots takes 2 bytes). Adding the 8 bytes seen in
+the samples (**our estimate**, not documented by HID), 100,000 cards need about 8.4 MB or 11.6 MB (corrected 2026-12-17 for the 64-bit card number; a PIN above 4 digits adds at most 6 bytes before rounding). The 5,000 levels
 themselves may take another 0.3–0.6 MB (our estimate), so they should fit with about 5 MB free. Bench: §12 item 34. The **controller page will show** total and free memory from the ID
 report (not built yet).
 
@@ -690,23 +687,38 @@ the compiler skips such inputs (113), matching the workspace's point roles (`Poi
 
 ---
 
-## 7. VL70LF reader and door
+## 7. Readers and doors
 
 ### 7.1 Reader specification — Command 112
 
-**Target (OSDP):**
+**Both connections are required: OSDP and Wiegand (user, 2026-12-17).** Wiegand is not a fallback. Each reader has its own
+choice, and one controller can have both kinds. Every change to readers, access points, card formats, status or commands
+must work for both, be checked against the SDK documents for both, and be tested on the bench with both.
+
+| | OSDP | Wiegand |
+|---|---|---|
+| 112 LED mode | 7 | 1 |
+| 112 keypad mode | 0: keys arrive over OSDP | 2 (HID 4-bit) with a keypad, otherwise 0. The SDK has other keypad formats (§6.7); they are not offered |
+| 112 `osdp_flags` | speed, address, Secure Channel | 0 |
+| Readers per terminal | two, with different addresses and the same speed | one |
+| Encryption | Secure Channel, then Link reader | none |
+| Switching a published reader | to OSDP: the normal 112 | to Wiegand: the compiler first sends 112 with LED mode **10** (clear OSDP), then the Wiegand 112 (bench: open item 18c) |
+
+The reader **model** is never sent: 112 has no field for it. It only decides whether the reader has a keypad.
+
+**OSDP:**
 
 | Field | Value | Meaning |
 |---|---|---|
 | dt_fmt | 1 | Not used for OSDP; HID's OSDP sample (`aero_config_files/04_four_osdp_readers.ini`) sets 1 = D1/D0, so we do too |
-| keypad_mode | 0 | Set per VL70LF keypad support |
+| keypad_mode | 0 | Keys arrive over OSDP |
 | led_drive_mode | **7** (`IDRDR_L_OSDP`) | Enable OSDP device interface |
 | osdp_flags | bits 0–2 baud, bit 3 no-discover, bit 4 tracing, bits 5–6 address, bit 7 Secure Channel | `0` = defaults (9600 baud, address 0) |
 
 ```
-# VL70LF IN on SIO 0 reader 0, OSDP, 9600, address 0 (what the compiler sends: dt_fmt 1, baud code always explicit)
+# Reader IN on SIO 0 reader 0, OSDP, 9600, address 0 (what the compiler sends: dt_fmt 1, baud code always explicit)
 112 0 <scp> 0 0 1 0 7 1 0
-# VL70LF OUT on SIO 0 reader 1, OSDP, 9600, address 1, Secure Channel → 1 + (1<<5) + 0x08 + 0x80 = 169
+# Reader OUT on SIO 0 reader 1, OSDP, 9600, address 1, Secure Channel → 1 + (1<<5) + 0x08 + 0x80 = 169
 112 0 <scp> 0 1 1 0 7 169 0
 ```
 
@@ -726,15 +738,18 @@ are a second OSDP device on the same terminals. The domain (`ReaderTerminals`) r
 a Wiegand reader sharing a terminal with any other reader; two OSDP readers on one terminal with the same address or
 different speeds (one RS-485 line). The workspace flags older data that breaks these rules.
 
-**Keypad:** *Reader has a keypad* is kept for OSDP readers too. It changes 112 only for Wiegand (`keypad_mode` 2);
-for OSDP it only tells the access point checks that a PIN mode can work there.
+**Keypad:** set from the reader model (§2), for OSDP readers too. It changes 112 only for Wiegand (`keypad_mode` 2);
+for OSDP it only tells the access point checks that a PIN mode can work there. HID's ordering guide (PLT-02630, 2021)
+gives 4-bit as the standard keypad output; check readers ordered with a special configuration. Bench: PIN entry on a
+20K / 40K / 40T over both connections.
 
-**Fallback (Wiegand):** `112 0 <scp> 0 0 1 <keypad> 1 0` (`dt_fmt` 1, LED mode 1 bicolor).
+**Wiegand:** `112 0 <scp> 0 0 1 <keypad> 1 0 0` (`dt_fmt` 1, LED mode 1 bicolor, `osdp_flags` 0). The reader's output must match a
+card format (1102); the layouts come from the SANS sample cards (open item 4).
 
 ### 7.2 LED / buzzer
 
 - **122** reader LED/buzzer function specs, **315** reader LED mode, **325** temporary LED control (e.g. visitor feedback).
-- **337** OSDP passthrough for VL70LF-specific OSDP commands if needed.
+- **337** OSDP passthrough for reader-specific OSDP commands if needed.
 
 ### 7.3 ACR — Command 115 (door)
 
@@ -749,13 +764,13 @@ for OSDP it only tells the access point checks that a PIN mode can work there.
 | **dc_held** | **150–300** | Door-held-open alert 5–10 min (MoM). SDK §8.2: unit is **2 seconds** (1–32767); the UI stores seconds and the compiler sends seconds ÷ 2. |
 | rex0 | SIO 0 input 1 | |
 | cd_format | bitmap of defined formats | |
-| default_mode | 5 card only (POC) | 8 = card or PIN if VL70LF has keypad. Mode after a warm start only — the download follows 115 with **308** = same mode (§6.1) |
+| default_mode | 5 card only (POC) | 8 = card or PIN if the reader has a keypad. Mode after a warm start only — the download follows 115 with **308** = same mode (§6.1) |
 | default_mode (exit ACR) | the door's **exit reader mode**, default 5 card only | **2026-12-02:** the paired exit ACR has its own mode (`Doors.ExitAccessMode`, set exactly when there is an exit reader). SDK §8.2: the two readers of a pair need not operate in the same mode — a keypad-less exit reader on a Card-and-PIN door stays Card only instead of locking people in. 308 uses the same value. Versions published before this keep the door's mode (snapshot field absent). The workspace warns when the exit mode needs a PIN and the exit reader has no keypad. |
 | offline_mode | **3** Locked, REX active | **Decided 2026-12-02** (open item 6): when an SIO loses its controller the door stays locked but the exit button still releases it. The guide's 1 (disabled) also disables REX; HID's sample files use 2 (unlocked). Only 1–4 are valid offline (the SIO holds no cards). Applies from the next publish. |
 
 ### 7.4 Card formats — Command 1102
 
-The VL70LF output format must be **discovered**, not assumed:
+The bit layout a reader sends must be **discovered**, not assumed:
 
 1. Before any format is defined, present each SANS sample card → `TypeCardBin` **3:1** transaction (raw bits + bit count).
 2. Derive layout (length, facility code, card number, parity) and define with **1102**. Baseline example — H10301 26-bit, facility 99:
@@ -797,6 +812,7 @@ Max 8 formats per ACR; each facility code is a separate format.
 
 ### 7.6 Credentials
 
+- **PIN** (2026-12-17): sent with the card in 8304 (step 8, not built), at most the controller's PIN length (§6.3). At *card and PIN* access points HID also accepts a **duress PIN** without any setting: the last digit one higher (9 becomes 0; SDK §8.1.4). What it must trigger is §12 item 38.
 - **8304** add/update card (requires firmware ≥ 1.30.0 and driver ≥ 4.7.1.32; otherwise 5304). Fields follow the 1105 layout.
 - A card goes only to controllers where the person has at least one door, with that controller's level numbers: those
   of the person's access groups, direct access levels and dated levels, at most 32 (§3.8 rule 7d).
@@ -804,27 +820,10 @@ Max 8 formats per ACR; each facility code is a separate format.
 - **1220** personal exception per card: ACR + time zone, 0 = blocked; overrides levels. Already reserved in 1105.
 - **3305** delete card, **1709** read card record, **3323** use limit, **343** card cleanup.
 - Suspension = clear active flag or set deactivation time; replacement = new issue code (one active card per employee — MoM).
-- A **face** (§7.7) is an extra way to present a person's card, not a separate credential: it is enrolled against the person's card number and is suspended, replaced and deleted together with that card.
 
-### 7.7 Face recognition — VL70LF (step 12, added 2026-12-08)
+### 7.7 Face recognition — parked
 
-The X1100 decides only on card numbers; it knows nothing about faces. Intended flow (**inference** from the VL70LF documents — to be confirmed on the bench, §12 item 24):
-
-```
-Web ──(cardholder + card number)──► outbox ──► Gateway ──8304──► X1100          (step 8, unchanged)
-Web ──(person + face photo + same card number)──► outbox ──► Gateway ──REST──► every VL70LF (own face database)
-
-Face shown ─► VL70LF matches ─► sends that person's card number over OSDP ─► X1100 grants / denies ─► transaction ─► Gateway
-```
-
-Rules:
-
-1. **Unchanged:** reader 112 (OSDP), ACR 115, card formats 1102 (the format the VL70LF sends on a match must be defined — §7.4), access levels, cards 8304, transactions. A face match must produce the same 5:x / 6:x transactions as a card.
-2. **One card number per person** is the link between our cardholder, the controller's card record and the reader's face record. Enrolling a face needs an active card number (step 8).
-3. **Every VL70LF holds every enrolled person** unless §12 item 25 shows a reason to filter by access level; access is still decided by the controller.
-4. **Sync, not trust:** the Gateway keeps an enrolment status per person and reader (pending / enrolled / failed / removed) and re-sends after a reader comes back; suspend / delete removes the face from every reader first, then the card.
-5. **No new controller commands.** Face data never goes to the controller or the driver (§3.5 rule 10).
-6. Biometric handling follows §10.
+Not in this phase (§1.3). The design is in [parked/VL70LF.md](parked/VL70LF.md).
 
 ---
 
@@ -903,16 +902,10 @@ Minimum tables for the POC: `Organizations` ✅, `Cities` ✅, `Locations` ✅ (
 ## 10. Security
 
 - TLS on host ↔ controller (IP Client cmd 12 `cType` 7 for POC; 263 / 775 / 1287 for production — §5.3).
-- OSDP Secure Channel between controller and VL70LF in production.
+- OSDP Secure Channel between the controller and OSDP readers in production; Wiegand readers have no encryption.
 - SIO ↔ SCP traffic is AES-encrypted by default.
 - Change the controller's default web credentials; never commit controller passwords, IPs of production sites, or certificates. Use user-secrets / environment variables (`Aero__…`).
 - The HID SDK specification is **HID confidential (NDA)**: do not publish it, its text, or the driver package outside the project.
-- **Biometric data (face recognition, step 12)** — project rules, not legal advice; the legal basis and retention period are §12 item 26:
-  - record the person's **consent** (who, when, consent text version) before a face is enrolled; no consent → no face;
-  - face photos are kept **only as long as needed** to enrol the readers, encrypted when stored, and deleted after enrolment unless item 26 decides otherwise;
-  - only specific roles may capture or view photos; every view, enrolment and deletion is audited;
-  - when a person is deleted or leaves, the face is removed from **every** VL70LF and the removal is confirmed per reader;
-  - the VL70LF REST credentials are secrets (user-secrets / environment variables), never committed; use HTTPS to the reader where it supports it.
 
 ---
 
@@ -924,16 +917,13 @@ Minimum tables for the POC: `Organizations` ✅, `Cities` ✅, `Locations` ✅ (
 | 2 | Controller connects | CommStatus 2 "Communication OK", ID report logged |
 | 3 | 1107 within 15 s (IP Client) | connection stays up past 15 s |
 | 4 | 404 | SIO 0 `com_status` 5 |
-| 5 | 407 | ACR 0/1 configured, VL70LF online, OSDP identity shown |
+| 5 | 407 | ACR 0/1 configured, readers online; an OSDP reader shows its identity |
 | 6 | Unknown card | 3:1 (no format) → after 1102: 5:5 |
 | 7 | Enrolled card | 6:x granted, strike pulses, door transactions |
 | 8 | 311 | 8:5 host-initiated unlock |
 | 9 | Door held open > `dc_held` | 9:x with held-open status |
 | 10 | Unplug network 5 min, swipe cards, reconnect | buffered transactions received once, in order |
 | 11 | Reboot controller | host reconnects and reconfigures without manual action |
-| 12 | VL70LF face match (step 12) — enrolled face | the person's card number arrives as a 5:x / 6:x transaction like a card; granted; strike operates |
-| 13 | VL70LF — unknown face | what the reader shows and whether anything reaches the controller (no card number expected) — record it |
-| 14 | VL70LF — person suspended / deleted | face removed from every reader; the face is no longer matched and the card is denied |
 
 Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Extracted/Tools/Tools`), AeroChat sample.
 
@@ -941,12 +931,13 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 
 ## 12. Open items
 
+Questions ready to send to SANS and HID: [`questions/`](questions/README.md).
+
+Older plans and examples name the VL70LF as the reader; read it as *a reader* (§1.3).
+
 | # | Item | Owner |
 |---|---|---|
-| 1 | **VL70LF** details — **partly answered 2026-12-08** (§2: HID Amico face reader, OSDP v2 + Secure Channel setting, Wiegand, 12 V DC or PoE (datasheet PLT-08083), PIN keypad on screen, card technologies; HID user guide PLT-07752). Still open: OSDP address / baud range, LED / buzzer control from the controller, and the **output format** (bit length, layout) for a card and for a face match | SANS / NERA / HID |
-| 24 | **VL70LF with Aero and face-match output** (added 2026-12-08): (a) does HID support the VL70LF on Aero X1100 over OSDP (no public statement found)? (b) on a face match, does it send the enrolled person's card number, in which format / bit length, and does that fit our 4-byte card number (§6.3)? (c) is face + card / face + PIN done in the reader, and how does that relate to the ACR `default_mode` (§7.3)? (d) what does the controller receive for an unknown face? | HID / NERA on receipt |
-| 25 | **VL70LF REST API** (added 2026-12-08): documentation, how partners obtain it (HID says it offers a free REST API to partner software), authentication, endpoints to add / update / remove a person with face photo and card number, photo requirements, limits, events back (enrolled / failed), capacity (50,000 faces, 100,000 licensed), template-on-card option, HTTPS. **Step 12's plan waits for this** | HID / SANS |
-| 26 | **Biometric data policy** (added 2026-12-08): applicable law and legal basis, consent text, photo retention period after enrolment, who may capture / view, how long reader-side face records stay after a person leaves | SANS Security / legal |
+| 1, 24, 25, 26 | **Parked 2026-12-17** with the VL70LF: reader details, Aero support and face-match output, REST API, biometric data policy. Kept in [parked/VL70LF.md](parked/VL70LF.md) | — |
 | 2 | Controller variant and firmware (X1100A vs X1100C; ≥ 1.30.0 for cmd 8304) | NERA on receipt |
 | 3 | Bench wiring: which inputs/outputs are door contact, REX, strike | NERA |
 | 4 | Sample cards and their bit layouts / facility codes | SANS |
@@ -963,7 +954,7 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | 12 | Bench-verify the SCP ID flow: after **318** on an adopted controller, does the driver use the new ID only after reconnect (detach 208 → reconnect)? Since 4c (2026-12-03) the apply engine does not download while the session's driver ID differs from the record's SCP number (the compiled structures carry the record's number): the run is recorded as Interrupted "applied once it reconnects as SCP n" | NERA on receipt |
 | 20 | Bench-verify the **4c apply engine** (2026-12-03): (a) first connect → run log 1853 / 1851 / configuration / 1852 / 211 all OK, *In sync*; reconnect → UpToDate, nothing downloaded; (b) the 1853 reply's `nRecords` equals the 1107 counts (SIO 32, MP 615, CP 388, ACR 64) — if the X1100 reports other numbers the "re-initialize required" rule needs adjusting; (c) the 1851 reply returns the 40-byte marker at offset 0 (`MemoryReadReply` is logged in hex); (d) pull the cable mid-download → Interrupted, next connect downloads again; (e) publish while online → run within ~5 s | NERA on receipt |
 | 16 | ✅ **Decided 2026-11-25: option A, implemented in 4a** — 19 sent at driver start (range 10000–10999), `Scp.MaxScpNumber` = 9999, sessions addressed by driver ID and identified by serial; bench: a pending controller should receive an ID from the range (item 17). Background: the driver gives an IP Client controller its programmed ID if free, else the first free ID (SDK §14.11), so a factory-new controller (ID 1) can take an ID equal to a record's SCP number while that controller is offline, and a later **1013** for an IP Server record with that number would conflict. Proposal: send **19** at driver start with default flags and range **10000–10999**; lower `Scp.MaxScpNumber` from 16383 to **9999** (today's domain limit overlaps the range — dev data: SCP 1234, fine); create IP Server SCPs before the listener opens; always address a session by its driver ID and identify by serial (§5.0 rules 3–5). Alternative: flag **No Hw ID** (always assign from the range) — no collisions at all, but driver IDs then never equal record numbers and **318** loses its purpose. | Decision: us (4a); bench: NERA |
-| 18 | Bench-verify the 2026-11-30 SDK-review changes: (a) 308 after 115 changes the current ACR mode (407 mode); (b) a cleared ACR (115 all links −1, 308 mode 1) neither reads nor unlocks; 113 / 114 with SIO −1 stop the point; 109 `enable` 0 stops polling a removed board; (c) 112 LED mode 10 clears an OSDP slot before a Wiegand 112; (d) Secure Channel VL70LF: flags + 0x08, Link reader (308 mode 29) pairs it, reader online with Secure Channel in 407, and how long linking mode stays open | NERA on receipt |
+| 18 | Bench-verify the 2026-11-30 SDK-review changes: (a) 308 after 115 changes the current ACR mode (407 mode); (b) a cleared ACR (115 all links −1, 308 mode 1) neither reads nor unlocks; 113 / 114 with SIO −1 stop the point; 109 `enable` 0 stops polling a removed board; (c) 112 LED mode 10 clears an OSDP slot before a Wiegand 112; (d) Secure Channel on an OSDP reader (Signo): flags + 0x08, Link reader (308 mode 29) pairs it, reader online with Secure Channel in 407, and how long linking mode stays open | NERA on receipt |
 | 21 | Bench-verify the **simulated card read** (2026-12-05, §8.4): (a) 342 H10301 with no card format → 3:1 with exactly the bits sent (bit order in `raw_data`) and command status OK; (b) after publishing H10301 → 5:5 with the decoded facility / card; (c) 331 with format 0 → the same 5:5 without a 3:1; (d) a 342 / 331 whose `e_time` has passed → NAK, or accepted and ignored?; (e) still works with the reader unplugged?; (f) after cardholders (part 3): 6:x granted, the strike operates | NERA on receipt |
 | 22 | Bench-verify the **controller activity log** (step 9a part 1, 2026-12-07; plan §7): (1) connect → Connection online + ID report rows, command statuses of 1107 / 1105 / 1116 / 302 / 303 present; (2) card read, exit button, door forced, door held → one `ControllerTransactions` row each with its body JSON (`ap_status` 0x04 / 0x10); (3) board unplugged / replugged → 2:x transactions and SIO status messages; (4) Gateway network unplugged 5 min during events → backlog stored once, no duplicates; (5) SQL Server stopped 1 min during traffic → nothing lost; (6) 402 / the TranStatus after 303 → `last_rprtd` / `last_loggd` match the newest stored serial; (7) driver debug file agrees with the Command status rows; (8) with an input ticked Monitored (113): trigger it → one 7:x row whose Source names that input (source type 7, number = position among all inputs), Secure / Alarm as expected; (9) pulse a relay that is a control point → 7:4 / 7:3 rows with source type 8 named after that relay; does a door's strike relay (driven by its ACR, no 114) also report? | NERA on receipt |
 | 23 | **Transaction recovery and retention** (open, step 9a part 1): (a) SDK §11.2 / §11.8 — 303 can restart reporting from a given transaction index; is that index the transaction serial? Until known the Gateway keeps 303 −2 and records a *Serial gap* problem row when serials jump; decide after item 22 (6). (b) `ControllerTransactions` / `DriverMessages` only grow (status replies and OK command statuses are frequent); retention / purge rule to decide | Bench; retention: us |
@@ -979,6 +970,7 @@ Tools for cross-checking: HID Aero Panel Tester and Command Decoder (`HID Doc/Ex
 | 34 | Bench-verify **memory**: `ram_size` / `ram_free` in the ID report of our X1100 with `nAlvl` 5,000 and 100,000 cards, before rollout (§6.3) | NERA on receipt |
 | 36 | **Installed controller and reader models** (2026-12-16): the AAMS document requires the *existing* HID controllers to be connected, "for each controller model". **Answered by the user 2026-12-16: we support the X1100 and the X1100C.** Still open: how many of each are installed, the reader models, and confirmation from SANS that no other controller model is in use (`docs/plans/aams-requirement-check.md` §4) | SANS |
 | 37 | **First card unlock, LED / advanced control, guard-tour checkpoints, meaning of *time zone* in a schedule** (same file, §3–§4) | SANS; design: us |
+| 38 | **PIN length and duress PIN** (2026-12-17): how many digits (default 4; fixed per controller at creation, §6.3), and what a duress PIN must do. HID accepts a duress PIN at *card and PIN* access points without any setting: the PIN with its last digit one higher, 9 becomes 0 (SDK §8.1.4) | SANS (S30, S31) |
 | 35 | **AAMS document, delivery schedule:** Requirements (31 Dec 2026) end after Development (17 Aug 2026) and UAT (30 Sep 2026); correct before it is final | SANS |
 
 ---

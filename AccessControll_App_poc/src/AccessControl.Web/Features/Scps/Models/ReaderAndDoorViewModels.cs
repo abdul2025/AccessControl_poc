@@ -32,7 +32,7 @@ public sealed class ReaderFormViewModel
 
     [Required(ErrorMessage = "Choose the reader model.")]
     [Display(Name = "Model")]
-    public ReaderModel? Model { get; set; } = Reader.DefaultModel;
+    public ReaderModel? Model { get; set; }
 
     [Required]
     [Display(Name = "Interface")]

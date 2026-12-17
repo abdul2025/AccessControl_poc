@@ -9,6 +9,8 @@
     <dd>@Model.Cards.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) cards</dd>
     <dt>Access levels per card</dt>
     <dd>@Model.AccessLevelsPerCard</dd>
+    <dt>PIN length</dt>
+    <dd>Up to @Model.PinDigits digits</dd>
 </dl>
 <p class="field-hint">
     Fixed when the controller is created. Changing these on a configured controller requires a reset that erases its

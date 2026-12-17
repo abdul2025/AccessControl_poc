@@ -100,7 +100,8 @@ public sealed partial class ScpsController(
                 form.Name,
                 form.ScpNumber!.Value,
                 form.Description,
-                form.UtcOffsetHours!.Value),
+                form.UtcOffsetHours!.Value,
+                form.PinDigits!.Value),
             cancellationToken);
 
         if (result.IsFailure)
@@ -136,6 +137,7 @@ public sealed partial class ScpsController(
             Port = scp.Port,
             Description = scp.Description,
             UtcOffsetHours = scp.Allocation.UtcOffsetHours,
+            PinDigits = scp.Allocation.PinDigits,
             RowVersion = Convert.ToBase64String(scp.RowVersion),
         };
 
@@ -234,6 +236,7 @@ public sealed partial class ScpsController(
 
         form.Model = current.Value!.Model;
         form.UtcOffsetHours = current.Value.Allocation.UtcOffsetHours;
+        form.PinDigits = current.Value.Allocation.PinDigits;
         return await FormViewAsync(nameof(Edit), form, statusCode, cancellationToken, current.Value);
     }
 

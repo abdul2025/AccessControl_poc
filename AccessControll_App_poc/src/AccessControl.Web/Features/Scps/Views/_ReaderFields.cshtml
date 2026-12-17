@@ -34,7 +34,8 @@
     </div>
     <div class="form-field">
         <label asp-for="Model"></label>
-        <select asp-for="Model" asp-items="ScpLabels.ReaderModelOptions()"></select>
+        <select asp-for="Model" asp-items="ScpLabels.ReaderModelOptions(Model.Model)" aria-describedby="reader-model-hint"><option value="">Choose a model</option></select>
+        <span id="reader-model-hint" class="field-hint">As on the reader's label. It also tells the system whether the reader has a keypad.</span>
         <span asp-validation-for="Model" class="field-error"></span>
     </div>
     <div class="form-field form-field--full">
@@ -46,7 +47,7 @@
     <div class="form-field form-field--full">
         <label asp-for="Interface"></label>
         <select asp-for="Interface" asp-items="ScpLabels.ReaderInterfaceOptions()" data-mode-select aria-describedby="interface-hint"></select>
-        <span id="interface-hint" class="field-hint">OSDP is the target for the VL70LF; use Wiegand if the reader is wired that way.</span>
+        <span id="interface-hint" class="field-hint">Choose how this reader is wired; it must match the reader's own settings. A Wiegand reader needs a terminal to itself, and its keypad must send HID 4-bit keys.</span>
         <span asp-validation-for="Interface" class="field-error"></span>
     </div>
     <div class="form-field" data-mode-group="Osdp">
@@ -65,8 +66,12 @@
         <label class="checkbox-field"><input asp-for="SecureChannel" /> @Html.DisplayNameFor(model => model.SecureChannel)</label>
         <span class="field-hint">Encrypts reader traffic. Recommended in production if the reader supports it. After publishing, the reader must be <strong>linked</strong> once (Readers view → Link reader) so it and the controller agree on a key.</span>
     </div>
-    <div class="form-field form-field--full">
-        <label class="checkbox-field"><input asp-for="HasKeypad" /> @Html.DisplayNameFor(model => model.HasKeypad)</label>
-        <span class="field-hint">Needed for "Card and PIN" / "Card or PIN" access points. Wiegand: the controller decodes HID 4-bit keys. OSDP: keys arrive over OSDP; this only tells the checks a PIN can be entered.</span>
-    </div>
+    @* The Signo models say whether they have a keypad; only an older record without an exact model asks. *@
+    @if (Model.Model is { } chosen && Reader.KeypadOf(chosen) is null)
+    {
+        <div class="form-field form-field--full">
+            <label class="checkbox-field"><input asp-for="HasKeypad" /> @Html.DisplayNameFor(model => model.HasKeypad)</label>
+            <span class="field-hint">Needed for "Card and PIN" / "Card or PIN" access points. If you choose an exact model above, the model decides this.</span>
+        </div>
+    }
 </div>

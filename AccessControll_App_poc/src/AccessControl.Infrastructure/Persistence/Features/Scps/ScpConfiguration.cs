@@ -29,6 +29,7 @@ internal sealed class ScpConfiguration : IEntityTypeConfiguration<Scp>
             allocation.Property(value => value.Cards).HasColumnName("Allocation_Cards");
             allocation.Property(value => value.AccessLevelsPerCard).HasColumnName("Allocation_AccessLevelsPerCard");
             allocation.Property(value => value.GmtOffsetSeconds).HasColumnName("Allocation_GmtOffsetSeconds");
+            allocation.Property(value => value.PinDigits).HasColumnName("Allocation_PinDigits");
         });
 
         // Reference to another aggregate: never cascade — rows are only soft-deleted.

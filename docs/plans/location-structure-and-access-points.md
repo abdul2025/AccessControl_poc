@@ -291,8 +291,8 @@ an X1100C). Those samples reserve 100,000 cards and use 112 bytes per card. With
 
 | Levels per controller | Card record (HID formula) | Estimated use per card | 100,000 cards | Left free |
 |---|---|---|---|---|
-| 255 | 72 bytes | 80 bytes | 8.0 MB | 8.8 MB |
-| **5,000** | 104 bytes | 112 bytes | 11.2 MB | 5.6 MB, less about 0.3–0.6 MB for the levels themselves |
+| 255 | 76 bytes | 84 bytes | 8.4 MB | 8.4 MB |
+| **5,000** | 108 bytes | 116 bytes | 11.6 MB | 5.2 MB, less about 0.3–0.6 MB for the levels themselves |
 
 The 8 bytes between record and use are **our estimate** from the samples, not documented by HID; check them on the bench
 (§9 item 12). The 0.3–0.6 MB is also our estimate (1–2 bytes per reader, 64 readers per level); date ranges may add more.
@@ -404,6 +404,15 @@ everything; it is required before real use.
 | Snapshots | New fields must be left out of the JSON at their default values, as `ExitAccessMode` is, so that old versions keep their hash |
 
 **Then:** L3 access levels, L4 cardholders.
+
+**PIN points for L4** (2026-12-17):
+
+- The PIN goes to the controller in the card record (8304). Until L4 no person has a PIN there, so keep access points on *Card only*.
+- A PIN may not be longer than the PIN length of every controller the person's card is sent to (spec §6.3).
+- HID has a *PIN exempt* flag for one person at *card and PIN* access points; offer it only if SANS needs it.
+- Duress: PIN with the last digit one higher. Events must show it clearly; what else happens is SANS question S31.
+- Treat PINs as secrets: never in logs, command texts or exports.
+
 
 **Decisions waiting:**
 

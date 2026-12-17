@@ -225,7 +225,7 @@ public sealed partial class ScpsController
         form.SioPanelId!.Value,
         form.Number!.Value,
         form.Name,
-        form.Model ?? Domain.Entities.Reader.DefaultModel,
+        form.Model!.Value,
         form.Interface!.Value,
         form.OsdpAddress ?? 0,
         form.OsdpBaudRate ?? OsdpBaudRate.Baud9600,

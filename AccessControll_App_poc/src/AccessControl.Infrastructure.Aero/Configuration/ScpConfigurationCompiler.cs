@@ -79,8 +79,8 @@ public static class ScpConfigurationCompiler
             $"Accept the connection: memory layout — {allocation.Transactions:N0} events, GMT offset {allocation.GmtOffsetSeconds} s",
             ControllerSessionCommands.DeviceSpecification(scp, allocation.Transactions, allocation.GmtOffsetSeconds));
         Add(AeroCommand.AccessDatabaseSpecification,
-            $"Card database layout — {allocation.Cards:N0} cards, {allocation.AccessLevelsPerCard} access levels per card",
-            ControllerSessionCommands.AccessDatabaseSpecification(scp, allocation.Cards, allocation.AccessLevelsPerCard));
+            $"Card database layout — {allocation.Cards:N0} cards, {allocation.AccessLevelsPerCard} access levels per card, PINs up to {allocation.EffectivePinDigits} digits",
+            ControllerSessionCommands.AccessDatabaseSpecification(scp, allocation.Cards, allocation.AccessLevelsPerCard, allocation.EffectivePinDigits));
         Add(AeroCommand.DaylightSavingTimeConfiguration, "Daylight saving: none (one entry in the past)",
             ControllerSessionCommands.NoDaylightSaving(scp));
         Add(AeroCommand.TimeSet, "Set the controller clock to the host's UTC time at sending", ControllerSessionCommands.TimeSet(scp));

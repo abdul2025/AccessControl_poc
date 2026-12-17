@@ -30,7 +30,7 @@ internal static class ControllerAllocationDefaults
     // Command 1105 — Access Database Specification
     public static readonly int Cards = ScpAllocation.Default.Cards;
     public static readonly short AccessLevelsPerCard = ScpAllocation.Default.AccessLevelsPerCard;   // removes the IDCube 8-groups-per-card limit
-    public const short PinDigitsField = 68;        // cardIDSize 4 bytes, 4 PIN digits, no duress (Getting Started 04)
+    public const short CardIdSizeCode = 4;         // nPinDigits bits 4-7: 4 = 64-bit card number (SDK §10.3.3)
     public const short IssueCode = 1;
     public const short AntiPassbackLocation = 1;
     public const short ActivationDate = 2;         // date + time

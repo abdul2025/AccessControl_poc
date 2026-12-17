@@ -252,7 +252,7 @@ public sealed partial class IpServerConnections(
             (AeroCommand.ScpDeviceSpecification,
                 ControllerSessionCommands.DeviceSpecification(scp, allocation.Transactions, allocation.GmtOffsetSeconds)),
             (AeroCommand.AccessDatabaseSpecification,
-                ControllerSessionCommands.AccessDatabaseSpecification(scp, allocation.Cards, allocation.AccessLevelsPerCard)),
+                ControllerSessionCommands.AccessDatabaseSpecification(scp, allocation.Cards, allocation.AccessLevelsPerCard, allocation.EffectivePinDigits)),
         ];
 
         foreach (var (command, payload) in sequence)

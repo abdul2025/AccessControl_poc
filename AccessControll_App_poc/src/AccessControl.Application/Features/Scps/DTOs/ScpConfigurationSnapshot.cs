@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AccessControl.Domain.Entities;
 using AccessControl.Domain.Enums.Scps;
 
 namespace AccessControl.Application.Features.Scps.DTOs;
@@ -27,7 +28,17 @@ public sealed record ScpConfigurationSnapshot(
     public IReadOnlyList<SnapshotCardFormat> EffectiveCardFormats => CardFormats ?? [];
 }
 
-public sealed record SnapshotAllocation(int Transactions, int Cards, short AccessLevelsPerCard, int GmtOffsetSeconds);
+/// <param name="PinDigits">Null = the default length, so versions published before this setting keep the same JSON and hash.</param>
+public sealed record SnapshotAllocation(
+    int Transactions,
+    int Cards,
+    short AccessLevelsPerCard,
+    int GmtOffsetSeconds,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] short? PinDigits = null)
+{
+    [JsonIgnore]
+    public short EffectivePinDigits => PinDigits ?? ScpAllocation.DefaultPinDigits;
+}
 
 public sealed record SnapshotSio(
     short Number,

@@ -858,6 +858,10 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                                 .HasColumnType("int")
                                 .HasColumnName("Allocation_GmtOffsetSeconds");
 
+                            b1.Property<short>("PinDigits")
+                                .HasColumnType("smallint")
+                                .HasColumnName("Allocation_PinDigits");
+
                             b1.Property<int>("Transactions")
                                 .HasColumnType("int")
                                 .HasColumnName("Allocation_Transactions");

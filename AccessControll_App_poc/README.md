@@ -1,6 +1,6 @@
 # AccessControl (POC)
 
-HID Aero X1100 + VL70LF integration. The binding reference is [`../docs/PROJECT_SPEC.md`](../docs/PROJECT_SPEC.md); standards in [`../dotnet10-engineering-standards`](../dotnet10-engineering-standards).
+HID Aero X1100 integration with OSDP and Wiegand readers. The binding reference is [`../docs/PROJECT_SPEC.md`](../docs/PROJECT_SPEC.md); standards in [`../dotnet10-engineering-standards`](../dotnet10-engineering-standards).
 
 ## Projects
 
@@ -48,7 +48,7 @@ Switch HID SDK build: `dotnet build -p:AeroSdkVersion=4.8.1.3` (DLLs in `lib/HID
 | Controllers | `/Scps` | HID Aero X1100 controllers (`Scp` in code). Created only from an available controller (Gateway driver page), which supplies serial, connection mode and address. SIO 0 (internal I/O) is created automatically. Saved as desired configuration only — nothing is sent to hardware until publishing (step 4). |
 
 On a controller's page (step 3): **I/O panels (SIO)** — built-in SIO 0 plus external X100 / X200 / X300, each with its
-inputs (general + enclosure & power supply) and relays · **Readers** — VL70LF on OSDP or Wiegand · **Access points** (`Door` in code) — from / leads to, purpose, generated name, reader(s),
+inputs (general + enclosure & power supply) and relays · **Readers** — OSDP or Wiegand · **Access points** (`Door` in code) — from / leads to, purpose, generated name, reader(s),
 lock relay, door contact, exit button, times and access mode.
 
 Migrations applied: `AddSitesAndScps`, `AddSioPoints`, `DedicatedInputsNotMonitored`, `AddReadersAndDoors`, `AddPublishAndProvisioning` … `AddPendingIpServerControllers`, `AddLocationStructure` (renames `Sites` to `Locations`, IDs kept), `AddCities` (city text becomes a list). `AddAccessPointLocations` (from / leads to and purpose of access points; *installed in* of external boards). Full list: `Persistence/Migrations/`.

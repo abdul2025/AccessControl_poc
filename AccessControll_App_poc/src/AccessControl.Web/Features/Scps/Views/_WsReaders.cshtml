@@ -21,7 +21,7 @@
 
 @if (ws.Readers.Count == 0)
 {
-    <div class="ws-empty">No readers yet. Add the VL70LF on READER 1 of the built-in board to start.</div>
+    <div class="ws-empty">No readers yet. Add a reader on READER 1 of the built-in board to start.</div>
 }
 else
 {
@@ -154,13 +154,5 @@ else
             <li>A second OSDP reader on the same terminal uses a different OSDP address (HID's four-reader sample: 0 and 1).</li>
         </ul>
         <p class="ws-source" style="margin-top: 0.5rem">Source: X1100 installation guide PLT-04233 §4; reader slots 2-3 per HID sample 04_four_osdp_readers (spec open item 14).</p>
-    </div>
-    <div class="ws-card">
-        <h3 style="font-size: 1rem; margin: 0 0 0.4rem">VL70LF</h3>
-        <p style="margin: 0; font-size: 0.9rem">
-            The HID Aero documents do not describe the VL70LF. Its interface, OSDP address and baud, Secure Channel and
-            keypad support come from its datasheet (spec open item 1). Live status shows whether the controller sees it
-            online once the configuration is applied.
-        </p>
     </div>
 </div>

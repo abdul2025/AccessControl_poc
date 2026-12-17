@@ -39,7 +39,7 @@ public sealed record ScpDto(
     byte[] RowVersion);
 
 /// <summary>Allocation values sent with 1107 / 1105; fixed at creation.</summary>
-public sealed record ScpAllocationDto(int Transactions, int Cards, short AccessLevelsPerCard, int GmtOffsetSeconds)
+public sealed record ScpAllocationDto(int Transactions, int Cards, short AccessLevelsPerCard, int GmtOffsetSeconds, short PinDigits)
 {
     public double UtcOffsetHours => -GmtOffsetSeconds / 3600d;
 }

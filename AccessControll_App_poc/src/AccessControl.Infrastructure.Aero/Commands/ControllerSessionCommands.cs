@@ -38,13 +38,14 @@ internal static class ControllerSessionCommands
 
     /// <param name="cards">The controller's stored allocation (card capacity).</param>
     /// <param name="accessLevelsPerCard">The controller's stored allocation.</param>
-    public static CC_SCP_ADBS AccessDatabaseSpecification(short scpNumber, int cards, short accessLevelsPerCard) => new()
+    /// <param name="pinDigits">The controller's stored allocation (longest PIN).</param>
+    public static CC_SCP_ADBS AccessDatabaseSpecification(short scpNumber, int cards, short accessLevelsPerCard, short pinDigits) => new()
     {
         lastModified = 0,
         nScpID = scpNumber,
         nCards = cards,
         nAlvl = accessLevelsPerCard,
-        nPinDigits = PinDigitsField,
+        nPinDigits = (short)((CardIdSizeCode * 16) + pinDigits),   // duress bits 0: HID's default, last digit + 1
         bIssueCode = IssueCode,
         bApbLocation = AntiPassbackLocation,
         bActDate = ActivationDate,
