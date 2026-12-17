@@ -14,7 +14,7 @@ Please write the answer in the last column, or send a document and note its name
 | S1 | High | Which controller models are installed today, and how many of each? Will older controllers be replaced with HID Aero? | We support the HID Aero X1100 and X1100C. Other models may need a different interface | |
 | S2 | High | Which card readers are installed, and how many of each? Please send the **full part number** from the label on the back, and say which have a keypad | Some readers support only Wiegand, others support OSDP too | |
 | S3 | High | How is each reader connected today: OSDP or Wiegand? What is the cable type and length? | One board takes 4 OSDP readers but only 2 Wiegand readers. The longest cable is about 610 m for OSDP and 150 m for Wiegand | |
-| S4 | High | Which cards are in use? Please give the card type, number of bits and facility codes, and a few sample cards | The controller must know the card format to read the number | |
+| S4 | High | Which cards are in use? For each organization (SANS, NERA, SACA), please give the card type, number of bits, facility codes and card number range (lowest to highest), and a few sample cards | The controller must know the card format to read the number. It finds a card by its number only, so the same number in two organizations would share one set of permissions | |
 | S5 | Medium | Does "25 readers per controller" describe the installed controllers, or is it a design rule? | One controller can manage up to 64 readers | |
 | S6 | Medium | Please send a list of the doors, gates and turnstiles at the first site, and for each one: entry reader, exit reader, exit button, door contact and lock type | To plan boards, inputs and relays | |
 | S7 | Medium | Which turnstile models are used, and how are they wired? | Turnstiles need their own setting | |
@@ -45,6 +45,8 @@ Please write the answer in the last column, or send a document and note its name
 | S22 | Low | Guard tours: are the existing door readers enough as checkpoints? Are readers without a door needed, for example for attendance or an assembly point? | We do not plan readers without a door now | |
 | S30 | High | How many digits should a PIN have? Will all sites use the same length? | It is set once on each controller, from 4 to 15 digits. Changing it later erases the controller's cards, which must be sent again | |
 | S31 | Medium | What should happen when someone enters a *duress PIN* (their PIN with the last digit one higher, meaning "I am being forced")? Who must be alerted? | HID controllers always accept it at *card and PIN* doors, so staff must know about it | |
+| S32 | High | Who orders the cards, and from which supplier? Who chooses the facility codes and card numbers? | The number is already inside the card when we receive it. We need to know who can keep new numbers from repeating | |
+| S33 | Medium | Do you have your own card encoder (it writes the number into the card), or only a printer (picture and name)? Is the number printed on the card the same as the number inside it? | It decides whether numbers can be changed on site, and whether staff can type the printed number | |
 
 ## 4. IT, integration and schedule
 

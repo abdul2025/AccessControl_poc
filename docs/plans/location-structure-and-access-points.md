@@ -413,6 +413,21 @@ everything; it is required before real use.
 - Duress: PIN with the last digit one higher. Events must show it clearly; what else happens is SANS question S31.
 - Treat PINs as secrets: never in logs, command texts or exports.
 
+**Unique card numbers for L4** (decided 2026-12-17):
+
+- The controller finds a card by its number only; the facility code is not part of the card record. Two cards with the same
+  number would share one set of permissions.
+- **Rule:** the *final* card number (the number read from the card plus the format's offset, as sent in 8304) is unique in the
+  whole system, across all organizations and controllers. The software refuses a repeated number and shows who has the card.
+  A unique index in the database enforces it too.
+- A blocked, lost or expired card keeps its number. The number is free again only after the card is removed from every controller.
+- Existing cards that repeat a number: with different facility codes, one format per facility code, each with its own offset
+  (each uses one of the 8 format places). With the same format and facility code, one card must be replaced.
+- Changing a format's offset changes the final number of its cards, so it must be refused while cards use that format.
+- New cards: one rule for all organizations (a number range for each, or a format whose numbers HID manages). SANS questions
+  S4, S32, S33 and S13.
+- Before loading real cards, review H10304, which accepts any facility code today.
+
 
 **Decisions waiting:**
 
