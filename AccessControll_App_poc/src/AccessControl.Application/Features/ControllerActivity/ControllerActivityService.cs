@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AccessControl.Application.Features.ControllerActivity.DTOs;
 using AccessControl.Application.Features.ControllerActivity.Interfaces;
 using AccessControl.Application.Features.ControllerActivity.Ports;
@@ -28,8 +27,8 @@ public sealed class ControllerActivityService(IControllerActivityRepository repo
 
     /// <summary>
     /// Adds the readable source and code meaning. A source number is read through the controller's configuration as
-    /// published when the transaction was received — the newest version at that time; the controller may still have been
-    /// running the one before if it had not been applied yet. Rows of unlinked controllers keep the plain type + number.
+    /// published when the transaction was received (<see cref="PublishedConfigurationHistory"/>). Rows of unlinked
+    /// controllers keep the plain type + number.
     /// </summary>
     private async Task<IReadOnlyList<ControllerTransactionListItemDto>> DescribeAsync(
         List<ControllerTransactionListItemDto> items, CancellationToken cancellationToken)
@@ -41,11 +40,9 @@ public sealed class ControllerActivityService(IControllerActivityRepository repo
                 linked.Select(item => item.Transaction.ScpId!.Value).Distinct().ToList(),
                 linked.Max(item => item.Transaction.ReceivedAtUtc),
                 cancellationToken);
-        var byScp = versions.GroupBy(version => version.ScpId)
-            .ToDictionary(group => group.Key, group => group.OrderByDescending(version => version.Version).ToList());
-        var parsed = new Dictionary<(Guid, int), ScpConfigurationSnapshot?>();
+        var history = new PublishedConfigurationHistory(versions);
         var labels = linked.Any(item => TransactionSources.IsAccessPoint(item.Transaction.SourceType))
-            ? await repository.ListAccessPointLabelsAsync(byScp.Keys.ToList(), cancellationToken)
+            ? await repository.ListAccessPointLabelsAsync(history.ScpIds, cancellationToken)
             : new Dictionary<(Guid ScpId, short AcrNumber), AccessPointLabel>();
 
         // The generated name is the current one. It is left out when the number had another access point at that time.
@@ -59,10 +56,8 @@ public sealed class ControllerActivityService(IControllerActivityRepository repo
         return items.Select(item =>
         {
             var transaction = item.Transaction;
-            var version = transaction.ScpId is { } scpId && byScp.TryGetValue(scpId, out var list)
-                ? list.FirstOrDefault(candidate => candidate.PublishedAtUtc <= transaction.ReceivedAtUtc)
-                : null;
-            var snapshot = version is null ? null : Parse(version, parsed);
+            var version = 0;
+            var snapshot = transaction.ScpId is { } scpId ? history.At(scpId, transaction.ReceivedAtUtc, out version) : null;
             return item with
             {
                 Source = WithCode(
@@ -71,30 +66,9 @@ public sealed class ControllerActivityService(IControllerActivityRepository repo
                     transaction.SourceType,
                     transaction.SourceNumber),
                 Meaning = TransactionSources.Meaning(transaction.TransactionType, transaction.TransactionCode, transaction.SourceType),
-                LabelVersion = snapshot is null ? null : version!.Version,
+                LabelVersion = snapshot is null ? null : version,
             };
         }).ToList();
-    }
-
-    /// <summary>Parsed once per version; a snapshot that no longer parses only loses the names, never the page.</summary>
-    private static ScpConfigurationSnapshot? Parse(PublishedSnapshotDto version, Dictionary<(Guid, int), ScpConfigurationSnapshot?> parsed)
-    {
-        var key = (version.ScpId, version.Version);
-        if (!parsed.TryGetValue(key, out var snapshot))
-        {
-            try
-            {
-                snapshot = ScpSnapshotBuilder.FromJson(version.SnapshotJson);
-            }
-            catch (Exception exception) when (exception is JsonException or InvalidOperationException or NotSupportedException)
-            {
-                snapshot = null;
-            }
-
-            parsed[key] = snapshot;
-        }
-
-        return snapshot;
     }
 
     public async Task<ControllerActivityPageDto<DriverMessageListItemDto>> ListMessagesAsync(

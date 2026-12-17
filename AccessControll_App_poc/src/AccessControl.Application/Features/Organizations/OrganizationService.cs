@@ -1,3 +1,4 @@
+using AccessControl.Application.Features.Locations.Ports;
 using AccessControl.Application.Features.Organizations.DTOs;
 using AccessControl.Application.Features.Organizations.Interfaces;
 using AccessControl.Application.Features.Organizations.Ports;
@@ -6,7 +7,7 @@ using OrganizationEntity = AccessControl.Domain.Entities.Organization;
 
 namespace AccessControl.Application.Features.Organizations;
 
-public sealed class OrganizationService(IOrganizationRepository repository) : IOrganizationService
+public sealed class OrganizationService(IOrganizationRepository repository, ILocationUsageLock usageLock) : IOrganizationService
 {
     public async Task<Result<IReadOnlyList<OrganizationDto>>> ListAsync(CancellationToken cancellationToken) =>
         Result<IReadOnlyList<OrganizationDto>>.Success(await repository.ListAsync(cancellationToken));
@@ -63,7 +64,10 @@ public sealed class OrganizationService(IOrganizationRepository repository) : IO
             : await repository.UpdateAsync(organization, dto.RowVersion, cancellationToken);
     }
 
-    public async Task<Result> DeleteAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken)
+    public Task<Result> DeleteAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken) =>
+        usageLock.RunAsync(() => DeleteLockedAsync(id, rowVersion, cancellationToken), cancellationToken);
+
+    private async Task<Result> DeleteLockedAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken)
     {
         var organization = await repository.GetForUpdateAsync(id, cancellationToken);
         if (organization is null)

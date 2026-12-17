@@ -30,6 +30,7 @@ public sealed class LocationFormViewModel
 
     [Required]
     [StringLength(CodedText.CodeMaxLength)]
+    [RegularExpression(CodedText.NoHyphenPattern, ErrorMessage = CodedText.NoHyphenMessage)]
     public string Code { get; set; } = string.Empty;
 
     [Required]

@@ -1,5 +1,6 @@
 using AccessControl.Application.Common.Interfaces;
 using AccessControl.Application.Common.Paging;
+using AccessControl.Application.Features.Locations.Ports;
 using AccessControl.Application.Features.Scps.DTOs;
 using AccessControl.Application.Features.Scps.Interfaces;
 using AccessControl.Application.Features.Scps.Ports;
@@ -10,7 +11,11 @@ using ScpEntity = AccessControl.Domain.Entities.Scp;
 
 namespace AccessControl.Application.Features.Scps;
 
-public sealed class ScpService(IScpRepository repository, ICurrentUser currentUser, TimeProvider timeProvider) : IScpService
+public sealed class ScpService(
+    IScpRepository repository,
+    ILocationUsageLock locationUsageLock,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider) : IScpService
 {
     public async Task<Result<PagedResponse<ScpListItemDto>>> ListAsync(
         ScpListFilter filter,
@@ -136,7 +141,10 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
         return Result<short>.Success(await repository.GetNextFreeScpNumberAsync(cancellationToken) ?? ScpEntity.MinScpNumber);
     }
 
-    public async Task<Result<Guid>> CreateAsync(CreateScpDto dto, CancellationToken cancellationToken)
+    public Task<Result<Guid>> CreateAsync(CreateScpDto dto, CancellationToken cancellationToken) =>
+        locationUsageLock.RunAsync(() => CreateLockedAsync(dto, cancellationToken), cancellationToken);
+
+    private async Task<Result<Guid>> CreateLockedAsync(CreateScpDto dto, CancellationToken cancellationToken)
     {
         // Identity comes from the controller's ID report, never from the posted form.
         if (await repository.GetAvailablePendingAsync(dto.PendingScpId, cancellationToken) is not { } controller)
@@ -176,7 +184,10 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
             : Result<Guid>.Failure(saved.ErrorCode!, saved.ErrorMessage!);
     }
 
-    public async Task<Result> UpdateAsync(Guid id, UpdateScpDto dto, CancellationToken cancellationToken)
+    public Task<Result> UpdateAsync(Guid id, UpdateScpDto dto, CancellationToken cancellationToken) =>
+        locationUsageLock.RunAsync(() => UpdateLockedAsync(id, dto, cancellationToken), cancellationToken);
+
+    private async Task<Result> UpdateLockedAsync(Guid id, UpdateScpDto dto, CancellationToken cancellationToken)
     {
         var scp = await repository.GetForUpdateAsync(id, cancellationToken);
         if (scp is null)
@@ -369,12 +380,25 @@ public sealed class ScpService(IScpRepository repository, ICurrentUser currentUs
     /// Load the whole controller aggregate, let the domain apply the change, then save against the row version the
     /// caller read — every hardware-layout change is concurrency-checked on the controller.
     /// </summary>
-    private async Task<Result> ChangeHardwareAsync(
+    /// <param name="databaseRules">Checks on the locations the change uses; they and the save then hold the location lock.</param>
+    private Task<Result> ChangeHardwareAsync(
         Guid scpId,
         byte[] rowVersion,
         Func<ScpEntity, Result> change,
         CancellationToken cancellationToken,
-        Func<ScpEntity, Task<Result>>? databaseRules = null)
+        Func<ScpEntity, Task<Result>>? databaseRules = null) =>
+        databaseRules is null
+            ? LoadChangeAndSaveAsync(scpId, rowVersion, change, databaseRules, cancellationToken)
+            : locationUsageLock.RunAsync(
+                () => LoadChangeAndSaveAsync(scpId, rowVersion, change, databaseRules, cancellationToken),
+                cancellationToken);
+
+    private async Task<Result> LoadChangeAndSaveAsync(
+        Guid scpId,
+        byte[] rowVersion,
+        Func<ScpEntity, Result> change,
+        Func<ScpEntity, Task<Result>>? databaseRules,
+        CancellationToken cancellationToken)
     {
         var scp = await repository.GetForUpdateAsync(scpId, cancellationToken);
         if (scp is null)

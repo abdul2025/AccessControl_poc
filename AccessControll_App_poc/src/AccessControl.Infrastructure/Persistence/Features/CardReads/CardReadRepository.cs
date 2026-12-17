@@ -5,7 +5,6 @@ using AccessControl.Domain.Enums.ControllerCommands;
 using AccessControl.Infrastructure.Persistence.Features.ScpProvisioning;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using AccessControl.Infrastructure.Persistence.Features.Scps;
 
 namespace AccessControl.Infrastructure.Persistence.Features.CardReads;
 
@@ -71,18 +70,12 @@ internal sealed class CardReadRepository(AccessControlDbContext dbContext) : ICa
             .OrderByDescending(row => row.Read.Id)
             .ToListAsync(cancellationToken);
 
-        // The access point each ACR number belongs to now (entry ACR = door number, exit ACR = paired number).
-        var scpIds = rows.Select(row => row.Read.ScpId).Distinct().ToList();
-        var accessPoints = (await dbContext.LoadAccessPointLabelsAsync(scpIds, cancellationToken))
-            .ToDictionary(pair => pair.Key, pair => $"{pair.Value.Name}{(pair.Value.IsExit ? " (exit reader)" : "")} · {pair.Value.Code}");
-
         return rows
             .Select(row => new StoredCardReadDto(
                 row.Read.Id,
                 row.Read.ScpId,
                 row.Name,
                 row.ScpNumber,
-                accessPoints.GetValueOrDefault((row.Read.ScpId, row.Read.AcrNumber)),
                 new CardReadDto(
                     row.Read.TransactionSerial,
                     row.Read.OccurredAtUtc,

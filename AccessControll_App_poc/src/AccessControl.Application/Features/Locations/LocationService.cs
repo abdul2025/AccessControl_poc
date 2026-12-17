@@ -2,13 +2,14 @@ using AccessControl.Application.Common.Paging;
 using AccessControl.Application.Features.Locations.DTOs;
 using AccessControl.Application.Features.Locations.Interfaces;
 using AccessControl.Application.Features.Locations.Ports;
+using AccessControl.Application.Features.Scps;
 using AccessControl.Domain.Common.Results;
 using AccessControl.Domain.Enums.Locations;
 using LocationEntity = AccessControl.Domain.Entities.Location;
 
 namespace AccessControl.Application.Features.Locations;
 
-public sealed class LocationService(ILocationRepository repository) : ILocationService
+public sealed class LocationService(ILocationRepository repository, ILocationUsageLock usageLock) : ILocationService
 {
     public async Task<Result<PagedResponse<LocationListItemDto>>> ListAsync(
         LocationListFilter filter,
@@ -26,11 +27,22 @@ public sealed class LocationService(ILocationRepository repository) : ILocationS
     }
 
     public Task<Result<Guid>> CreateSiteAsync(CreateSiteDto dto, CancellationToken cancellationToken) =>
-        AddAsync(
-            LocationEntity.CreateSite(dto.OrganizationId, dto.CityId, dto.Code, dto.Name, dto.Description),
+        usageLock.RunAsync(
+            () => AddAsync(
+                LocationEntity.CreateSite(dto.OrganizationId, dto.CityId, dto.Code, dto.Name, dto.Description),
+                cancellationToken),
             cancellationToken);
 
-    public async Task<Result<Guid>> CreateInsideAsync(CreateLocationInsideDto dto, CancellationToken cancellationToken)
+    public Task<Result<Guid>> CreateInsideAsync(CreateLocationInsideDto dto, CancellationToken cancellationToken) =>
+        usageLock.RunAsync(() => CreateInsideLockedAsync(dto, cancellationToken), cancellationToken);
+
+    public Task<Result> UpdateAsync(Guid id, UpdateLocationDto dto, CancellationToken cancellationToken) =>
+        usageLock.RunAsync(() => UpdateLockedAsync(id, dto, cancellationToken), cancellationToken);
+
+    public Task<Result> DeleteAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken) =>
+        usageLock.RunAsync(() => DeleteLockedAsync(id, rowVersion, cancellationToken), cancellationToken);
+
+    private async Task<Result<Guid>> CreateInsideLockedAsync(CreateLocationInsideDto dto, CancellationToken cancellationToken)
     {
         if (await repository.GetAsync(dto.ParentId, cancellationToken) is not { } parent)
         {
@@ -52,7 +64,7 @@ public sealed class LocationService(ILocationRepository repository) : ILocationS
         return await AddAsync(created, cancellationToken);
     }
 
-    public async Task<Result> UpdateAsync(Guid id, UpdateLocationDto dto, CancellationToken cancellationToken)
+    private async Task<Result> UpdateLockedAsync(Guid id, UpdateLocationDto dto, CancellationToken cancellationToken)
     {
         var location = await repository.GetForUpdateAsync(id, cancellationToken);
         if (location is null)
@@ -91,7 +103,7 @@ public sealed class LocationService(ILocationRepository repository) : ILocationS
             : await repository.UpdateAsync(location, dto.RowVersion, cancellationToken);
     }
 
-    public async Task<Result> DeleteAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken)
+    private async Task<Result> DeleteLockedAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken)
     {
         var location = await repository.GetForUpdateAsync(id, cancellationToken);
         if (location is null)
@@ -164,6 +176,14 @@ public sealed class LocationService(ILocationRepository repository) : ILocationS
         if (await repository.CodeExistsBesideAsync(location, excludeId, cancellationToken))
         {
             return Result.Failure(LocationErrors.DuplicateCode, LocationErrors.DuplicateCodeMessage);
+        }
+
+        // Area "2" in B1 would give its first door the name of the second door into B1.
+        if (location.ParentId is { } parentId
+            && AccessPointCodes.OrderLike(location.Code) is { } number
+            && await repository.AccessPointNumberExistsAsync(parentId, number, cancellationToken))
+        {
+            return Result.Failure(LocationErrors.CodeIsAccessPointNumber, LocationErrors.CodeIsAccessPointNumberMessage);
         }
 
         return await repository.NameExistsBesideAsync(location, excludeId, cancellationToken)

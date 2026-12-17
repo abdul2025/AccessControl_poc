@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ICityRepository, CityRepository>();
         services.AddScoped<ISecurityLevelRepository, SecurityLevelRepository>();
         services.AddScoped<ILocationRepository, LocationRepository>();
+        services.AddScoped<ILocationUsageLock, LocationUsageLock>();
         services.AddScoped<IScpRepository, ScpRepository>();
         services.AddScoped<IScpProvisioningRepository, ScpProvisioningRepository>();
         services.AddScoped<IPendingScpRepository, PendingScpRepository>();

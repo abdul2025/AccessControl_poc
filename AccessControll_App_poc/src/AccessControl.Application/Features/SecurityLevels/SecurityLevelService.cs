@@ -1,3 +1,4 @@
+using AccessControl.Application.Features.Locations.Ports;
 using AccessControl.Application.Features.SecurityLevels.DTOs;
 using AccessControl.Application.Features.SecurityLevels.Interfaces;
 using AccessControl.Application.Features.SecurityLevels.Ports;
@@ -6,7 +7,7 @@ using SecurityLevelEntity = AccessControl.Domain.Entities.SecurityLevel;
 
 namespace AccessControl.Application.Features.SecurityLevels;
 
-public sealed class SecurityLevelService(ISecurityLevelRepository repository) : ISecurityLevelService
+public sealed class SecurityLevelService(ISecurityLevelRepository repository, ILocationUsageLock usageLock) : ISecurityLevelService
 {
     public async Task<Result<IReadOnlyList<SecurityLevelDto>>> ListAsync(CancellationToken cancellationToken) =>
         Result<IReadOnlyList<SecurityLevelDto>>.Success(await repository.ListAsync(cancellationToken));
@@ -90,7 +91,10 @@ public sealed class SecurityLevelService(ISecurityLevelRepository repository) : 
         return await repository.SaveAsync(cancellationToken);
     }
 
-    public async Task<Result> DeleteAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken)
+    public Task<Result> DeleteAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken) =>
+        usageLock.RunAsync(() => DeleteLockedAsync(id, rowVersion, cancellationToken), cancellationToken);
+
+    private async Task<Result> DeleteLockedAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken)
     {
         var level = await repository.GetForUpdateAsync(id, cancellationToken);
         if (level is null)

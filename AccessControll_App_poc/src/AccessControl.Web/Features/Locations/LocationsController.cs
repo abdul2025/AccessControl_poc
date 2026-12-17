@@ -246,7 +246,7 @@ public sealed class LocationsController(
     private static int StatusFor(string errorCode) => errorCode switch
     {
         LocationErrors.ConcurrencyConflict or LocationErrors.DuplicateCode or LocationErrors.DuplicateName
-            or LocationErrors.ParentNotFound => StatusCodes.Status409Conflict,
+            or LocationErrors.CodeIsAccessPointNumber or LocationErrors.ParentNotFound => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status422UnprocessableEntity,
     };
 
@@ -255,7 +255,7 @@ public sealed class LocationsController(
     {
         var key = errorCode switch
         {
-            LocationErrors.DuplicateCode => nameof(LocationFormViewModel.Code),
+            LocationErrors.DuplicateCode or LocationErrors.CodeIsAccessPointNumber => nameof(LocationFormViewModel.Code),
             LocationErrors.DuplicateName => nameof(LocationFormViewModel.Name),
             LocationErrors.SecurityLevel => nameof(LocationFormViewModel.SecurityLevelId),
             LocationErrors.City => nameof(LocationFormViewModel.CityId),

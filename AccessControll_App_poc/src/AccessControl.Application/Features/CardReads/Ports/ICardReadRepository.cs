@@ -3,8 +3,8 @@ using AccessControl.Domain.Entities;
 
 namespace AccessControl.Application.Features.CardReads.Ports;
 
-/// <summary>A stored read before decoding: <see cref="CardReadListItemDto"/> without the layout matches.</summary>
-public sealed record StoredCardReadDto(long Id, Guid ScpId, string ScpName, short ScpNumber, string? AccessPointName, CardReadDto Read);
+/// <summary>A stored read before decoding: <see cref="CardReadListItemDto"/> without the access point name and layout matches.</summary>
+public sealed record StoredCardReadDto(long Id, Guid ScpId, string ScpName, short ScpNumber, CardReadDto Read);
 
 /// <summary>A simulated read the controller accepted (command status OK): when and where it was sent, and its card.</summary>
 public sealed record SentSimulatedReadDto(Guid ScpId, short AcrNumber, DateTimeOffset SentAtUtc, SimulatedCard Card);

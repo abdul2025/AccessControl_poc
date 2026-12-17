@@ -157,7 +157,7 @@ public sealed class Location : AuditableEntity, IHasDisplayName
         var trimmedName = CodedText.NormalizeName(name);
         var trimmedDescription = CodedText.NormalizeOptional(description);
 
-        if (CodedText.FindError(normalizedCode, trimmedName, trimmedDescription) is { } error)
+        if ((CodedText.FindError(normalizedCode, trimmedName, trimmedDescription) ?? CodedText.FindHyphenError(normalizedCode)) is { } error)
         {
             return Invalid(error);
         }

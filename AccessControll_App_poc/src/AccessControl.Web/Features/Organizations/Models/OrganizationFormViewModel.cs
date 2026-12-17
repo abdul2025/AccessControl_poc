@@ -8,6 +8,7 @@ public sealed class OrganizationFormViewModel
 {
     [Required]
     [StringLength(CodedText.CodeMaxLength)]
+    [RegularExpression(CodedText.NoHyphenPattern, ErrorMessage = CodedText.NoHyphenMessage)]
     public string Code { get; set; } = string.Empty;
 
     [Required]

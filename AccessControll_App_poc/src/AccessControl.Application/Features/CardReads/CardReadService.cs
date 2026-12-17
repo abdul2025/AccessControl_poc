@@ -2,6 +2,9 @@ using AccessControl.Application.Features.CardFormats.Interfaces;
 using AccessControl.Application.Features.CardReads.DTOs;
 using AccessControl.Application.Features.CardReads.Interfaces;
 using AccessControl.Application.Features.CardReads.Ports;
+using AccessControl.Application.Features.ControllerActivity;
+using AccessControl.Application.Features.ControllerActivity.Ports;
+using AccessControl.Application.Features.Scps.DTOs;
 using AccessControl.Domain.Catalog;
 
 namespace AccessControl.Application.Features.CardReads;
@@ -11,7 +14,10 @@ namespace AccessControl.Application.Features.CardReads;
 /// the raw bits (3:1); each raw read is decoded here with HID's presets and the formats already defined, so the user can
 /// pick the layout whose parity checks and numbers make sense, define it and publish.
 /// </summary>
-public sealed class CardReadService(ICardReadRepository repository, ICardFormatService cardFormats) : ICardReadService
+public sealed class CardReadService(
+    ICardReadRepository repository,
+    ICardFormatService cardFormats,
+    IControllerActivityRepository activity) : ICardReadService
 {
     public const int MaxTake = 200;
 
@@ -36,14 +42,42 @@ public sealed class CardReadService(ICardReadRepository repository, ICardFormatS
         }
 
         var formats = await cardFormats.ListAsync(cancellationToken);
+        var scpIds = reads.Select(read => read.ScpId).Distinct().ToList();
+        var history = new PublishedConfigurationHistory(
+            await activity.ListPublishedSnapshotsAsync(scpIds, reads.Max(read => read.Read.ReceivedAtUtc), cancellationToken));
+        var labels = await activity.ListAccessPointLabelsAsync(scpIds, cancellationToken);
         var simulated = await repository.ListSimulatedReadsAsync(
-            reads.Select(read => read.ScpId).Distinct().ToList(),
+            scpIds,
             reads.Min(read => read.Read.ReceivedAtUtc) - SimulatedReadWindow,
             cancellationToken);
         return reads
-            .Select(read => new CardReadListItemDto(read.Id, read.ScpId, read.ScpName, read.ScpNumber, read.AccessPointName, read.Read,
+            .Select(read => new CardReadListItemDto(read.Id, read.ScpId, read.ScpName, read.ScpNumber, AccessPointName(read, history, labels), read.Read,
                 Matches(read.Read, formats), simulated.Any(sent => Answers(read, sent))))
             .ToList();
+    }
+
+    /// <summary>
+    /// The access point the ACR number belonged to when the read was received, so an old read never shows a newer access
+    /// point with the same number. The generated name is the current one and is left out when that access point is gone
+    /// or renamed. Empty when the number was not in the configuration.
+    /// </summary>
+    private static string? AccessPointName(
+        StoredCardReadDto read,
+        PublishedConfigurationHistory history,
+        IReadOnlyDictionary<(Guid ScpId, short AcrNumber), AccessPointLabel> labels)
+    {
+        var acr = read.Read.AcrNumber;
+        if (history.At(read.ScpId, read.Read.ReceivedAtUtc, out _)?.Doors
+                .FirstOrDefault(door => door.Number == acr || door.ExitAcrNumber == acr) is not { } door)
+        {
+            return null;
+        }
+
+        var isExit = door.Number != acr;
+        var name = isExit ? $"{door.Name} (exit reader)" : door.Name;
+        return labels.TryGetValue((read.ScpId, acr), out var label) && label.IsExit == isExit && label.Name == door.Name
+            ? $"{name} · {label.Code}"
+            : name;
     }
 
     /// <summary>How long after a simulated read was sent its transaction is expected (the Gateway receives it within seconds).</summary>

@@ -29,6 +29,9 @@ public interface ILocationRepository
     /// <inheritdoc cref="CodeExistsBesideAsync"/>
     Task<bool> NameExistsBesideAsync(Location location, Guid? excludeId, CancellationToken cancellationToken);
 
+    /// <summary>True when an access point into this location carries the number in its generated name.</summary>
+    Task<bool> AccessPointNumberExistsAsync(Guid leadsToId, short number, CancellationToken cancellationToken);
+
     Task<bool> HasLocationsInsideAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>True when an access point leads to or comes from this location.</summary>

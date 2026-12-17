@@ -163,6 +163,11 @@ internal sealed class LocationRepository(AccessControlDbContext dbContext) : ILo
     public Task<bool> NameExistsBesideAsync(Location location, Guid? excludeId, CancellationToken cancellationToken) =>
         Beside(location, excludeId).AnyAsync(other => other.Name == location.Name, cancellationToken);
 
+    public Task<bool> AccessPointNumberExistsAsync(Guid leadsToId, short number, CancellationToken cancellationToken) =>
+        dbContext.Scps.AnyAsync(
+            scp => scp.Doors.Any(door => door.LeadsToId == leadsToId && door.LeadsToOrder == number),
+            cancellationToken);
+
     public Task<bool> HasLocationsInsideAsync(Guid id, CancellationToken cancellationToken) =>
         dbContext.Locations.AnyAsync(location => location.ParentId == id, cancellationToken);
 

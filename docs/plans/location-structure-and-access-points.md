@@ -63,12 +63,14 @@ Rules:
   (§3). A lobby or a yard is an area. Example: *Main HQ Gate* is an access point
   from Outside that leads to the site HQ; *Building One front door* leads from HQ to Building One.
 - **Every new area needs a security level, and so does a room directly in a building**; there is no silent default (see §5 rule 6). Only a room inside an area may be left empty: it then follows its area, and the screens say so.
+- **A code of an organization or location has no hyphen**, because hyphens separate the codes in generated access point names
+  (2026-12-17).
 - **Security levels are a list users manage** (§2.1), not fixed in code.
 - **Security level and owners belong to the place**, not the door. The minutes speak of an *area owner* who reviews
   access and approves visits. This changes the earlier suggestion of a
   security level on each door.
 - **A site, building, area or room can have one or more area owners** (requirement document; 2026-12-16).
-- A place cannot be deleted while it has places inside it or controllers that use it; access points are added to this check in L2. An organization or city with sites cannot be deleted.
+- A place cannot be deleted while it has places inside it or controllers, boards or access points that use it. An organization or city with sites cannot be deleted.
 
 ### 2.1 Security levels (decided 2026-12-15: flexible setup)
 
@@ -112,9 +114,9 @@ exists.
 | Field | Values | Note |
 |---|---|---|
 | **Leads to** | a site, building, area or room | required; decides which place-based reader groups include it |
-| **From** | a place, or Outside | optional; needed for the route check (§5) |
+| **From** | a place, or Outside | a choice is required; needed for the route check (§5) |
 | **Type** (exists) | Door, Gate, Turnstile | the physical equipment. *Barrier* exists in the code but is out of scope |
-| **Purpose** (new) | Main entrance, Secondary entrance, Internal door, Room door, Emergency exit | for lists, filters and reports |
+| **Purpose** (new) | Main entrance, Secondary entrance, Internal door, Room door, Emergency exit | shown in lists now; filters and reports later. Never changes how the door works |
 | **Counts for attendance** (new) | yes / no | which in/out readers feed attendance |
 
 - **Entry reader** = going *From → Leads to*. **Exit reader** = the opposite direction, with one of two meanings:
@@ -162,11 +164,15 @@ it is probably two readers with one release relay each (inference — confirm wi
 - **Generated name** = organization, site … location it leads to, then `IN` or `OUT`: `SANS-HQ-B1-IN`. The second access
   point into the same location gets a number: `SANS-HQ-B1-2-IN` (user, 2026-12-16). The number stays while the access point
   leads to the same location; the lowest free number is used for a new one. A number that is also the code of a location
-  directly inside is skipped. The name is worked out from the codes, so it changes when a code changes.
+  directly inside is skipped, and such a code is refused when an access point already has the number. The name is worked out from the codes, so it changes when a code changes.
 - **Shown** in the form, on the access point and reader cards, on the location page, in *Card reads* and in *Activity*.
   *Activity* leaves it out when the number belonged to another access point at that time.
 - **External boards** have an optional *installed in*; the built-in board is where the controller is.
-- **A location cannot be deleted** while an access point leads to or from it, or a board is installed in it.
+- **A location cannot be deleted** while an access point leads to or from it, or a board is installed in it. Changes that use
+  a location and changes that delete one run one at a time (`ILocationUsageLock`), so this also holds when two people save at
+  the same moment.
+- **Card reads and Activity** show the access point that had the number when the event was received. The generated name beside
+  it is today's.
 - Migration `AddAccessPointLocations`: existing access points lead to their site from outside, as internal doors, until
   edited. Location data is not part of a published version, so controllers show no unpublished changes because of it.
 
@@ -376,10 +382,15 @@ links each time. A further level later, such as Campus, becomes a small change.
 | **L4 Cardholders** | People with an organization, job role and work place; cards, access groups, assignments (groups and direct levels, validity, how granted), 32-level check, dated levels, exceptions, area owners, pending state per controller; departments and units, extended-time mark, one active card |
 | **Small extra** (any time) | Total and free controller memory on the controller page (§5.2) |
 
-### 8.1 Where we stopped (2026-12-16)
+### 8.1 Where we stopped (2026-12-17)
 
 **Done:** L1 and L2a, built and applied to the development database. The rules were tested through the forms on a database
-copy; nothing was tested on a real X1100.
+copy; nothing was tested on a real X1100, because the sandbox controller has not been received (2026-12-17). Reviewed on
+2026-12-17 against this plan: repeated generated names, deleting a location while it starts being used, and old card reads
+shown with a newer access point were fixed.
+
+**Sign-in** is left for a later stage (user, 2026-12-17). Until then everyone who can open the application can change
+everything; it is required before real use.
 
 **Next: L2b.** It changes command 115, so controllers will show unpublished changes. Not started; to do:
 
@@ -401,8 +412,8 @@ copy; nothing was tested on a real X1100.
   user left this open.
 - Is there a real guard building at the gate? If so, add it as a building under HQ.
 
-**Data still to enter:** readers on the HQ controller, then the access points Main HQ Gate (Outside → HQ) and Building One
-front door (HQ → Building One).
+**Data:** Building One has its front and rear door (Parking → Building One), published as version 2 and not applied yet. Main
+HQ Gate (Outside → HQ) is still to enter.
 
 Changes to `step-5-8-card-thin-slice.md` in L3: level numbers are allocated **per controller** (that plan numbers them
 1–254 for the whole system), and levels come from reader groups, not from doors picked one by one for each level.

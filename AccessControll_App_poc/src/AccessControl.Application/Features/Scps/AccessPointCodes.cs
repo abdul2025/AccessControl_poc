@@ -38,5 +38,13 @@ public static class AccessPointCodes
         return order;
     }
 
+    /// <summary>The access point number a location code reads like ("2"), or <c>null</c>. Number 1 is never shown.</summary>
+    public static short? OrderLike(string locationCode) =>
+        short.TryParse(locationCode, NumberStyles.None, CultureInfo.InvariantCulture, out var order)
+            && order > 1
+            && Text(order) == locationCode
+            ? order
+            : null;
+
     private static string Text(short order) => order.ToString(CultureInfo.InvariantCulture);
 }

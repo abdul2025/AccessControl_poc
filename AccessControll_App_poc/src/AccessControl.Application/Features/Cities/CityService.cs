@@ -1,12 +1,13 @@
 using AccessControl.Application.Features.Cities.DTOs;
 using AccessControl.Application.Features.Cities.Interfaces;
 using AccessControl.Application.Features.Cities.Ports;
+using AccessControl.Application.Features.Locations.Ports;
 using AccessControl.Domain.Common.Results;
 using CityEntity = AccessControl.Domain.Entities.City;
 
 namespace AccessControl.Application.Features.Cities;
 
-public sealed class CityService(ICityRepository repository) : ICityService
+public sealed class CityService(ICityRepository repository, ILocationUsageLock usageLock) : ICityService
 {
     public async Task<Result<IReadOnlyList<CityDto>>> ListAsync(CancellationToken cancellationToken) =>
         Result<IReadOnlyList<CityDto>>.Success(await repository.ListAsync(cancellationToken));
@@ -63,7 +64,10 @@ public sealed class CityService(ICityRepository repository) : ICityService
             : await repository.UpdateAsync(city, dto.RowVersion, cancellationToken);
     }
 
-    public async Task<Result> DeleteAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken)
+    public Task<Result> DeleteAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken) =>
+        usageLock.RunAsync(() => DeleteLockedAsync(id, rowVersion, cancellationToken), cancellationToken);
+
+    private async Task<Result> DeleteLockedAsync(Guid id, byte[] rowVersion, CancellationToken cancellationToken)
     {
         var city = await repository.GetForUpdateAsync(id, cancellationToken);
         if (city is null)
