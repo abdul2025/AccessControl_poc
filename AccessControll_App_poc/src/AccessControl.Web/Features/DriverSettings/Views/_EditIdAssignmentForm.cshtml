@@ -1,0 +1,64 @@
+@model IdAssignmentFormViewModel
+@* Every field of CC_IP_CLIENT_ID_ASSIGN in the SDK's order (SDK Specification PLT-04238 §14.11, paraphrased: HID confidential). *@
+
+<form asp-action="EditIdAssignment" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Gateway driver · command 19 · CC_IP_CLIENT_ID_ASSIGN</p>
+            <h2 class="modal-title" id="driver-form-title">Set IP Client ID Assignment</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+        <input type="hidden" asp-for="RowVersion" />
+
+        <p class="field-hint" style="margin-top: 0">
+            Which SCP ID a controller gets when it calls in. The ID stored in the controller is used when it is free; otherwise
+            the driver takes one from this range. The command can be sent only once per driver start.
+        </p>
+
+        <div class="table-card">
+            <table class="data-table command-form">
+                <thead><tr><th scope="col">HID field</th><th scope="col">Value</th><th scope="col">What it means</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <th scope="row"><code>assignmentFlags</code> <span class="command-form__position">field 2, bit 0</span></th>
+                        <td><label class="command-form__check"><input asp-for="Decrement" /> Decrement (1)</label></td>
+                        <td>Off: count up from the low end of the range. On: count down from the high end.</td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><code>assignmentFlags</code> <span class="command-form__position">field 2, bit 1</span></th>
+                        <td><label class="command-form__check"><input asp-for="NoReuse" /> No re-use (2)</label></td>
+                        <td>On: an ID is not given out again until the whole range has been used.</td>
+                    </tr>
+                    <partial name="_FixedField" model='new DriverFixedField("assignmentFlags", "2, bit 2", "No Hw ID: off", "HID allows it, this project does not: the ID stored in the controller would be ignored, so a linked controller would no longer get its record number (command 318).")' />
+                    <tr>
+                        <th scope="row"><label asp-for="IpClientIdRangeLow"><code>lowScpID</code></label> <span class="command-form__position">field 3</span></th>
+                        <td>
+                            <div class="form-field">
+                                <input asp-for="IpClientIdRangeLow" inputmode="numeric" />
+                                <span asp-validation-for="IpClientIdRangeLow" class="field-error"></span>
+                            </div>
+                        </td>
+                        <td>First ID of the range. HID allows 1 and up; here it starts at @DriverCommandValues.MinIpClientId, because 1–9999 are the numbers of controller records.</td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label asp-for="IpClientIdRangeHigh"><code>highScpID</code></label> <span class="command-form__position">field 4</span></th>
+                        <td>
+                            <div class="form-field">
+                                <input asp-for="IpClientIdRangeHigh" inputmode="numeric" />
+                                <span asp-validation-for="IpClientIdRangeHigh" class="field-error"></span>
+                            </div>
+                        </td>
+                        <td>
+                            Last ID of the range, at most @DriverCommandValues.MaxIpClientId. The range must hold more IDs than command 11
+                            <code>nScps</code> (now @Model.Settings.Values.MaxControllers).
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <partial name="_DriverFormFooter" />
+</form>

@@ -7,11 +7,11 @@
         DriverRunState.Running => ("success", "Gateway is running", "Listening for IP Client controllers."),
         DriverRunState.Stopped => ("neutral", "Gateway is stopped", "It shut down normally. No controller can connect until it starts again."),
         DriverRunState.NotResponding => ("warning", "Gateway is not responding", "No heartbeat for over 90 seconds — it was probably stopped abruptly, or lost the database."),
-        _ => ("neutral", "Gateway has not started yet", "Start the Gateway; its driver settings appear here within a few seconds."),
+        _ => ("neutral", "Gateway has not started yet", "Save the three commands below, then start the Gateway."),
     };
     if (Model.RunState == DriverRunState.Running && state is not null && Model.GatewayAddresses.Count > 0)
     {
-        detail = $"IP Address: {string.Join(", ", Model.GatewayAddresses)} · TCP {state.Started.Port} for IP Client controllers";
+        detail = $"IP Address: {string.Join(", ", Model.GatewayAddresses)} · TCP {state.Started.Values.Port} for IP Client controllers";
     }
 }
 
@@ -76,17 +76,21 @@
         }
     </div>
 
-    @if (state is not null)
-    {
-        var started = state.Started;
-
-        <section class="panel panel--compact" aria-labelledby="initial-commands-title">
+    @{
+        var shown = Model.Shown;
+        var saved = Model.Settings.Values;
+    }
+    <section class="panel panel--compact" aria-labelledby="initial-commands-title">
             <header class="panel__header">
                 <div>
                     <h2 id="initial-commands-title" class="panel__title">Gateway driver initial commands</h2>
                     <p class="panel__subtitle">
                         Sent once, in this order, when the Gateway starts — they set up the HID driver, not a controller.
-                        @if (Model.RunState != DriverRunState.Running)
+                        @if (state is null)
+                        {
+                            <text>Shown: saved values, or suggestions where nothing is saved yet.</text>
+                        }
+                        else if (Model.RunState != DriverRunState.Running)
                         {
                             <text>Shown: the values of its last start.</text>
                         }
@@ -105,66 +109,124 @@
                 </div>
             </header>
 
-            <div id="cmd-info" class="cmd-info" hidden>
-                <partial name="_DriverCommandsInfo" model="started" />
-            </div>
+            @if (state is not null)
+            {
+                <div id="cmd-info" class="cmd-info" hidden>
+                    <partial name="_DriverCommandsInfo" model="state.Started" />
+                </div>
+            }
+
+            @if (!Model.Settings.Saved.IsComplete)
+            {
+                <p class="notice notice--danger" role="alert">
+                    <strong>The Gateway will not start until all three commands are saved.</strong> Command @Model.MissingCommands @(Model.Settings.Saved.Missing.Count == 1 ? "is" : "are") not saved.
+                    Open each one with <strong>Edit</strong>, check the suggested values and save, then start the Gateway service.
+                </p>
+            }
+            else if (Model.AnyWaiting)
+            {
+                <p class="notice notice--warning" role="status">
+                    Saved changes are waiting: restart the Gateway service@(state is null ? "" : $" on {state.Started.GatewayHost}") to apply them.
+                    Commands 11, 19 and 12 are sent once per driver start.
+                </p>
+            }
 
             <div class="command-grid command-grid--compact">
                 <article class="command-card" aria-labelledby="cmd11-title">
                     <header class="command-card__header">
                         <span class="command-card__number"><span class="visually-hidden">Command </span>11</span>
-                        <div>
+                        <div class="command-card__heading">
                             <h3 id="cmd11-title" class="command-card__title">System Level Specification</h3>
-                            <p class="command-card__purpose">Driver memory</p>
+                            <p class="command-card__purpose">Driver limits</p>
                         </div>
+                        <a class="button button--secondary button--small command-card__edit" asp-action="EditSystem" data-modal aria-label="Edit command 11">Edit</a>
                     </header>
-                    <p class="stat"><span class="stat__value">@started.MaxControllers</span><span class="stat__label">channels / controllers</span></p>
+                    <p class="stat"><span class="stat__value">@shown.MaxChannels / @shown.MaxControllers</span><span class="stat__label">channels (nPorts) / controllers (nScps)</span></p>
+                    @if (Model.IsMissing(DriverStartCommand.System)) { <p class="command-card__note"><span class="status-badge status-badge--danger">Not saved yet</span></p> }
+                    @if (Model.IsWaiting(DriverStartCommand.System))
+                    {
+                        <p class="command-card__note"><span class="status-badge status-badge--warning">Restart to apply</span> saved: @saved.MaxChannels / @saved.MaxControllers</p>
+                    }
                 </article>
 
                 <article class="command-card" aria-labelledby="cmd19-title">
                     <header class="command-card__header">
                         <span class="command-card__number"><span class="visually-hidden">Command </span>19</span>
-                        <div>
+                        <div class="command-card__heading">
                             <h3 id="cmd19-title" class="command-card__title">IP Client ID Assignment</h3>
                             <p class="command-card__purpose">SCP ID for a controller that calls in</p>
                         </div>
+                        <a class="button button--secondary button--small command-card__edit" asp-action="EditIdAssignment" data-modal aria-label="Edit command 19">Edit</a>
                     </header>
                     <p class="stat" title="A controller keeps the ID stored in it when free; otherwise it gets one from this range, above every controller record's number (≤ 9999).">
-                        <span class="stat__value">@started.IpClientIdRangeLow–@started.IpClientIdRangeHigh</span>
-                        <span class="stat__label">fallback SCP IDs (@Model.FallbackIdCount)</span>
+                        <span class="stat__value">@shown.IpClientIdRangeLow–@shown.IpClientIdRangeHigh</span>
+                        <span class="stat__label">fallback SCP IDs (@shown.IpClientIdCount), flags @shown.AssignmentFlags</span>
                     </p>
+                    @if (Model.IsMissing(DriverStartCommand.IdAssignment)) { <p class="command-card__note"><span class="status-badge status-badge--danger">Not saved yet</span></p> }
+                    @if (Model.IsWaiting(DriverStartCommand.IdAssignment))
+                    {
+                        <p class="command-card__note"><span class="status-badge status-badge--warning">Restart to apply</span> saved: @saved.IpClientIdRangeLow–@saved.IpClientIdRangeHigh, flags @saved.AssignmentFlags</p>
+                    }
                 </article>
 
                 <article class="command-card" aria-labelledby="cmd12-title">
                     <header class="command-card__header">
                         <span class="command-card__number"><span class="visually-hidden">Command </span>12</span>
-                        <div>
-                            <h3 id="cmd12-title" class="command-card__title">Create Channel — IP Client listener</h3>
-                            <p class="command-card__purpose">The one channel every IP Client controller connects to</p>
+                        <div class="command-card__heading">
+                            <h3 id="cmd12-title" class="command-card__title">Create Channel</h3>
+                            <p class="command-card__purpose">IP Client listener, and the channels to IP Server controllers</p>
                         </div>
+                        <a class="button button--secondary button--small command-card__edit" asp-action="EditChannel" data-modal aria-label="Edit command 12">Edit</a>
                     </header>
                     <dl class="tile-grid">
-                        <div class="tile"><dt>TCP port</dt><dd>@started.Port</dd></div>
-                        <div class="tile"><dt>Channel</dt><dd>@started.ChannelId</dd></div>
-                        <div class="tile"><dt>Reply timeout</dt><dd>@DriverSettingsViewModel.Seconds(started.ReplyTimeoutMilliseconds)</dd></div>
-                        <div class="tile"><dt>Reconnect</dt><dd>@DriverSettingsViewModel.Seconds(started.RetryIntervalMilliseconds)</dd></div>
-                        <div class="tile tile--full"><dt>Security</dt><dd>@started.ChannelSecurity <span class="tile__sub">cType @started.ChannelType</span></dd></div>
+                        <div class="tile"><dt>TCP port</dt><dd>@shown.Port</dd></div>
+                        <div class="tile"><dt>Channel</dt><dd>@shown.ChannelId</dd></div>
+                        <div class="tile"><dt>Reply timeout</dt><dd>@DriverSettingsViewModel.Seconds(shown.ReplyTimeoutMilliseconds)</dd></div>
+                        <div class="tile"><dt>Reconnect</dt><dd>@DriverSettingsViewModel.Seconds(shown.RetryIntervalMilliseconds)</dd></div>
+                        <div class="tile tile--full"><dt>IP Client security</dt><dd>@(state?.Started.ChannelSecurity ?? DriverSettingsViewModel.ChannelTypeLabel(shown.ChannelType)) <span class="tile__sub">cType @shown.ChannelType</span></dd></div>
+                        <div class="tile tile--full"><dt>IP Server security</dt><dd>@DriverSettingsViewModel.ChannelTypeLabel(shown.IpServerChannelType) <span class="tile__sub">cType @shown.IpServerChannelType</span></dd></div>
                     </dl>
+                    @if (Model.IsMissing(DriverStartCommand.CreateChannel)) { <p class="command-card__note"><span class="status-badge status-badge--danger">Not saved yet</span></p> }
+                    @if (Model.IsWaiting(DriverStartCommand.CreateChannel))
+                    {
+                        <p class="command-card__note">
+                            <span class="status-badge status-badge--warning">Restart to apply</span>
+                            saved: TCP @saved.Port, channel @saved.ChannelId, cType @saved.ChannelType (IP Server @saved.IpServerChannelType),
+                            timeout @DriverSettingsViewModel.Seconds(saved.ReplyTimeoutMilliseconds), reconnect @DriverSettingsViewModel.Seconds(saved.RetryIntervalMilliseconds)
+                        </p>
+                    }
                 </article>
             </div>
-        </section>
-    }
+
+            @if (Model.Settings is { UpdatedAtUtc: { } changedAt } settings)
+            {
+                <p class="field-hint">
+                    Saved settings v@(settings.Version), changed <time datetime="@AuditDisplay.Iso(changedAt)" title="@AuditDisplay.Format(changedAt)">@Model.Ago(changedAt)</time>@(settings.UpdatedBy is { } by ? $" by {by}" : "").
+                    @if (state?.Started.AppliedSettingsVersion is { } applied)
+                    {
+                        <text>The Gateway last started with v@(applied).</text>
+                    }
+                    else if (state is not null)
+                    {
+                        <text>The Gateway was last started before these settings existed.</text>
+                    }
+                </p>
+            }
+    </section>
 
     <partial name="_AvailableControllers" model="Model.AvailableControllers" />
 
     <details class="how-to">
         <summary>How to change the driver settings</summary>
         <ol>
-            <li>On the Gateway server@(state is null ? "" : $" ({state.Started.GatewayHost})"), edit <code>appsettings.json</code> → section <code>"Aero"</code>, or set <code>Aero__Port</code>-style environment variables.</li>
-            <li>Restart the Gateway service. Commands 11 and 19 can only be sent once per driver start.</li>
-            <li>Changing the port or security mode disconnects every controller until its Configuration Manager matches.</li>
+            <li>Use <strong>Edit</strong> on each command above and save. Every field of the HID command is shown; the grey ones are fixed. Nothing is sent yet.</li>
+            <li>Restart the Gateway service@(state is null ? "" : $" on {state.Started.GatewayHost}"). It reads the saved values and sends 11 → 19 → 12 with them; a card shows <em>Restart to apply</em> until then. Commands 11 and 19 can only be sent once per driver start.</li>
+            <li>Changing the port or security disconnects every IP Client controller until its Configuration Manager matches.</li>
         </ol>
-        <p class="field-hint">These configure the HID driver inside the Gateway — not a controller. Nothing here is sent over the network.</p>
+        <p class="field-hint">
+            The Gateway reads these values only from the database. It does not start until all three commands are saved, and its log then says what is missing.
+            These configure the HID driver inside the Gateway — not a controller.
+        </p>
     </details>
 </section>
 

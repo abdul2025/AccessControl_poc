@@ -550,6 +550,18 @@ body {
 .command-card__title { margin: 0; font-size: 1rem; font-weight: 600; }
 .command-card__purpose { margin: 0.1rem 0 0; font-size: 0.9rem; color: #6c757d; }
 .command-card__note { margin: 0; font-size: 0.85rem; color: #6c757d; }
+.command-card__heading { flex: 1; min-width: 0; }
+.command-card__edit { flex: none; }
+
+/* Full command forms (11 / 19 / 12): one row per field of the HID structure, fixed fields locked */
+.command-form th[scope="row"] { font-weight: 600; white-space: nowrap; vertical-align: top; }
+.command-form td { vertical-align: top; }
+.command-form .form-field { min-width: 11rem; }
+.command-form__position { display: block; font-size: 0.8rem; font-weight: 400; color: #6c757d; }
+.command-form__fixed { background: #f8f9fa; }
+.command-form__locked { font-variant-numeric: tabular-nums; margin-right: 0.4rem; }
+.command-form__check { display: inline-flex; align-items: center; gap: 0.4rem; }
+.command-form__section { margin: 1.2rem 0 0.4rem; font-size: 1rem; font-weight: 600; }
 
 .stat { display: flex; flex-direction: column; margin: 0; }
 .stat__value { font-size: 2rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }

@@ -1,9 +1,14 @@
+using AccessControl.Domain.Catalog;
+
 namespace AccessControl.Application.Features.DriverSettings.DTOs;
 
 /// <summary>
-/// The driver settings the Gateway started the HID driver with (commands 11, 19 and 12, spec §5.3). They live in the
-/// Gateway's appsettings.json (section <c>Aero</c>); the Gateway reports them so the Web can show them.
+/// The driver settings the Gateway started the HID driver with (commands 11, 19 and 12, spec §5.3): the values saved on
+/// the Web's Gateway driver page. The Gateway reports them so the Web can show them.
 /// </summary>
+/// <param name="AppliedSettingsVersion">
+/// The <see cref="Domain.Entities.DriverSettings.Version"/> the driver was started with; <c>null</c> on a start before 2026-12-18.
+/// </param>
 /// <param name="GatewayAddresses">
 /// The Gateway machine's IPv4 addresses, comma-separated ("192.168.1.20, 10.0.0.5"); empty when none was found.
 /// Command 12 has no local address field (only <c>cPort</c>), so the listener is assumed to accept on every one of them
@@ -14,16 +19,65 @@ public sealed record DriverStartedDto(
     string GatewayHost,
     string GatewayAddresses,
     DateTimeOffset StartedAtUtc,
-    int MaxControllers,
-    int IpClientIdRangeLow,
-    int IpClientIdRangeHigh,
-    int ChannelId,
-    int ChannelType,
+    DriverCommandValues Values,
     string ChannelSecurity,
-    int Port,
-    int ReplyTimeoutMilliseconds,
-    int RetryIntervalMilliseconds,
-    DriverSdkDto? Sdk = null);
+    DriverSdkDto? Sdk = null,
+    int? AppliedSettingsVersion = null);
+
+/// <summary>Which of the three start commands a user has saved. The Gateway starts only when all of them are.</summary>
+public sealed record DriverCommandsSavedDto(bool System, bool IdAssignment, bool Channel)
+{
+    public static readonly DriverCommandsSavedDto None = new(false, false, false);
+
+    /// <summary>In the order the Gateway sends them.</summary>
+    public IReadOnlyList<DriverStartCommand> Missing =>
+    [
+        .. System ? Array.Empty<DriverStartCommand>() : [DriverStartCommand.System],
+        .. IdAssignment ? Array.Empty<DriverStartCommand>() : [DriverStartCommand.IdAssignment],
+        .. Channel ? Array.Empty<DriverStartCommand>() : [DriverStartCommand.CreateChannel],
+    ];
+
+    public bool IsComplete => Missing.Count == 0;
+
+    public bool Includes(DriverStartCommand command) => !Missing.Contains(command);
+}
+
+/// <summary>The 11 / 19 / 12 values the Web edits: the saved row; suggested values for what is not saved yet.</summary>
+/// <param name="Version">The saved row's version; <c>null</c> while no row exists.</param>
+/// <param name="RowVersion">Concurrency token of the saved row; <c>null</c> while no row exists.</param>
+/// <param name="ControllerRecordCount">Controller records in the database, to compare with command 11 <c>nScps</c>.</param>
+public sealed record DriverSettingsDto(
+    DriverCommandValues Values,
+    DriverCommandsSavedDto Saved,
+    int? Version,
+    DateTimeOffset? UpdatedAtUtc,
+    string? UpdatedBy,
+    byte[]? RowVersion,
+    int ControllerRecordCount);
+
+/// <summary>Gateway: the saved values to start the driver with, and their version.</summary>
+public sealed record DriverStartValuesDto(DriverCommandValues Values, int Version);
+
+/// <summary>Command 11 fields a user can change.</summary>
+public sealed record DriverSystemDto(int MaxChannels, int MaxControllers);
+
+/// <summary>Command 19 fields a user can change.</summary>
+public sealed record DriverIdAssignmentDto(int AssignmentFlags, int RangeLow, int RangeHigh);
+
+/// <summary>Command 12 fields a user can change: the IP Client listener, and the IP Server channels.</summary>
+public sealed record DriverChannelDto(
+    int ChannelId, int ChannelType, int Port, int ReplyTimeoutMilliseconds, int RetryIntervalMilliseconds, int IpServerChannelType);
+
+/// <summary>Repository answer for the saved row.</summary>
+public sealed record SavedDriverSettingsDto(
+    DriverCommandValues Values,
+    DriverCommandsSavedDto Saved,
+    int Version,
+    DateTimeOffset CreatedAtUtc,
+    string? CreatedBy,
+    DateTimeOffset? UpdatedAtUtc,
+    string? UpdatedBy,
+    byte[] RowVersion);
 
 /// <summary>
 /// The HID Aero SDK the Gateway runs: one package, named after its driver version, holding the native driver and the

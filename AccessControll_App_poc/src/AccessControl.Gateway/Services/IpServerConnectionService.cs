@@ -145,7 +145,7 @@ internal sealed partial class IpServerConnectionService(
         if (connections.NextFreeIdentityNumber() is not { } number)
         {
             ReportProblem(new IpServerTargetDto(pending.PendingScpId, 0, name, pending.Host, pending.Port, Allocation: null),
-                $"The {name} is not connected: no temporary SCP number is free (Aero:IpClientIdRangeHigh leaves no room).");
+                $"The {name} is not connected: no temporary SCP number is free (command 19 highScpID leaves no room below 16383).");
             return;
         }
 

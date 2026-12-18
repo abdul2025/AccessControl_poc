@@ -1,0 +1,7 @@
+@model DriverFixedField
+@* A field of the HID structure the user cannot change: shown locked, never posted. *@
+<tr class="command-form__fixed">
+    <th scope="row"><code>@Model.Name</code> <span class="command-form__position">field @Model.Position</span></th>
+    <td><span class="command-form__locked">@Model.Value</span> <span class="status-badge status-badge--neutral">Fixed</span></td>
+    <td>@Model.Reason</td>
+</tr>

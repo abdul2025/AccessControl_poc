@@ -1,0 +1,6 @@
+@* Footer shared by the command 11 / 19 / 12 forms. *@
+<div class="modal-footer">
+    <span class="field-hint" style="margin-right: auto">Nothing is sent now. The Gateway uses the values at its next start.</span>
+    <a class="button button--secondary" asp-action="Index" data-bs-dismiss="@(ViewData[AccessControl.Web.Controllers.ModalFormController.IsModalViewDataKey] is true ? "modal" : null)">Cancel</a>
+    <button type="submit" class="button button--primary">Save</button>
+</div>

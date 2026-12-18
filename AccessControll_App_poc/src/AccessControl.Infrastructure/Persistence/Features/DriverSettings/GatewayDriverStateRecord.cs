@@ -3,7 +3,8 @@ namespace AccessControl.Infrastructure.Persistence.Features.DriverSettings;
 /// <summary>
 /// The settings the Gateway started the HID driver with (commands 11, 19, 12) and whether it still runs. One row;
 /// persistence-only and written by the Gateway alone (no row version), read by the Web — like
-/// <c>ScpConnectionStates</c>. The values themselves are configured in the Gateway's appsettings.json.
+/// <c>ScpConnectionStates</c>. The values come from <c>GatewayDriverSettings</c>
+/// (saved on the Web).
 /// </summary>
 internal sealed class GatewayDriverStateRecord
 {
@@ -25,7 +26,9 @@ internal sealed class GatewayDriverStateRecord
     public DateTimeOffset LastHeartbeatAtUtc { get; set; }
     public DateTimeOffset? StoppedAtUtc { get; set; }
 
+    public int MaxChannels { get; set; }
     public int MaxControllers { get; set; }
+    public int AssignmentFlags { get; set; }
     public int IpClientIdRangeLow { get; set; }
     public int IpClientIdRangeHigh { get; set; }
     public int ChannelId { get; set; }
@@ -34,6 +37,10 @@ internal sealed class GatewayDriverStateRecord
     public int Port { get; set; }
     public int ReplyTimeoutMilliseconds { get; set; }
     public int RetryIntervalMilliseconds { get; set; }
+    public int IpServerChannelType { get; set; }
+
+    /// <summary><c>GatewayDriverSettings.Version</c> the driver started with; null = a start before 2026-12-18.</summary>
+    public int? AppliedSettingsVersion { get; set; }
 
     // The HID Aero SDK the Gateway runs (DriverSdkDto); null on rows written before it was reported.
     public const int SdkVersionMaxLength = 40;

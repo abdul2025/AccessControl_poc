@@ -43,7 +43,7 @@ builder.Services.AddHostedService(provider => provider.GetRequiredService<Hardwa
 builder.Services.AddSingleton<CommandDispatchService>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<CommandDispatchService>());
 
-// Shows the driver's start values (appsettings.json "Aero") on the Web's Gateway driver page, plus a heartbeat.
+// Shows the driver's start values on the Web's Gateway driver page, plus a heartbeat.
 builder.Services.AddHostedService<DriverStateReportingService>();
 
 // Needs only the database: published versions get their command list even while no controller is connected.
@@ -54,4 +54,12 @@ builder.Services.AddSingleton<ConfigurationApplyService>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<ConfigurationApplyService>());
 
 var host = builder.Build();
-host.Run();
+try
+{
+    host.Run();
+}
+catch (DriverNotConfiguredException)
+{
+    // Already logged with what to do (DriverLifetimeService): end with a failure code instead of an unhandled crash.
+    Environment.ExitCode = 1;
+}

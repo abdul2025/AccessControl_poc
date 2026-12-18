@@ -366,6 +366,112 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.ToTable("Doors", (string)null);
                 });
 
+            modelBuilder.Entity("AccessControl.Domain.Entities.DriverSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AssignmentFlags")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChannelId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ChannelSaved")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ChannelType")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset?>("DeletedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IdAssignmentSaved")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("IpClientIdRangeHigh")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IpClientIdRangeLow")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IpServerChannelType")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("MaxChannels")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxControllers")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReplyTimeoutMilliseconds")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RetryIntervalMilliseconds")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<bool>("SingleRow")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("SystemSaved")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SingleRow")
+                        .IsUnique()
+                        .HasDatabaseName("IX_GatewayDriverSettings_SingleRow")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("GatewayDriverSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GatewayDriverSettings_IpClientIdRange", "[IpClientIdRangeLow] >= 10000 AND [IpClientIdRangeHigh] <= 16383 AND [IpClientIdRangeLow] <= [IpClientIdRangeHigh]");
+
+                            t.HasCheckConstraint("CK_GatewayDriverSettings_MaxChannels", "[MaxChannels] BETWEEN 1 AND 1024");
+
+                            t.HasCheckConstraint("CK_GatewayDriverSettings_MaxControllers", "[MaxControllers] BETWEEN 1 AND 1024");
+
+                            t.HasCheckConstraint("CK_GatewayDriverSettings_Port", "[Port] BETWEEN 1 AND 32767");
+                        });
+                });
+
             modelBuilder.Entity("AccessControl.Domain.Entities.InputPoint", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1039,6 +1145,12 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("int");
 
+                    b.Property<int?>("AppliedSettingsVersion")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AssignmentFlags")
+                        .HasColumnType("int");
+
                     b.Property<int>("ChannelId")
                         .HasColumnType("int");
 
@@ -1075,8 +1187,14 @@ namespace AccessControl.Infrastructure.Persistence.Migrations
                     b.Property<int>("IpClientIdRangeLow")
                         .HasColumnType("int");
 
+                    b.Property<int>("IpServerChannelType")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset>("LastHeartbeatAtUtc")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("MaxChannels")
+                        .HasColumnType("int");
 
                     b.Property<int>("MaxControllers")
                         .HasColumnType("int");

@@ -99,7 +99,8 @@ Order: **11** → **19** (planned, 4a) → IP Server channels if any (12 / 1013 
 
 ### 11 — System Level Specification ✅
 
-Allocates the driver's internal tables. `nPorts` and `nScps` = **512** (`Aero:MaxControllers`).
+Limits how many channels (`nPorts`) and controllers (`nScps`) the driver may create; suggested **512** each. The values of
+11, 19 and 12 are saved on the Web's Gateway driver page; without them the Gateway does not start (spec §5.3).
 
 ```
 11 512 512 0 0 1 0 0 0 0 0
@@ -111,7 +112,7 @@ Opens the listening channel the X1100s call into (IP Client mode).
 
 | Field | Value | Meaning |
 |---|---|---|
-| channel id | 44 | `Aero:ChannelId` |
+| channel id | 44 | Number of the listener channel |
 | type | 7 | IP Client, TLS if the controller accepts it (263 = TLS required, 775 / 1287 with certificates) |
 | port | 3001 | TCP port |
 | reply timeout | 3000 ms | wait for a controller reply |

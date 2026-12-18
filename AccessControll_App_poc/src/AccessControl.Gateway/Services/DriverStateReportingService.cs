@@ -6,45 +6,37 @@ using AccessControl.Application.Features.DriverSettings.Interfaces;
 using AccessControl.Infrastructure.Aero;
 using AccessControl.Infrastructure.Aero.Driver;
 using AccessControl.Infrastructure.Aero.Messages;
-using Microsoft.Extensions.Options;
 
 namespace AccessControl.Gateway.Services;
 
 /// <summary>
-/// Reports the settings the driver was started with (commands 11, 19, 12 from appsettings.json, section <c>Aero</c>)
-/// so the Web can show them on its Gateway driver page, refreshes a heartbeat while the Gateway runs, and records a
-/// normal shutdown. Registered after <see cref="DriverLifetimeService"/>, so the driver is started before the first
-/// report and the stop is recorded before the driver shuts down.
+/// Reports the settings the driver was started with (commands 11, 19, 12: <see cref="AeroDriver.Current"/>, with the
+/// saved version they came from) so the Web can show them on its Gateway driver page and see a change waiting for a
+/// restart, refreshes a heartbeat while the Gateway runs, and records a normal shutdown. Registered after
+/// <see cref="DriverLifetimeService"/>, so the driver is started before the first report and the stop is recorded
+/// before the driver shuts down.
 /// </summary>
 internal sealed partial class DriverStateReportingService(
     IServiceScopeFactory scopeFactory,
     AeroDriver driver,
-    IOptions<AeroOptions> options,
     ILogger<DriverStateReportingService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (driver.StartedAtUtc is not { } startedAtUtc)
+        if (driver.StartedAtUtc is not { } startedAtUtc || driver.Current is not { } current)
         {
             return;  // the driver did not start; the host is already stopping with the reason in the log
         }
 
-        var settings = options.Value;
         var started = new DriverStartedDto(
             driver.DriverVersion ?? "unknown",
             Environment.MachineName,
             string.Empty,  // read on every heartbeat below
             startedAtUtc,
-            settings.MaxControllers,
-            settings.IpClientIdRangeLow,
-            settings.IpClientIdRangeHigh,
-            settings.ChannelId,
-            settings.ChannelType,
-            AeroCodes.IpClientChannelType(settings.ChannelType),
-            settings.Port,
-            settings.ReplyTimeoutMilliseconds,
-            settings.RetryIntervalMilliseconds,
-            driver.Sdk);
+            current.Values,
+            AeroCodes.IpClientChannelType(current.Values.ChannelType),
+            driver.Sdk,
+            current.Version);
 
         using var timer = new PeriodicTimer(DriverStateDto.HeartbeatInterval);
         do
@@ -53,9 +45,9 @@ internal sealed partial class DriverStateReportingService(
             {
                 // The addresses are re-read on every heartbeat (unlike the driver values, fixed per start), so a new
                 // DHCP lease or a changed network adapter shows on the Web page within one heartbeat.
-                var current = started with { GatewayAddresses = LocalIpv4Addresses() };
+                var report = started with { GatewayAddresses = LocalIpv4Addresses() };
                 await using var scope = scopeFactory.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<IDriverSettingsService>().ReportRunningAsync(current, stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<IDriverSettingsService>().ReportRunningAsync(report, stoppingToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

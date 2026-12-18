@@ -17,14 +17,10 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddAeroDriver(this IServiceCollection services, IConfiguration configuration)
     {
-        // Invalid driver settings stop the host at startup instead of failing on first connection.
+        // Invalid options stop the host at startup instead of failing on first connection.
         services.AddOptions<AeroOptions>()
             .Bind(configuration.GetSection(AeroOptions.SectionName))
             .ValidateDataAnnotations()
-            .Validate(options => options.IsIpClientIdRangeValid,
-                $"{AeroOptions.SectionName}:{nameof(AeroOptions.IpClientIdRangeHigh)} - {nameof(AeroOptions.IpClientIdRangeLow)} + 1 must exceed {nameof(AeroOptions.MaxControllers)} (SDK command 19).")
-            .Validate(options => options.ChannelId < options.MaxControllers,
-                $"{AeroOptions.SectionName}:{nameof(AeroOptions.ChannelId)} must be below {nameof(AeroOptions.MaxControllers)}: IP Server channels are numbered from 1 up to it (step 4e).")
             .ValidateOnStart();
 
         services.TryAddSingleton(TimeProvider.System);

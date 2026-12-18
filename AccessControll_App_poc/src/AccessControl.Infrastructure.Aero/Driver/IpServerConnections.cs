@@ -1,11 +1,11 @@
 using System.Net;
 using AccessControl.Application.Features.ScpProvisioning.DTOs;
 using AccessControl.Application.Features.Scps.DTOs;
+using AccessControl.Domain.Catalog;
 using AccessControl.Domain.Common.Results;
 using AccessControl.Infrastructure.Aero.Commands;
 using HID.Aero.ScpdNet.Wrapper;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace AccessControl.Infrastructure.Aero.Driver;
 
@@ -21,14 +21,13 @@ public sealed record IpServerConnection(
 /// IP Server controllers in the driver (spec §5.4; docs/plans/step-4e-ip-server-connections.md). Each one gets its own
 /// channel and an SCP whose number is the record's number:
 /// <c>12 → 1013 → 1116 / 1107 / 1105 → 207</c> to connect, <c>208 → 015 → 014</c> to remove. After 207 the driver
-/// keeps redialling the controller every <see cref="AeroOptions.IpServerRetryIntervalMilliseconds"/> by itself.
+/// keeps redialling the controller every <c>timer2</c> milliseconds of command 12 by itself.
 /// Channel numbers are kept in memory for this driver run only. An available controller (no record yet) is connected
 /// without 1116 / 1107 / 1105 and under a temporary number (<see cref="NextFreeIdentityNumber"/>).
 /// </summary>
 public sealed partial class IpServerConnections(
     AeroDriver driver,
     AeroCommandWriter writer,
-    IOptions<AeroOptions> options,
     ILogger<IpServerConnections> logger)
 {
     /// <summary>1013 <c>nCommAccess</c>: 4 = TCP/IP connect to remote, +256 = transactions off until 303 (SDK §3.3.1, §5.11).</summary>
@@ -77,8 +76,13 @@ public sealed partial class IpServerConnections(
     {
         lock (_gate)
         {
+            if (driver.Current is not { } current)
+            {
+                return null;  // the driver is stopping or not started
+            }
+
             var used = _connections.Values.Select(item => (int)item.ScpNumber).ToHashSet();
-            for (var number = options.Value.IpClientIdRangeHigh + 1; number <= MaxDriverScpId; number++)
+            for (var number = current.Values.IpClientIdRangeHigh + 1; number <= MaxDriverScpId; number++)
             {
                 if (!used.Contains(number))
                 {
@@ -118,10 +122,10 @@ public sealed partial class IpServerConnections(
 
             if (NextFreeChannel() is not { } channelId)
             {
-                return Failure($"all {options.Value.MaxControllers - 1} IP Server channels are in use (Aero:MaxControllers)");
+                return Failure($"all {driver.Values.MaxChannels - 1} IP Server channels are in use (command 11 nPorts)");
             }
 
-            var settings = options.Value;
+            var settings = driver.Values;
             var steps = 0;
             try
             {
@@ -129,12 +133,12 @@ public sealed partial class IpServerConnections(
                 {
                     nChannelId = channelId,
                     cType = (short)settings.IpServerChannelType,
-                    cPort = 0,
-                    baud_rate = 0,
+                    cPort = DriverCommandFixedValues.IpServerPort,
+                    baud_rate = DriverCommandFixedValues.BaudRate,
                     timer1 = settings.ReplyTimeoutMilliseconds,
-                    timer2 = settings.IpServerRetryIntervalMilliseconds,
+                    timer2 = settings.RetryIntervalMilliseconds,
                     cModemId = null!,
-                    cRTSMode = 0,
+                    cRTSMode = DriverCommandFixedValues.RtsMode,
                 });
                 steps = 1;
 
@@ -268,8 +272,8 @@ public sealed partial class IpServerConnections(
     private short? NextFreeChannel()
     {
         var used = _connections.Values.Select(item => item.ChannelId).ToHashSet();
-        var listener = options.Value.ChannelId;
-        for (var channel = 1; channel < options.Value.MaxControllers; channel++)
+        var listener = driver.Values.ChannelId;
+        for (var channel = 1; channel < driver.Values.MaxChannels; channel++)
         {
             if (channel != listener && !used.Contains((short)channel))
             {

@@ -1,4 +1,5 @@
 using AccessControl.Application.Features.DriverSettings.DTOs;
+using AccessControl.Domain.Catalog;
 using AccessControl.Infrastructure.Aero.Commands;
 using HID.Aero.ScpdNet.Wrapper;
 using Microsoft.Extensions.Logging;
@@ -9,6 +10,8 @@ namespace AccessControl.Infrastructure.Aero.Driver;
 /// <summary>
 /// Owns the driver's process-wide lifetime: command 11 (allocate) and 19 on start, 12 (IP Client listener) once the
 /// IP Server controllers exist, command 203 (shutdown) on stop (spec §5.3, §5.0 rule 5). Exactly one instance per process.
+/// The 11 / 19 / 12 values come from <see cref="DriverStartSettings"/> and are fixed for the run (<see cref="Current"/>);
+/// the rest (debug file) from <see cref="AeroOptions"/>.
 /// </summary>
 public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvider timeProvider, ILogger<AeroDriver> logger)
 {
@@ -59,7 +62,18 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
         return fullPath;
     }
 
-    public void Start()
+    /// <summary>The 11 / 19 / 12 values of this driver run; <c>null</c> while the driver is not started.</summary>
+    public DriverStartSettings? Current { get; private set; }
+
+    /// <summary>
+    /// The 11 / 19 / 12 values of this driver run. Only valid while the driver is started: everything that numbers
+    /// channels or SCPs must use these.
+    /// </summary>
+    public DriverCommandValues Values =>
+        Current?.Values ?? throw new InvalidOperationException("The HID Aero driver is not started.");
+
+    /// <summary>Loads the driver and sends 11 and 19 with <paramref name="start"/>'s values (once per driver start).</summary>
+    public void Start(DriverStartSettings start)
     {
         lock (_gate)
         {
@@ -68,7 +82,13 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
                 return;
             }
 
+            if (start.Values.Validate() is { } invalid)
+            {
+                throw new InvalidOperationException($"The driver settings v{start.Version} are invalid: {invalid}");
+            }
+
             var settings = options.Value;
+            var values = start.Values;
             var fileVersion = NativeDriverGuard.EnsureLoadable();
             var version = SCPDLL.scpGetDllVersion();
             LogDriverLoaded(logger, fileVersion, FormatPackedVersion(version));
@@ -84,23 +104,25 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
 
             Post(AeroCommand.SystemLevelSpecification, new CC_SYS
             {
-                nPorts = (short)settings.MaxControllers,
-                nScps = (short)settings.MaxControllers,
-                nTimezones = 0,
-                nHolidays = 0,
-                bDirectMode = 1,
-                debug_rq = 0,
+                nPorts = (short)values.MaxChannels,
+                nScps = (short)values.MaxControllers,
+                nTimezones = DriverCommandFixedValues.Timezones,
+                nHolidays = DriverCommandFixedValues.Holidays,
+                bDirectMode = DriverCommandFixedValues.DirectMode,
+                debug_rq = DriverCommandFixedValues.DebugRequest,
             });
 
             // Once per driver start, before any controller can call in (SDK §14.11; spec §5.0 rule 4): the controller's
             // stored ID is used when free, otherwise one from this range — never a record's number.
             Post(AeroCommand.IpClientIdAssignment, new CC_IP_CLIENT_ID_ASSIGN
             {
-                assignmentFlags = 0,  // defaults: honour the stored ID, increment, re-use
-                lowScpID = (short)settings.IpClientIdRangeLow,
-                highScpID = (short)settings.IpClientIdRangeHigh,
+                assignmentFlags = (short)values.AssignmentFlags,  // decrement / no re-use; never "No Hw ID" (spec open item 16)
+                lowScpID = (short)values.IpClientIdRangeLow,
+                highScpID = (short)values.IpClientIdRangeHigh,
             });
 
+            LogStartValues(logger, start.Version, values.MaxChannels, values.MaxControllers, values.AssignmentFlags, values.IpClientIdRangeLow, values.IpClientIdRangeHigh);
+            Current = start;
             _started = true;
             DriverVersion = FormatPackedVersion(version);
             StartedAtUtc = timeProvider.GetUtcNow();
@@ -125,17 +147,17 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
                 return;
             }
 
-            var settings = options.Value;
+            var settings = Values;
             Post(AeroCommand.CreateChannel, new CC_CHANNEL
             {
                 nChannelId = (short)settings.ChannelId,
                 cType = (short)settings.ChannelType,
                 cPort = (short)settings.Port,
-                baud_rate = 0,
+                baud_rate = DriverCommandFixedValues.BaudRate,
                 timer1 = settings.ReplyTimeoutMilliseconds,
                 timer2 = settings.RetryIntervalMilliseconds,
                 cModemId = null!,   // not used for TCP/IP; the HID samples pass null as well
-                cRTSMode = 0,
+                cRTSMode = DriverCommandFixedValues.RtsMode,
             });
 
             IsListening = true;
@@ -159,6 +181,7 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
             _started = false;
             IsListening = false;
             StartedAtUtc = null;
+            Current = null;
             LogShutdown(logger, accepted);
         }
     }
@@ -179,6 +202,10 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
 
     [LoggerMessage(Level = LogLevel.Information, Message = "HID Aero driver loaded: file {FileVersion}, API {ApiVersion}.")]
     private static partial void LogDriverLoaded(ILogger logger, string fileVersion, string apiVersion);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Commands 11 and 19 accepted (saved settings v{Version}): {MaxChannels} channels, {MaxControllers} controllers, assignment flags {AssignmentFlags}, IP Client SCP IDs {RangeLow}-{RangeHigh}.")]
+    private static partial void LogStartValues(ILogger logger, int version, int maxChannels, int maxControllers, int assignmentFlags, int rangeLow, int rangeHigh);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "HID Aero driver debug file enabled: {Path}.")]
     private static partial void LogDebugFileEnabled(ILogger logger, string path);

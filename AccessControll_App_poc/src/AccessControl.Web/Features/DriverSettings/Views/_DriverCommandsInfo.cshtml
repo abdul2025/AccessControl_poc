@@ -40,10 +40,10 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
         <h4><span class="chip">11</span> <code>enCcSystem</code> → <code>CC_SYS</code></h4>
 <pre class="cmd-info__code"><code>scpCfgCmndEx(11, new CC_SYS
 {
-    nPorts = @Model.MaxControllers, nScps = @Model.MaxControllers,
+    nPorts = @Model.Values.MaxChannels, nScps = @Model.Values.MaxControllers,
     nTimezones = 0, nHolidays = 0, bDirectMode = 1, debug_rq = 0,
 });
-// string form: 11 @Model.MaxControllers @Model.MaxControllers 0 0 1 0 0 0 0 0</code></pre>
+// string form: 11 @Model.Values.MaxChannels @Model.Values.MaxControllers 0 0 1 0 0 0 0 0</code></pre>
 
         <div class="table-card cmd-info__table">
             <table class="data-table">
@@ -54,22 +54,23 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                 <tbody>
                     <tr>
                         <td><code>nPorts</code> (2)</td>
-                        <td>@Model.MaxControllers</td>
+                        <td>@Model.Values.MaxChannels</td>
                         <td>
                             The most <strong>channels</strong> the driver may create with command 12 (1–1024). It is a
-                            limit, not memory reserved up front. This Gateway uses one channel: the IP Client listener.
+                            limit, not memory reserved up front. This Gateway uses one for the IP Client
+                            listener and one per IP Server controller.
                         </td>
                     </tr>
                     <tr>
                         <td><code>nScps</code> (3)</td>
-                        <td>@Model.MaxControllers</td>
+                        <td>@Model.Values.MaxControllers</td>
                         <td>
                             The most <strong>controllers (SCPs)</strong> that may be created in the driver (1–1024),
                             also a limit. With IP Client the driver creates one by itself for each controller that
                             connects (SDK §3.3: command 1013 is implied at connection time). The command 19 range must
                             hold more IDs than this
-                            (@Model.IpClientIdRangeLow–@Model.IpClientIdRangeHigh =
-                            @(Model.IpClientIdRangeHigh - Model.IpClientIdRangeLow + 1) IDs).
+                            (@Model.Values.IpClientIdRangeLow–@Model.Values.IpClientIdRangeHigh =
+                            @Model.Values.IpClientIdCount IDs).
                         </td>
                     </tr>
                     <tr>
@@ -121,10 +122,10 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
         <h4><span class="chip">19</span> <code>enCcIpClientIDAssignment</code> → <code>CC_IP_CLIENT_ID_ASSIGN</code></h4>
 <pre class="cmd-info__code"><code>scpCfgCmndEx(19, new CC_IP_CLIENT_ID_ASSIGN
 {
-    assignmentFlags = 0,   // default: keep the controller's stored ID when it is free
-    lowScpID = @Model.IpClientIdRangeLow, highScpID = @Model.IpClientIdRangeHigh,
+    assignmentFlags = @Model.Values.AssignmentFlags,   // 0 = default; 1 = decrement, 2 = no re-use
+    lowScpID = @Model.Values.IpClientIdRangeLow, highScpID = @Model.Values.IpClientIdRangeHigh,
 });
-// string form: 019 0 @Model.IpClientIdRangeLow @Model.IpClientIdRangeHigh</code></pre>
+// string form: 019 @Model.Values.AssignmentFlags @Model.Values.IpClientIdRangeLow @Model.Values.IpClientIdRangeHigh</code></pre>
 
         <div class="table-card cmd-info__table">
             <table class="data-table">
@@ -135,7 +136,7 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                 <tbody>
                     <tr>
                         <td><code>assignmentFlags</code> (2)</td>
-                        <td>0</td>
+                        <td>@Model.Values.AssignmentFlags</td>
                         <td>
                             How the driver picks an SCP ID for a controller that calls in. <strong>0 = HID's default</strong>:
                             use the ID stored in the controller (set with command 318) if no other controller has it;
@@ -152,7 +153,7 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                     </tr>
                     <tr>
                         <td><code>lowScpID</code> (3)</td>
-                        <td>@Model.IpClientIdRangeLow</td>
+                        <td>@Model.Values.IpClientIdRangeLow</td>
                         <td>
                             First ID of the fallback range (lowest allowed: 1). Kept above every controller record's SCP
                             number (≤ 9999), so a fallback ID never collides with a record.
@@ -160,11 +161,11 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                     </tr>
                     <tr>
                         <td><code>highScpID</code> (4)</td>
-                        <td>@Model.IpClientIdRangeHigh</td>
+                        <td>@Model.Values.IpClientIdRangeHigh</td>
                         <td>
                             Last ID of the range (highest allowed: 16383). The range must hold more IDs than command 11's
-                            <code>nScps</code>: @(Model.IpClientIdRangeHigh - Model.IpClientIdRangeLow + 1) &gt; @Model.MaxControllers.
-                            The Gateway checks this at startup.
+                            <code>nScps</code>: @Model.Values.IpClientIdCount &gt; @Model.Values.MaxControllers.
+                            Checked when saving and again when the Gateway starts.
                         </td>
                     </tr>
                 </tbody>
@@ -187,12 +188,12 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
         <h4><span class="chip">12</span> <code>enCcCreateChannel</code> → <code>CC_CHANNEL</code></h4>
 <pre class="cmd-info__code"><code>scpCfgCmndEx(12, new CC_CHANNEL
 {
-    nChannelId = @Model.ChannelId, cType = @Model.ChannelType, cPort = @Model.Port, baud_rate = 0,
-    timer1 = @Model.ReplyTimeoutMilliseconds,   // reply timeout, ms
-    timer2 = @Model.RetryIntervalMilliseconds,  // reconnect interval, ms
+    nChannelId = @Model.Values.ChannelId, cType = @Model.Values.ChannelType, cPort = @Model.Values.Port, baud_rate = 0,
+    timer1 = @Model.Values.ReplyTimeoutMilliseconds,   // reply timeout, ms
+    timer2 = @Model.Values.RetryIntervalMilliseconds,  // reconnect interval, ms
     cModemId = null, cRTSMode = 0,
 });
-// string form: 012 @Model.ChannelId @Model.ChannelType @Model.Port 0 @Model.ReplyTimeoutMilliseconds @Model.RetryIntervalMilliseconds "" 0</code></pre>
+// string form: 012 @Model.Values.ChannelId @Model.Values.ChannelType @Model.Values.Port 0 @Model.Values.ReplyTimeoutMilliseconds @Model.Values.RetryIntervalMilliseconds "" 0</code></pre>
 
         <div class="table-card cmd-info__table">
             <table class="data-table">
@@ -203,7 +204,7 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                 <tbody>
                     <tr>
                         <td><code>nChannelId</code> (2)</td>
-                        <td>@Model.ChannelId</td>
+                        <td>@Model.Values.ChannelId</td>
                         <td>
                             The number given to the channel being created. In IP Client mode this one channel serves
                             every controller that calls in. (With IP Server, each controller needs its own channel.)
@@ -211,7 +212,7 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                     </tr>
                     <tr>
                         <td><code>cType</code> (3)</td>
-                        <td>@Model.ChannelType</td>
+                        <td>@Model.Values.ChannelType</td>
                         <td>
                             Channel type and security. Bits 0–7 give the type: <strong>7</strong> = many controllers
                             connecting in (IP Client), <strong>4</strong> = the driver connecting out to one controller
@@ -222,7 +223,7 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                     </tr>
                     <tr>
                         <td><code>cPort</code> (4)</td>
-                        <td>@Model.Port</td>
+                        <td>@Model.Values.Port</td>
                         <td>
                             For IP Client: the TCP port the controllers connect to. It must match the port in each
                             controller's Configuration Manager → Host Comm (3001 by default). The structure has no
@@ -237,7 +238,7 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                     </tr>
                     <tr>
                         <td><code>timer1</code> (6)</td>
-                        <td>@Model.ReplyTimeoutMilliseconds</td>
+                        <td>@Model.Values.ReplyTimeoutMilliseconds</td>
                         <td>
                             How long the driver waits for a controller's reply, in ms. HID recommends 3000 ms for TCP/IP so
                             TCP retries have time to finish. It can be lowered to 600–800 ms only if retries are configured.
@@ -245,7 +246,7 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                     </tr>
                     <tr>
                         <td><code>timer2</code> (7)</td>
-                        <td>@Model.RetryIntervalMilliseconds</td>
+                        <td>@Model.Values.RetryIntervalMilliseconds</td>
                         <td>
                             How often the driver retries a TCP/IP connection, in ms (HID recommends 10000–20000). The SDK
                             says it is used only for <code>cType</code> 4, where the driver connects out (IP Server). With

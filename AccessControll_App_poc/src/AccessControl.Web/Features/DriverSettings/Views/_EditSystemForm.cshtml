@@ -1,0 +1,59 @@
+@model SystemFormViewModel
+@* Every field of CC_SYS in the SDK's order (SDK Specification PLT-04238 §3.2, paraphrased: HID confidential). *@
+@{ var saved = Model.Settings.Values; }
+
+<form asp-action="EditSystem" method="post" novalidate data-modal-form>
+    <div class="modal-header">
+        <div>
+            <p class="eyebrow">Gateway driver · command 11 · CC_SYS</p>
+            <h2 class="modal-title" id="driver-form-title">System Level Specification</h2>
+        </div>
+        <partial name="_FormCloseButton" />
+    </div>
+    <div class="modal-body">
+        <div asp-validation-summary="ModelOnly" class="notice notice--danger" role="alert"></div>
+        <input type="hidden" asp-for="RowVersion" />
+
+        <p class="field-hint" style="margin-top: 0">The limits of the HID driver inside the Gateway. They reserve nothing: they only cap what can be created.</p>
+
+        <div class="table-card">
+            <table class="data-table command-form">
+                <thead><tr><th scope="col">HID field</th><th scope="col">Value</th><th scope="col">What it means</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <th scope="row"><label asp-for="MaxChannels"><code>nPorts</code></label> <span class="command-form__position">field 2</span></th>
+                        <td>
+                            <div class="form-field">
+                                <input asp-for="MaxChannels" inputmode="numeric" />
+                                <span asp-validation-for="MaxChannels" class="field-error"></span>
+                            </div>
+                        </td>
+                        <td>
+                            The most channels (command 12) that may be created, @DriverCommandValues.MinLimit–@DriverCommandValues.MaxLimit. One is the IP
+                            Client listener; every IP Server controller needs one more. Must be above the command 12 channel ID (now @saved.ChannelId).
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label asp-for="MaxControllers"><code>nScps</code></label> <span class="command-form__position">field 3</span></th>
+                        <td>
+                            <div class="form-field">
+                                <input asp-for="MaxControllers" inputmode="numeric" />
+                                <span asp-validation-for="MaxControllers" class="field-error"></span>
+                            </div>
+                        </td>
+                        <td>
+                            The most controllers (SCPs) that may exist in the driver, @DriverCommandValues.MinLimit–@DriverCommandValues.MaxLimit. Must be below
+                            the number of IDs in the command 19 range (now @saved.IpClientIdCount). Controller records in this system: @Model.Settings.ControllerRecordCount.
+                        </td>
+                    </tr>
+                    <partial name="_FixedField" model='new DriverFixedField("nTimezones", "4", DriverCommandFixedValues.Timezones.ToString(), "HID: not used, set to 0.")' />
+                    <partial name="_FixedField" model='new DriverFixedField("nHolidays", "5", DriverCommandFixedValues.Holidays.ToString(), "HID: not used, set to 0.")' />
+                    <partial name="_FixedField" model='new DriverFixedField("bDirectMode", "6", DriverCommandFixedValues.DirectMode.ToString(), "HID: not used, set to 1.")' />
+                    <partial name="_FixedField" model='new DriverFixedField("debug_rq", "7", DriverCommandFixedValues.DebugRequest.ToString(), "HID: factory use only, set to 0.")' />
+                    <partial name="_FixedField" model='new DriverFixedField("nDebugArg[4]", "8–11", "0 0 0 0", "HID: factory use only, set to 0.")' />
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <partial name="_DriverFormFooter" />
+</form>

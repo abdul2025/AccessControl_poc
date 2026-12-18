@@ -213,7 +213,7 @@ AccessControl.Gateway/                     Worker Service, <PlatformTarget>x64</
                                            or when not sent within 5 min (ControllerCommand.PendingLifetime)
   Services/ProvisioningService.cs          on ID report: accept (1107 within 15 s), 1105, time, sync config, 303
   Services/DriverStateReportingService.cs  reports the driver's start values (11/19/12) + 30 s heartbeat → GatewayDriverStates
-  appsettings.json                  Aero section (source of the 11/19/12 values); connection string via user-secrets / env
+  appsettings.json                  Aero section (debug file, command timeout; not the 11/19/12 values, §5.3); connection string via user-secrets / env
 
 AccessControl.Web/
   Features/{Feature}/              Controller, Models/, Views/   (code-style MVC slice, modal forms, live refresh)
@@ -411,7 +411,7 @@ security, host IP for IP Client, port 3001 → Accept → Apply Settings, Reboot
 
 1. One command 11; **one** IP Client listener (channel 44); **one channel per IP Server controller**, IDs never 44.
    Fixed in step 4e (2026-12-14): IP Server channels are numbered in memory per driver run, lowest free from 1, skipping
-   `Aero:ChannelId`, below `Aero:MaxControllers` (command 11 `nPorts`).
+   the listener's command 12 `nChannelId`, below command 11 `nPorts` (both saved on the Gateway driver page, §5.3).
 2. SCP numbers are unique across both modes (one `ScpNumber` space in the database).
 3. The driver assigns IP Client IDs itself (programmed ID if free, else first free — SDK §14.11), so the Gateway
    always addresses a connected controller by the **session's driver ID** (`ScpConnectionStates.SessionScpNumber`) and
@@ -465,16 +465,33 @@ Network and host-communication settings are **commissioned manually on the contr
 |---|---|---|---|
 | 1 | **11** System Level Specification | Allocate driver structures | `11 512 512 0 0 1 0 0 0 0 0` |
 | 2 | **018** Set IP Client Defaults *(optional)* | `e_max`, `poll_delay`, `offline_time`, **`provisioning_time`** = how long the driver waits for 1107 before detaching (default 15 s). Send right after 11. | defaults: `3 5000 15000 15000` |
-| 3 | **019** Set IP Client ID Assignment *(once per driver start; cannot be changed without a driver restart)* | How SCP IDs are assigned to incoming controllers. Default: use the ID programmed in the controller (cmd 318); if taken, first free ID from the range start. Flags: decrement, no re-use, **No Hw ID** (ignore the programmed ID). Range 1–16383 and must hold **more IDs than `nScps`** of cmd 11. | **Sent since 4a (open item 16, option A):** `assignmentFlags` 0 (honour the programmed ID), range **10000–10999** (1000 > 512; `Aero:IpClientIdRangeLow` / `High`, validated at startup), so fallback IDs never equal a record's SCP number (records ≤ 9999). Accepted by driver 4.7.1.41 |
+| 3 | **019** Set IP Client ID Assignment *(once per driver start; cannot be changed without a driver restart)* | How SCP IDs are assigned to incoming controllers. Default: use the ID programmed in the controller (cmd 318); if taken, first free ID from the range start. Flags: decrement, no re-use, **No Hw ID** (ignore the programmed ID). Range 1–16383 and must hold **more IDs than `nScps`** of cmd 11. | **Sent since 4a (open item 16, option A):** `assignmentFlags` 0 (honour the programmed ID; decrement and no re-use can be turned on since 2026-12-18, No Hw ID cannot), range **10000–10999** (1000 > 512; saved on the Gateway driver page, §5.3), so fallback IDs never equal a record's SCP number (records ≤ 9999). Accepted by driver 4.7.1.41 |
 | 4 | **12** Create Channel | Listen for controllers | `012 44 7 3001 0 3000 10000 "" 0` |
 | — | IP Server controllers | If any exist: their **12 / 1013 / 1116 / 1107 / 1105 / 207** go here, **before** the listener's 12 in practice (§5.0 rule 5) | §5.4 |
 
-**Where the driver values live (decided 2026-11-29, option B):** 11 / 19 / 12 are host-side driver settings, not
-controller configuration. They stay in the Gateway's `appsettings.json` (section `Aero`, `Aero__…` environment
-variables override) and apply when the Gateway (re)starts. The Gateway reports the values it started with, plus a
-30 s heartbeat and a normal-shutdown time, to **`GatewayDriverStates`** (one row, Gateway-written). The Web shows them
-read-only on the **Gateway driver** page (`/DriverSettings`): running / stopped / not responding (no heartbeat for
-90 s). Since 2026-12-02 the Gateway also reports the server's **IPv4 addresses** (`GatewayDriverStates.GatewayAddresses`,
+**Where the driver values live (option B decided 2026-11-29; option A since 2026-12-18):** 11 / 19 / 12 are host-side
+driver settings, not controller configuration. Since 2026-12-18 a user edits them on the **Gateway driver** page
+(`/DriverSettings`): each command card has an **Edit** pop-up showing **every field of the HID structure in SDK order**, changeable or locked
+with the reason (SDK §3.2, §14.11, §5.3). Changeable: 11 `nPorts` and `nScps` (separate, 1–1024); 19 `assignmentFlags`
+bits 0–1, `lowScpID`, `highScpID`; 12 `nChannelId`, `cType`, `cPort`, `timer1`, `timer2` of the IP Client listener, and the
+`cType` of the IP Server channels (they share `timer1` / `timer2`; HID uses `timer2` only for them). Locked: the fields HID
+marks not used or factory use only (`DriverCommandFixedValues`), and 19 bit 2 No Hw ID (open item 16). The values are saved
+in **`GatewayDriverSettings`** (one live row, Web-written, audited, row version; `Version` +1 per change; a *saved* flag per
+command; migrations `AddGatewayDriverSettings`, `FullDriverCommandFields`) and checked as a whole on every save
+(`DriverCommandValues`: 19 range 10000–16383 holding more IDs than `nScps`, 12 channel below `nPorts`, port 1–32767, …). **Nothing is sent when saving:**
+the Gateway reads the row once when it starts the driver, sends 11 → 19 → 12 with it through `scpCfgCmndEx`, and keeps
+those values for the whole run (`AeroDriver.Current`; the IP Server channel numbering uses them too). **Applied by a
+manual Gateway service restart (decided 2026-12-18)**; until then the card shows *Restart to apply* with the saved
+value. **The database is the only source (decided 2026-12-18):** when there is no row, a command was not saved yet, the row breaks
+a rule (edited by hand) or the database cannot be read, the Gateway logs what to do and **does not start** (exit code 1,
+before the driver is loaded); the page says which commands are missing. So SQL Server must be up before the Gateway:
+set service recovery to restart it. `appsettings.json` section `Aero` keeps only `DebugFilePath` and
+`CommandStatusTimeoutSeconds`. The Gateway reports the values it started with
+(and `AppliedSettingsVersion`, null = a start before 2026-12-18), plus a 30 s heartbeat and a normal-shutdown time, to
+**`GatewayDriverStates`** (one row, Gateway-written). The page shows running / stopped / not responding (no heartbeat for
+90 s). There is no sign-in yet: anyone who can open the Web can change the listener port; restrict the forms to an
+admin role when sign-in comes. Restarting **only the driver inside the Gateway** (203, then 11 / 19 / 12 again in the
+same process) is not used until bench-verified (open item 39). Since 2026-12-02 the Gateway also reports the server's **IPv4 addresses** (`GatewayDriverStates.GatewayAddresses`,
 migration `AddGatewayAddresses`; adapters that are up, no loopback / tunnel; re-read on every 30 s heartbeat), shown as "Listening … on <IP> · TCP
 <port>". Command 12 has no local address field (SDK §5.3), so the listener is assumed to accept on all of them (HID does
 not say; bench). A controller's Host IP must be one of them. **203 at Gateway stop is sent as `"203 0"`** (fixed
@@ -500,8 +517,7 @@ X1100 / X1100C meaning (install guides step 6; bit 3 = switch 4 is assumed, the 
 cards stored / capacity, clock offset vs the Gateway, hardware version (`device_ver`) and driver SCP ID. Rows stored
 before that migration show "not recorded yet" (hardware version 0) until the next call-in; a linked row is no longer
 refreshed, so it keeps the values from before it was linked. Not
-available: the controller's IP (no reply carries it) and `hardware_id` (not in wrapper 4.7.1.32). Editing them in the Web
-(option A: database-owned values, restart banner) is deferred. `Aero:Port` is limited to 1–32767 because command 12
+available: the controller's IP (no reply carries it) and `hardware_id` (not in wrapper 4.7.1.32). The port is limited to 1–32767 because command 12
 `cPort` is a `short`.
 
 IP Client `cType` (SDK §5.3): **7** TLS if the controller accepts it (POC) · **263** TLS required · **519** + certificate verification · **775** TLS required + certificate verification · **1287** mutual TLS. (4/260/516/772/1284 are the **IP Server** equivalents — the Getting Started guide wrongly lists 772 under IP Client.) `timer1` = 3000 ms is HID's recommendation for TCP/IP.
@@ -896,7 +912,7 @@ Unknown types are logged, never dropped. (Storing all 32 wrapper types with thei
 
 **Development database:** local SQL Server default instance (`localhost`, MSSQLSERVER), Windows Authentication, database **`AccessControl_poc`**. Connection string key `ConnectionStrings:AccessControl`, supplied via user-secrets in Web and Gateway — never committed. (User decision, overrides the standards' "SQL Server in a container" default.)
 
-Minimum tables for the POC: `Organizations` ✅, `Cities` ✅, `Locations` ✅ (was `Sites`), `SecurityLevels` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `GatewayDriverStates` ✅ (Gateway-written: driver start values, heartbeat, §5.3), `ScpHardwareStates` ✅ (Gateway-written: last 404 / 407 status per SIO, input, relay, reader, door; step 4c), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Schedules`, `Holidays`, `ReaderGroups`, `AccessLevels`, `AccessGroups`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` ✅ (outbox: intent = kind + ACR + target name, status Pending/Sent/Succeeded/Failed, session driver ID + tag, failure reason, requested by / at; migration `AddControllerCommands`, which also recompiled every version and un-monitored door inputs; first kind = OSDP reader linking, 2026-11-30). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
+Minimum tables for the POC: `Organizations` ✅, `Cities` ✅, `Locations` ✅ (was `Sites`), `SecurityLevels` ✅, `Scps` ✅ (connection mode, serial, IP/port, `Allocation_*` columns, `PublishedVersion`), `ScpConfigVersions` ✅ (published by / at, snapshot JSON + hash, compile result), `ScpConfigCommands` ✅ (compiled list per version), `ScpApplyRuns` / `ScpApplyResults` ✅ (apply log), `ScpConnectionStates` ✅ (Gateway-written: online, last ID report, applied version, apply state), `PendingScps` (step 4a), `GatewayDriverStates` ✅ (Gateway-written: driver start values, applied settings version, heartbeat, §5.3), `GatewayDriverSettings` ✅ (Web-written: saved 11 / 19 / 12 values, one live row, applied at the next Gateway start, §5.3), `ScpHardwareStates` ✅ (Gateway-written: last 404 / 407 status per SIO, input, relay, reader, door; step 4c), `SioPanels` ✅, `InputPoints` ✅, `OutputPoints` ✅, `Readers` ✅, `Doors` ✅, `InputPoints`, `OutputPoints`, `Doors`, `Readers`, `CardFormats`, `Schedules`, `Holidays`, `ReaderGroups`, `AccessLevels`, `AccessGroups`, `Cardholders`, `Credentials`, `AccessEvents` (raw + decoded transaction, controller serial number, UTC time, received-at; unique `(ControllerId, TransactionSerial)`), `ControllerCommands` ✅ (outbox: intent = kind + ACR + target name, status Pending/Sent/Succeeded/Failed, session driver ID + tag, failure reason, requested by / at; migration `AddControllerCommands`, which also recompiled every version and un-monitored door inputs; first kind = OSDP reader linking, 2026-11-30). All follow the auditing/soft-delete/rowversion rules in code-style. `AccessEvents` are append-only and keyed by host IDs so replacing a reader does not lose history.
 
 ---
 
@@ -972,6 +988,7 @@ Older plans and examples name the VL70LF as the reader; read it as *a reader* (�
 | 36 | **Installed controller and reader models** (2026-12-16): the AAMS document requires the *existing* HID controllers to be connected, "for each controller model". **Answered by the user 2026-12-16: we support the X1100 and the X1100C.** Still open: how many of each are installed, the reader models, and confirmation from SANS that no other controller model is in use (`docs/plans/aams-requirement-check.md` §4) | SANS |
 | 37 | **First card unlock, LED / advanced control, guard-tour checkpoints, meaning of *time zone* in a schedule** (same file, §3–§4) | SANS; design: us |
 | 38 | **PIN length and duress PIN** (2026-12-17): how many digits (default 4; fixed per controller at creation, §6.3), and what a duress PIN must do. HID accepts a duress PIN at *card and PIN* access points without any setting: the PIN with its last digit one higher, 9 becomes 0 (SDK §8.1.4) | SANS (S30, S31) |
+| 39 | **Restart only the driver inside the Gateway** (2026-12-18): can 203 be followed by 11 / 19 / 12 again in the same process (no service restart), and do IP Client and IP Server controllers reconnect after it? HID does not say whether 11 can be sent again after 203. Until verified, saved driver settings (§5.3) apply only by a manual Gateway service restart | Bench: us |
 | 35 | **AAMS document, delivery schedule:** Requirements (31 Dec 2026) end after Development (17 Aug 2026) and UAT (30 Sep 2026); correct before it is final | SANS |
 
 ---
