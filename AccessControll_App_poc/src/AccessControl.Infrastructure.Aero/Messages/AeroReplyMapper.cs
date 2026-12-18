@@ -73,8 +73,7 @@ internal static class AeroReplyMapper
                 message.tran.source_number,
                 message.tran.tran_type,
                 message.tran.tran_code,
-                CardData(message.tran),
-                TransactionDetailMapper.DetailJson(message.tran)),
+                CardData(message.tran)),
 
             (int)enSCPReplyType.enSCPReplyTranStatus when message.tran_sts is { } log => new TransactionLogStatusReply(
                 scp,
@@ -97,7 +96,7 @@ internal static class AeroReplyMapper
                 message.sts_acr.door_status,
                 message.sts_acr.ap_status),
 
-            _ => new OtherReply(scp, receivedAtUtc, message.ReplyType, OtherReplyBodies.DetailJson(message)),
+            _ => new OtherReply(scp, receivedAtUtc, message.ReplyType),
         };
     }
 

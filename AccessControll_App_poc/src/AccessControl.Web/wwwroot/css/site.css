@@ -410,7 +410,6 @@ body {
 
 .empty-state__title { margin: 0; font-weight: 600; color: #495057; }
 .empty-state__hint { margin: 0.35rem 0 0; font-size: 0.88rem; }
-.panel__footnote { margin: 0.75rem 0 0; font-size: 0.82rem; color: #6c757d; }
 
 /* New controller form opened from an available controller: who it is, read-only, above the fields. */
 .from-controller { margin: 0 0 1rem; padding: 0.75rem 0.9rem; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 0.6rem; }
@@ -627,28 +626,6 @@ body {
 .cmd-group .table-card { margin: 0 0.9rem 0.9rem; }
 .cmd-group__sio th { padding-top: 0.45rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: #495057; background: #f8f9fa; }
 .cmd-row--clear td { background: #fffbeb; }
-
-/* Simulate a card read (Card reads): only the fields of the chosen "How" show; without :has every section shows. */
-.sim-choice { margin: 1rem 0; padding: 0; border: 0; }
-.sim-choice legend { margin-bottom: 0.4rem; font-weight: 600; font-size: 0.95rem; }
-.sim-choice__option { display: flex; gap: 0.6rem; align-items: flex-start; margin-bottom: 0.45rem; font-weight: 400; cursor: pointer; }
-.sim-choice__option input { margin-top: 0.25rem; }
-.sim-form:not(:has(#sim-input-layout:checked)) .sim-layout,
-.sim-form:not(:has(#sim-input-decoded:checked)) .sim-decoded,
-.sim-form:not(:has(#sim-input-bits:checked)) .sim-bits,
-.sim-form:has(#sim-input-bits:checked) .sim-card { display: none; }
-/* Activity page: a transaction's or message's stored fields (JSON), opened per row. */
-.activity-detail {
-  max-height: 24rem;
-  margin: 0.4rem 0 0;
-  padding: 0.5rem 0.75rem;
-  overflow: auto;
-  font-size: 0.8rem;
-  white-space: pre;
-  background: #f8f9fa;
-  border: 1px solid #e9ecef;
-  border-radius: 0.4rem;
-}
 
 /* Gateway driver page: HID Aero SDK versions, between the "Configuration" eyebrow and the page title. */
 .sdk-table {

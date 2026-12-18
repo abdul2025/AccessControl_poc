@@ -39,36 +39,6 @@ internal sealed class ControllerCommandRepository(AccessControlDbContext dbConte
         return new ReaderLinkTargetDto(reader.Name, reader.Interface, reader.SecureChannel, acrNumber, reader.PublishedVersion);
     }
 
-    public async Task<SimulationTargetDto?> FindSimulationTargetAsync(Guid scpId, CancellationToken cancellationToken)
-    {
-        var scp = await dbContext.Scps
-            .AsNoTracking()
-            .Where(item => item.Id == scpId)
-            .Select(item => new { item.Name, item.ScpNumber })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (scp is null)
-        {
-            return null;
-        }
-
-        // Online = accepted on this connection, as for dispatching (ListPendingAsync).
-        var state = await dbContext.Set<ScpConnectionStateRecord>()
-            .AsNoTracking()
-            .Where(item => item.ScpId == scpId)
-            .Select(item => new { IsOnline = item.IsOnline && item.SessionScpNumber != null, item.AppliedVersion })
-            .SingleOrDefaultAsync(cancellationToken);
-
-        var snapshotJson = state?.AppliedVersion is { } applied
-            ? await dbContext.Set<ScpConfigVersion>()
-                .AsNoTracking()
-                .Where(version => version.ScpId == scpId && version.Version == applied)
-                .Select(version => version.SnapshotJson)
-                .SingleOrDefaultAsync(cancellationToken)
-            : null;
-
-        return new SimulationTargetDto(scp.Name, scp.ScpNumber, state?.IsOnline ?? false, state?.AppliedVersion, snapshotJson);
-    }
-
     public Task<bool> HasOpenCommandAsync(Guid scpId, short acrNumber, CancellationToken cancellationToken) =>
         Commands.AnyAsync(
             command => command.ScpId == scpId && command.AcrNumber == acrNumber
@@ -98,8 +68,7 @@ internal sealed class ControllerCommandRepository(AccessControlDbContext dbConte
                 command.RequestedAtUtc,
                 command.RequestedBy,
                 command.CompletedAtUtc,
-                command.FailureReason,
-                command.SimulatedCard))
+                command.FailureReason))
             .ToList();
     }
 

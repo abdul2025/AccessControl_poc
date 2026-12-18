@@ -21,12 +21,6 @@ builder.Services.Replace(ServiceDescriptor.Scoped<ICurrentUser, GatewayCurrentUs
 // Decides accept / list as available for every controller that calls in (spec §5.0; milestone 4a).
 builder.Services.AddSingleton<ControllerProvisioningService>();
 
-// Controller activity log (docs/plans/step-9a-part1-controller-activity-log.md): every transaction and every other driver
-// reply is queued by ActivityRecorder and stored by ActivityWriterService. The writer is the FIRST hosted service so it
-// stops LAST (hosted services stop in reverse): it still stores the driver-stopped row and drains the queue.
-builder.Services.AddSingleton<ActivityRecorder>();
-builder.Services.AddHostedService<ActivityWriterService>();
-
 // IP Server controllers (step 4e): connected by DriverLifetimeService before the IP Client listener opens, then kept
 // equal to the records every 10 s. Same singleton-plus-hosted-service pattern.
 builder.Services.AddSingleton<IpServerConnectionService>();
@@ -41,8 +35,8 @@ builder.Services.AddHostedService<ReplyProcessingService>();
 builder.Services.AddSingleton<HardwareStatusService>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<HardwareStatusService>());
 
-// Card transactions (3:x raw, 5:x / 6:x formatted) → CardReads, for the Web's Card reads page (spec §7.4).
-builder.Services.AddSingleton<CardReadRecorder>();
+// Transactions and other driver replies are written to the Gateway log only; nothing stores them in the database
+// (spec §1 criterion 3, 2026-12-18).
 
 // Command outbox (spec §3.3): posts operational commands queued in the Web (e.g. OSDP reader linking, 308 mode 29) to
 // online controllers and completes them from the command status. Same singleton-plus-hosted-service pattern.

@@ -19,7 +19,6 @@ internal sealed partial class IpServerConnectionService(
     IpServerConnections connections,
     ControllerSessionTracker sessions,
     ControllerProvisioningService provisioning,
-    ActivityRecorder activity,
     TimeProvider timeProvider,
     ILogger<IpServerConnectionService> logger) : BackgroundService
 {
@@ -27,7 +26,7 @@ internal sealed partial class IpServerConnectionService(
 
     private readonly SemaphoreSlim _sync = new(1, 1);
 
-    /// <summary>Last problem reported per record, so a lasting problem is one activity row, not one every 10 s.</summary>
+    /// <summary>Last problem reported per record, so a lasting problem is one log line, not one every 10 s.</summary>
     private readonly Dictionary<Guid, string> _reportedProblems = [];
 
     /// <summary>Brings the driver's IP Server connections in line with the database.</summary>
@@ -135,11 +134,8 @@ internal sealed partial class IpServerConnectionService(
 
         var connection = connected.Value!;
         _reportedProblems.Remove(target.ScpId);
-        activity.OnIpServerConnected(connection.ScpNumber, connection.ScpId);
-        activity.OnProvisioning(connection.ScpNumber, connection.ScpId,
-            $"IP Server: connecting to {connection.Host}:{connection.Port} — 12 (channel {connection.ChannelId}), 1013 \"{connection.CommString}\", 1116 / 1107 / 1105 (pre-connect), 207 attach. The driver retries until the controller answers.",
-            isProblem: false,
-            new { connection.ChannelId, connection.Host, connection.Port, connection.CommString, Outcome = "IpServerConnecting" });
+        LogNote(logger, connection.ScpNumber,
+            $"IP Server: connecting to {connection.Host}:{connection.Port} — 12 (channel {connection.ChannelId}), 1013 \"{connection.CommString}\", 1116 / 1107 / 1105 (pre-connect), 207 attach. The driver retries until the controller answers.");
     }
 
     /// <summary>12 / 1013 / 207 only, under a temporary number: the ID report is read, nothing is configured.</summary>
@@ -163,20 +159,15 @@ internal sealed partial class IpServerConnectionService(
 
         var connection = connected.Value!;
         _reportedProblems.Remove(pending.PendingScpId);
-        activity.OnProvisioning(connection.ScpNumber, null,
-            $"Available controllers: connecting to {connection.Host}:{connection.Port} to read its ID report — 12 (channel {connection.ChannelId}), 1013 \"{connection.CommString}\", 207 attach, temporary SCP {connection.ScpNumber}. Nothing is configured; the driver retries until it answers.",
-            isProblem: false,
-            new { connection.ChannelId, connection.Host, connection.Port, connection.CommString, Outcome = "IpServerIdentifying" });
+        LogNote(logger, connection.ScpNumber,
+            $"Available controllers: connecting to {connection.Host}:{connection.Port} to read its ID report — 12 (channel {connection.ChannelId}), 1013 \"{connection.CommString}\", 207 attach, temporary SCP {connection.ScpNumber}. Nothing is configured; the driver retries until it answers.");
     }
 
     private void Remove(IpServerConnection connection, string reason)
     {
         connections.Disconnect(connection.ScpId);
-        activity.OnProvisioning(connection.ScpNumber, connection.IsIdentityOnly ? null : connection.ScpId,
-            $"IP Server: connection to {connection.Host}:{connection.Port} removed (208 / 015 / 014) because {reason}.",
-            isProblem: false,
-            new { connection.ChannelId, connection.Host, connection.Port, Reason = reason, Outcome = "IpServerRemoved" });
-        activity.OnIpServerRemoved(connection.ScpNumber);
+        LogNote(logger, connection.ScpNumber,
+            $"IP Server: connection to {connection.Host}:{connection.Port} removed (208 / 015 / 014) because {reason}.");
 
         // The detach may not be reported as a comm status: the record must not stay "online", and the number must be
         // free for the next Add (same record readdressed, or another record).
@@ -193,8 +184,10 @@ internal sealed partial class IpServerConnectionService(
 
         _reportedProblems[target.ScpId] = message;
         LogNotConnected(logger, target.ScpNumber, message);
-        activity.OnProvisioning(target.ScpNumber, target.Allocation is null ? null : target.ScpId, message, isProblem: true, new { target.Host, target.Port, Outcome = "IpServerNotConnected" });
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "SCP {ScpNumber}: {Summary}")]
+    private static partial void LogNote(ILogger logger, int scpNumber, string summary);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SCP {ScpNumber}: {Message}")]
     private static partial void LogNotConnected(ILogger logger, short scpNumber, string message);

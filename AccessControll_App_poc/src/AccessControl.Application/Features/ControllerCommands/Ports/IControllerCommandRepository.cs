@@ -9,9 +9,6 @@ public interface IControllerCommandRepository
     /// <returns><c>null</c> when the controller or the reader does not exist.</returns>
     Task<ReaderLinkTargetDto?> FindReaderLinkTargetAsync(Guid scpId, Guid readerId, CancellationToken cancellationToken);
 
-    /// <returns><c>null</c> when the controller does not exist.</returns>
-    Task<SimulationTargetDto?> FindSimulationTargetAsync(Guid scpId, CancellationToken cancellationToken);
-
     /// <summary>A command of this controller for this ACR is still Pending or Sent.</summary>
     Task<bool> HasOpenCommandAsync(Guid scpId, short acrNumber, CancellationToken cancellationToken);
 

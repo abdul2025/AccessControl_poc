@@ -1,5 +1,7 @@
 # Simulate a card read (commands 342 / 331)
 
+> **Removed 2026-12-18** together with the Card reads page (migration `RemoveCardReadsActivityAndSimulation`). Kept as a record; see spec §8.4.
+
 Proposed 2026-12-05. The bench has an X1100 and a Signo 40 but **no card** (spec open item 4 still open). This plan lets
 the administrator make the controller process a card read without a physical card, so the path *controller → access
 decision → transaction → Gateway → Card reads page* can be tested now, and grants can be tested later (parts 2–3 of

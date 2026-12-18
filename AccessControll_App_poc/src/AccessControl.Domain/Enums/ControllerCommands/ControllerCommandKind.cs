@@ -12,12 +12,5 @@ public enum ControllerCommandKind
     /// <summary>Stop a linking attempt that is still waiting (308 mode 30).</summary>
     AbortReaderLinking = 2,
 
-    /// <summary>
-    /// Host-simulated raw card read (342, SDK §8.24): bits the ACR handles as if its reader had read them — the card
-    /// formats decode them, then the normal access decision. Testing without a card (docs/plans/simulate-card-read.md).
-    /// </summary>
-    SimulateCardReadRaw = 3,
-
-    /// <summary>Host-simulated decoded card read (331, SDK §8.17): format, facility code and card number, no bit decoding.</summary>
-    SimulateCardRead = 4,
+    // 3 and 4 were the simulated card reads (342 / 331), removed 2026-12-18: do not reuse these values.
 }

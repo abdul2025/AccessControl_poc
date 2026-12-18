@@ -1,5 +1,7 @@
 # Step 9a part 1: controller activity log (every transaction and every driver message saved)
 
+> **Removed 2026-12-18** (tables, Gateway recorder / writer, Activity page; migration `RemoveCardReadsActivityAndSimulation`). Replies go to the Gateway log only until step 9 stores transactions again. Kept as a record; see spec §3.5 rule 4.
+
 Proposed 2026-12-07, approved and **implemented 2026-12-07** (code done, bench pending; §9 lists what differs from
 this plan). Replaces items A and B and §3 of
 `docs/plans/step-9a-events-and-alarms.md` (table, Gateway recorder, transaction body decoding) and widens them: not

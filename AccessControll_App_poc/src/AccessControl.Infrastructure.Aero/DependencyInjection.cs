@@ -37,7 +37,6 @@ public static class DependencyInjection
         services.AddSingleton<ControllerAcceptance>();
         services.AddSingleton<HardwareStatusRequests>();
         services.AddSingleton<ReaderLinkingCommands>();
-        services.AddSingleton<CardSimulationCommands>();
         services.AddSingleton<ControllerDataReplies>();
         services.AddSingleton<ConfigurationApplier>();
 

@@ -24,7 +24,7 @@
                 </button>
                 <div id="main-navigation" class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
-                        @foreach (var (controller, label) in new[] { ("Home", "Home"), ("DriverSettings", "HID Gateway driver"), ("Organizations", "Organizations"), ("Scps", "Controllers"), ("CardFormats", "Card formats"), ("CardReads", "Card reads"), ("ControllerActivity", "Activity") })
+                        @foreach (var (controller, label) in new[] { ("Home", "Home"), ("DriverSettings", "HID Gateway driver"), ("Organizations", "Organizations"), ("Scps", "Controllers"), ("CardFormats", "Card formats") })
                         {
                             var isActive = string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase)
                                 || (controller == "Organizations" && currentController is ("Locations" or "Cities" or "SecurityLevels"));

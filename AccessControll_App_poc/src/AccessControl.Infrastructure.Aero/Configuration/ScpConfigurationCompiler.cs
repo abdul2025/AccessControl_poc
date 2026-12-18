@@ -365,7 +365,7 @@ public static class ScpConfigurationCompiler
                 .Where(door => door.DoorContact?.Sio == sio.Number && door.ExitButton?.Sio == sio.Number)
                 .Select(door => (door.DoorContact!.Number, door.ExitButton!.Number))));
 
-    /// <summary>The shared rule (<see cref="ScpPointNumbering"/>): the activity log reads source numbers back with it.</summary>
+    /// <summary>The shared rule (<see cref="ScpPointNumbering"/>).</summary>
     private static Dictionary<short, int> Offsets(IEnumerable<SnapshotSio> sios, Func<SioModelSpec, int> count) =>
         ScpPointNumbering.Offsets(sios, count);
 

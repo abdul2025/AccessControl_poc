@@ -19,7 +19,6 @@
         A card format tells the controller how to read the bits a reader sends: where the facility code and card number sit
         and how parity is checked (command 1102). Every controller gets every format, and every access point accepts all of
         them — at most 8 (numbers 0–7). A change reaches a controller when you <a asp-controller="Scps" asp-action="Index">publish it</a>.
-        Don't know your reader's format? Present a card and look at <a asp-controller="CardReads" asp-action="Index">Card reads</a>.
     </p>
 
     @if (Model.Formats.Count == 0)

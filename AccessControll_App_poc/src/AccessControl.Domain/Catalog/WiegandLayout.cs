@@ -119,7 +119,4 @@ public static class CardFormatFlags
 
     /// <summary>Bits the SDK defines: 0–3, 5–11, 13, 14 (bit 4 is obsolete, 12 and 15 are not defined).</summary>
     public const short Defined = 0x6FEF;
-
-    /// <summary>Flags that only relax checks; any other bit changes how bits are read, so a preview cannot decode it.</summary>
-    public const short PreviewSafe = SuppressFacilityCheck | 0x2000;
 }
