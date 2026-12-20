@@ -24,7 +24,7 @@ public sealed partial class Scp : AuditableEntity, IHasDisplayName
     public const int NameMaxLength = 150;
     public const int DescriptionMaxLength = 2000;
     public const int HostMaxLength = 253;
-    public const short MinScpNumber = 1;
+    public const short MinScpNumber = 2;
     public const string SerialLinkErrorCode = "Scp.SerialLink";
 
     /// <summary>
