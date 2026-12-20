@@ -18,6 +18,19 @@
             the driver takes one from this range. The command can be sent only once per driver start.
         </p>
 
+        <div class="field-hint">
+            <p>
+                <code>assignmentFlags</code> is one number: the sum of the options that are on. Decrement counts 1, No re-use
+                counts 2 and No Hw ID counts 4 (always off here, so 0).
+            </p>
+            <ul>
+                <li>All off: 0 + 0 + 0 = <strong>0</strong> (suggested)</li>
+                <li>Decrement on: 1 + 0 + 0 = <strong>1</strong></li>
+                <li>No re-use on: 0 + 2 + 0 = <strong>2</strong></li>
+                <li>Decrement and No re-use on: 1 + 2 + 0 = <strong>3</strong></li>
+            </ul>
+        </div>
+
         <div class="table-card">
             <table class="data-table command-form">
                 <thead><tr><th scope="col">HID field</th><th scope="col">Value</th><th scope="col">What it means</th></tr></thead>
@@ -25,12 +38,12 @@
                     <tr>
                         <th scope="row"><code>assignmentFlags</code> <span class="command-form__position">field 2, bit 0</span></th>
                         <td><label class="command-form__check"><input asp-for="Decrement" /> Decrement (1)</label></td>
-                        <td>Off: count up from the low end of the range. On: count down from the high end.</td>
+                        <td>Temporary IDs only: the driver gives one to an IP Client controller when its stored ID is already in use. Off (suggested): start from the low end of the range, for example 10000, 10001. On: start from the high end, for example 10999, 10998.</td>
                     </tr>
                     <tr>
                         <th scope="row"><code>assignmentFlags</code> <span class="command-form__position">field 2, bit 1</span></th>
                         <td><label class="command-form__check"><input asp-for="NoReuse" /> No re-use (2)</label></td>
-                        <td>On: an ID is not given out again until the whole range has been used.</td>
+                        <td>What happens to a temporary ID after its controller leaves. Off (suggested): the next controller can get the same temporary ID. On: the next controller gets a new one, and old ones come back only after the whole range has been used.</td>
                     </tr>
                     <partial name="_FixedField" model='new DriverFixedField("assignmentFlags", "2, bit 2", "No Hw ID: off", "HID allows it, this project does not: the ID stored in the controller would be ignored, so a linked controller would no longer get its record number (command 318).")' />
                     <tr>
