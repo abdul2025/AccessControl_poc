@@ -411,7 +411,8 @@ security, host IP for IP Client, port 3001 → Accept → Apply Settings, Reboot
 
 1. One command 11; **one** IP Client listener (channel 44); **one channel per IP Server controller**, IDs never 44.
    Fixed in step 4e (2026-12-14): IP Server channels are numbered in memory per driver run, lowest free from 1, skipping
-   the listener's command 12 `nChannelId`, below command 11 `nPorts` (both saved on the Gateway driver page, §5.3).
+   the listener's command 12 `nChannelId` (§5.3), at most `nPorts` − 1 of them. `nPorts` limits how many channels exist,
+   **not their numbers** (corrected 2026-12-19: driver 4.7.1.41 with `nPorts` 4 accepts channels 0, 44 and 32767).
 2. SCP numbers are unique across both modes (one `ScpNumber` space in the database).
 3. The driver assigns IP Client IDs itself (programmed ID if free, else first free — SDK §14.11), so the Gateway
    always addresses a connected controller by the **session's driver ID** (`ScpConnectionStates.SessionScpNumber`) and
@@ -478,7 +479,7 @@ bits 0–1, `lowScpID`, `highScpID`; 12 `nChannelId`, `cType`, `cPort`, `timer1`
 marks not used or factory use only (`DriverCommandFixedValues`), and 19 bit 2 No Hw ID (open item 16). The values are saved
 in **`GatewayDriverSettings`** (one live row, Web-written, audited, row version; `Version` +1 per change; a *saved* flag per
 command; migrations `AddGatewayDriverSettings`, `FullDriverCommandFields`) and checked as a whole on every save
-(`DriverCommandValues`: 19 range 10000–16383 holding more IDs than `nScps`, 12 channel below `nPorts`, port 1–32767, …). **Nothing is sent when saving:**
+(`DriverCommandValues`: 19 range 10000–16383 holding more IDs than `nScps`, 12 channel 0–32767, port 1–32767, …). **Nothing is sent when saving:**
 the Gateway reads the row once when it starts the driver, sends 11 → 19 → 12 with it through `scpCfgCmndEx`, and keeps
 those values for the whole run (`AeroDriver.Current`; the IP Server channel numbering uses them too). **Applied by a
 manual Gateway service restart (decided 2026-12-18)**; until then the card shows *Restart to apply* with the saved
@@ -497,6 +498,7 @@ migration `AddGatewayAddresses`; adapters that are up, no loopback / tunnel; re-
 not say; bench). A controller's Host IP must be one of them. **203 at Gateway stop is sent as `"203 0"`** (fixed
 2026-12-02): SDK §3.5 discards a text command without an argument, so the earlier bare `"203"` likely never closed the
 channels.
+
 An **i** button next to "Sent with `scpCfgCmndEx`" opens an explanation (structure-based vs string-based posting, the
 11 / 19 / 12 structures with this start's values, and the wrapper's other driver commands 18 / 17 / 1013 / 207), each
 part citing its HID source (Getting Started ch. 02–03, AeroChat sample, wrapper `enCfgCmnd`; SDK Specification by
@@ -520,7 +522,7 @@ refreshed, so it keeps the values from before it was linked. Not
 available: the controller's IP (no reply carries it) and `hardware_id` (not in wrapper 4.7.1.32). The port is limited to 1–32767 because command 12
 `cPort` is a `short`.
 
-IP Client `cType` (SDK §5.3): **7** TLS if the controller accepts it (POC) · **263** TLS required · **519** + certificate verification · **775** TLS required + certificate verification · **1287** mutual TLS. (4/260/516/772/1284 are the **IP Server** equivalents — the Getting Started guide wrongly lists 772 under IP Client.) `timer1` = 3000 ms is HID's recommendation for TCP/IP.
+IP Client `cType` (SDK §5.3): **7** TLS if the controller accepts it (POC) · **263** TLS required · **519** + certificate verification · **775** TLS required + certificate verification · **1287** mutual TLS. (4/260/516/772/1284 are the **IP Server** equivalents — the Getting Started guide wrongly lists 772 under IP Client.) The controller's *Data Security* must match (SDK §15.5): 7 with None (**then unencrypted**) or TLS if Available, 263 with TLS Required, 1287 with Mutual TLS; 4 also allows AES. 519 and 775 are not in that table. No certificates are set up yet, so 519 / 775 / 1287 (and 516 / 772 / 1284) are not ready to use. `timer1` = 3000 ms is HID's recommendation for TCP/IP.
 
 **Per controller connection:**
 

@@ -25,7 +25,7 @@ as it is — both run in the same driver (SDK §5.3.2, spec §5.0).
    so IP Server numbers are reserved before any controller calls in. If the database cannot be read at start, the
    listener still opens and the 10 s loop connects the IP Server controllers later.
 2. **Channel numbers:** in memory per driver run, lowest free from 1, skipping the listener's command 12 channel (44);
-   at most `MaxControllers − 1` IP Server controllers (command 11 `nPorts`). Not stored in the database.
+   at most `nPorts − 1` IP Server controllers (command 11). Not stored in the database.
 3. **Host settings** (since 2026-12-18 saved on the Gateway driver page instead, spec §5.3; timer2 is shared with the listener; was `appsettings.json` → `Aero`): `IpServerChannelType` 4 (TLS if the controller offers it; 260 /
    516 / 772 / 1284 allowed), `IpServerRetryIntervalMilliseconds` 15000 (command 12 `timer2`, SDK 10000–20000).
    1013: `e_max` 3, `poll_delay` 5000, `offline_time` 15000, no password (AES not supported in this step).

@@ -59,9 +59,15 @@ public sealed record DriverCommandValues(
     public const int MinIpClientId = 10000;
     public const int MaxIpClientId = 16383;
 
-    /// <summary>12 <c>nChannelId</c> and <c>cPort</c> are <c>short</c> values in the wrapper.</summary>
-    public const int MinChannelId = 1;
-    public const int MaxChannelId = MaxLimit - 1;
+    /// <summary>
+    /// 12 <c>nChannelId</c>: HID gives no range, so only the wrapper's <c>short</c> limits it. It is a name, not an index:
+    /// <c>nPorts</c> limits how many channels exist, not their numbers (driver 4.7.1.41 tested 2026-12-19: <c>nPorts</c> 4
+    /// accepts channels 0, 44 and 32767).
+    /// </summary>
+    public const int MinChannelId = 0;
+    public const int MaxChannelId = short.MaxValue;
+
+    /// <summary>12 <c>cPort</c> is a <c>short</c> in the wrapper.</summary>
     public const int MinPort = 1;
     public const int MaxPort = short.MaxValue;
 
@@ -76,7 +82,7 @@ public sealed record DriverCommandValues(
     /// <summary>12 <c>cType</c> values of an IP Client listener (SDK §5.3), with their meaning.</summary>
     public static readonly IReadOnlyList<(int Value, string Label)> IpClientChannelTypes =
     [
-        (7, "TLS if the controller accepts it"),
+        (7, "TLS if the controller accepts it, else unencrypted"),
         (263, "TLS required"),
         (519, "Certificate verification"),
         (775, "TLS required + certificate verification"),
@@ -86,7 +92,7 @@ public sealed record DriverCommandValues(
     /// <summary>12 <c>cType</c> values of an IP Server channel (SDK §5.3), with their meaning.</summary>
     public static readonly IReadOnlyList<(int Value, string Label)> IpServerChannelTypes =
     [
-        (4, "TLS if the controller offers it"),
+        (4, "TLS if the controller accepts it, else unencrypted"),
         (260, "TLS required"),
         (516, "Certificate verification"),
         (772, "TLS required + certificate verification"),
@@ -131,9 +137,9 @@ public sealed record DriverCommandValues(
             return $"The command 19 range holds {IpClientIdCount} IDs, but it must hold more than the {MaxControllers} controllers (nScps) of command 11. Widen the range in command 19 or lower nScps in command 11.";
         }
 
-        if (ChannelId < MinChannelId || ChannelId >= MaxChannels)
+        if (ChannelId is < MinChannelId or > MaxChannelId)
         {
-            return $"The command 12 channel ID ({ChannelId}) must be at least {MinChannelId} and below the {MaxChannels} channels (nPorts) of command 11.";
+            return $"Command 12: nChannelId must be {MinChannelId}–{MaxChannelId}.";
         }
 
         if (IpClientChannelTypes.All(type => type.Value != ChannelType))

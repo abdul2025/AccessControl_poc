@@ -11,10 +11,10 @@ public static class AeroCodes
         _ => $"Device {deviceId}",
     };
 
-    /// <summary>Command 12 <c>cType</c> of an IP Client listener (SDK §5.3; the values <see cref="AeroOptions"/> allows).</summary>
+    /// <summary>Command 12 <c>cType</c> of an IP Client listener (SDK §5.3; the values DriverCommandValues allows).</summary>
     public static string IpClientChannelType(int channelType) => channelType switch
     {
-        7 => "TLS if the controller accepts it",
+        7 => "TLS if the controller accepts it, else unencrypted",
         263 => "TLS required",
         519 => "TLS if accepted, certificate verified",
         775 => "TLS required, certificate verified",

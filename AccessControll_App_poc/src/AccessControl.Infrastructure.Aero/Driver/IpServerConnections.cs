@@ -269,19 +269,25 @@ public sealed partial class IpServerConnections(
         }
     }
 
+    /// <summary>
+    /// The lowest unused channel number from 1. <c>nPorts</c> limits how many channels exist (one is the listener), not
+    /// their numbers (SDK §3.2; tested 2026-12-19), so <c>null</c> means that many are in use.
+    /// </summary>
     private short? NextFreeChannel()
     {
-        var used = _connections.Values.Select(item => item.ChannelId).ToHashSet();
-        var listener = driver.Values.ChannelId;
-        for (var channel = 1; channel < driver.Values.MaxChannels; channel++)
+        if (_connections.Count >= driver.Values.MaxChannels - 1)
         {
-            if (channel != listener && !used.Contains((short)channel))
-            {
-                return (short)channel;
-            }
+            return null;
         }
 
-        return null;
+        var used = _connections.Values.Select(item => (int)item.ChannelId).Append(driver.Values.ChannelId).ToHashSet();
+        var channel = 1;
+        while (used.Contains(channel))
+        {
+            channel++;
+        }
+
+        return (short)channel;
     }
 
     private void TryPost(AeroCommand command, IConfigCommand payload, short scpNumber)

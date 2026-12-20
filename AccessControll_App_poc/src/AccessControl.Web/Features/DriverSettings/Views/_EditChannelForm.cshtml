@@ -31,7 +31,7 @@
                                 <span asp-validation-for="ChannelId" class="field-error"></span>
                             </div>
                         </td>
-                        <td>Number of the listener's channel. Must be below command 11 <code>nPorts</code> (now @Model.Settings.Values.MaxChannels).</td>
+                        <td>A number you choose for the listener's channel, @DriverCommandValues.MinChannelId–@DriverCommandValues.MaxChannelId. Command 11 <code>nPorts</code> limits how many channels exist, not their numbers.</td>
                     </tr>
                     <tr>
                         <th scope="row"><label asp-for="ChannelType"><code>cType</code></label> <span class="command-form__position">field 3</span></th>
@@ -41,7 +41,11 @@
                                 <span asp-validation-for="ChannelType" class="field-error"></span>
                             </div>
                         </td>
-                        <td>Channel type and TLS security. Only HID's IP Client values are offered.</td>
+                        <td>
+                            Channel type and TLS security. The controller's Data Security (Configuration Manager, Host Comm) must match:
+                            7 with None (<strong>not encrypted</strong>) or TLS if Available; 263 and 775 with TLS Required; 1287 with Mutual TLS.
+                            519, 775 and 1287 check certificates, which this project has not set up yet.
+                        </td>
                     </tr>
                     <tr>
                         <th scope="row"><label asp-for="Port"><code>cPort</code></label> <span class="command-form__position">field 4</span></th>
@@ -62,7 +66,7 @@
                                 <span asp-validation-for="ReplyTimeoutMilliseconds" class="field-error"></span>
                             </div>
                         </td>
-                        <td>How long the driver waits for a controller's reply. HID: 3000 for TCP/IP. Also used for the IP Server channels.</td>
+                        <td>How long the driver waits for a controller's reply. HID: 3000 for TCP/IP; 600–800 is possible only when retries are configured. Also used for the IP Server channels. Accepted here: @DriverCommandValues.MinReplyTimeoutMilliseconds–@DriverCommandValues.MaxReplyTimeoutMilliseconds (our limit).</td>
                     </tr>
                     <tr>
                         <th scope="row"><label asp-for="RetryIntervalMilliseconds"><code>timer2</code></label> <span class="command-form__position">field 7, ms</span></th>
@@ -72,9 +76,9 @@
                                 <span asp-validation-for="RetryIntervalMilliseconds" class="field-error"></span>
                             </div>
                         </td>
-                        <td>How often the driver redials. HID recommends 10000–20000 and uses it only for IP Server channels; it has no effect on this listener.</td>
+                        <td>How often the driver redials. HID recommends 10000–20000 and uses it only for IP Server channels; it has no effect on this listener. Accepted here: @DriverCommandValues.MinRetryIntervalMilliseconds–@DriverCommandValues.MaxRetryIntervalMilliseconds (our limit).</td>
                     </tr>
-                    <partial name="_FixedField" model='new DriverFixedField("cModemId[64]", "8", "empty", "HID: not used.")' />
+                    <partial name="_FixedField" model='new DriverFixedField("cModemId[64]", "8", "empty", "HID: not used, set to 0. Sent empty, as in the HID example for IP Client.")' />
                     <partial name="_FixedField" model='new DriverFixedField("cRTSMode", "9", DriverCommandFixedValues.RtsMode.ToString(), "HID: not used, set to 0.")' />
                 </tbody>
             </table>
@@ -95,7 +99,10 @@
                                 <span asp-validation-for="IpServerChannelType" class="field-error"></span>
                             </div>
                         </td>
-                        <td>Channel type and TLS security. Only HID's IP Server values are offered.</td>
+                        <td>
+                            As above: 4 with None (<strong>not encrypted</strong>), AES or TLS if Available; 260 and 772 with TLS Required; 1284 with
+                            Mutual TLS. 516, 772 and 1284 check certificates. The Gateway sends no AES password, so do not use AES.
+                        </td>
                     </tr>
                     <partial name="_FixedField" model='new DriverFixedField("cPort", "4", DriverCommandFixedValues.IpServerPort.ToString(), "HID defines it for IP Client only. The port of the controller comes from its record.")' />
                 </tbody>

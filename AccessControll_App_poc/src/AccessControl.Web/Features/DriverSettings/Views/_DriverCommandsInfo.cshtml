@@ -218,7 +218,7 @@ if (!new SCPConfig().scpCfgCmndEx((short)command, payload))
                             connecting in (IP Client), <strong>4</strong> = the driver connecting out to one controller
                             (IP Server). Bit 8 (+256) = TLS required, bit 9 (+512) = verify the TLS certificate; both
                             are allowed only with types 4 and 7. The IP Client values are therefore 7 / 263 / 519 / 775,
-                            and 1287 = mutual TLS. This start: <strong>@Model.ChannelSecurity</strong>.
+                            and 1287 = mutual TLS. With 7, a controller whose Data Security is None connects <strong>unencrypted</strong> (SDK §15.5). This start: <strong>@Model.ChannelSecurity</strong>.
                         </td>
                     </tr>
                     <tr>
