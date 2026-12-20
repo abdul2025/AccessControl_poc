@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IP Server controller: from its address to a connected controller</title>
+<style>
+:root{--bg:#f7f8fa;--panel:#fff;--ink:#1b2330;--soft:#566173;--line:#cfd6e0;--accent:#1f5fbf;--accent-bg:#e9f0fb;--bad:#b3261e;--bad-bg:#fdeceb;--box:#f1f4f8;--wait:#8a5a00;--wait-bg:#fff5dc}
+@media (prefers-color-scheme:dark){:root{--bg:#12161d;--panel:#1a2029;--ink:#e6eaf0;--soft:#a2adbd;--line:#3a4453;--accent:#86b4ff;--accent-bg:#1d2c45;--bad:#ff9d96;--bad-bg:#3b2020;--box:#242c38;--wait:#f1c565;--wait-bg:#362c16}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:1460px;margin:0 auto;padding:32px 24px 64px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:20px;margin:44px 0 4px}
+p{max-width:82ch;margin:4px 0 12px}.soft{color:var(--soft)}
+code{font:12.5px Consolas,monospace}
+.over{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+.over a{display:block;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;color:inherit;text-decoration:none}
+.over a:hover,.over a:focus-visible{border-color:var(--accent)}
+.over b{display:block;margin-bottom:4px}
+@media(max-width:900px){.over{grid-template-columns:1fr}}
+.key{background:var(--wait-bg);color:var(--wait);border-radius:8px;padding:12px 16px;margin:16px 0}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+svg{display:block;margin:0 auto}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600}
+tr:last-child td{border-bottom:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 24px;color:var(--soft);font-size:13.5px;margin:8px 0}
+.legend i{display:inline-block;width:26px;border-top:2px solid var(--accent);vertical-align:middle;margin-right:7px}
+.legend .r{border-top:2px dashed var(--soft)}.legend .e{border-top:2px dashed var(--bad)}
+.legend .b{height:12px;border:1px solid var(--line);background:var(--box)}
+</style>
+</head>
+<body><main>
+<h1>IP Server controller: from its address to a connected controller</h1>
+<p class="soft">In IP Server mode the Gateway connects to the controller, at the address a user entered. Names are those in the code on 2026-12-20.</p>
+<nav class="over" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))" aria-label="Parts">
+<a href="#p1"><b>1. Add the address</b>The Web saves it in <code>PendingScps</code>.</a>
+<a href="#p2"><b>2. Read its identity</b>The Gateway connects, reads the ID report and disconnects.</a>
+<a href="#p3"><b>3. Create the record</b>A user creates the controller in <code>Scps</code>.</a>
+<a href="#p4"><b>4. Connect for use</b>The Gateway connects again and accepts it.</a>
+<a href="#p5"><b>5. Changes while running</b>The Gateway follows the database.</a>
+</nav>
+<div class="key"><strong>No restart is needed.</strong> <code>IpServerConnectionService</code> compares the database with its open connections every 10 seconds. It also does this once at startup, before the IP Client listener opens.</div>
+<div class="legend"><span><i></i>call</span><span><i class="r"></i>answer</span><span><i class="e"></i>failure, the flow ends there unless the text says otherwise</span><span><i class="b"></i>work inside one part</span></div>
+<h2 id="p1">1. Add the address</h2><div class="scroll" id="d1"></div>
+<h2 id="p2">2. The Gateway reads its identity</h2>
+<p>Nothing is configured on the controller in this part. It uses a temporary SCP number, because there is no record yet.</p>
+<div class="scroll" id="d2"></div>
+<h2 id="p3">3. Create the record</h2>
+<p>Possible once the serial number is known. The limit is checked again, because the connection of part 2 was closed.</p>
+<div class="scroll" id="d3"></div>
+<h2 id="p4">4. The Gateway connects it for use</h2>
+<p>If the connection is lost later, the controller is marked offline. The driver keeps calling it, and the flow continues at step 5 when it answers.</p><div class="scroll" id="d4"></div>
+<h2 id="p5">5. Changes while the Gateway runs</h2>
+<p>The same 10-second check finds every change. A removed connection frees its channel and its place in the driver.</p>
+<div class="scroll" id="d5"></div>
+<h2>What each change does</h2>
+<div class="scroll"><table><thead><tr><th>Change in the database</th><th>What the next check does</th></tr></thead><tbody>
+<tr><td>Address added, or <code>Reconnect</code></td><td>Connects and reads the identity (part 2)</td></tr>
+<tr><td>Address removed before a record exists</td><td>Removes the connection</td></tr>
+<tr><td>Record created</td><td>Connects it for use (part 4)</td></tr>
+<tr><td>Address, port or SCP number of a record changed</td><td>Removes the connection and makes a new one in the same check</td></tr>
+<tr><td>Record deleted, or switched to IP Client</td><td>Removes the connection</td></tr>
+<tr><td>Other values changed, such as the name</td><td>Keeps the connection</td></tr>
+</tbody></table></div>
+
+</main>
+<script>
+// Each step: [kind, from, to, code, note]. kind: c call, r answer, e failure, s work inside one part, x failure inside one part.
+const B="Browser",W="Web",A="Application",D="Domain",I="Infrastructure",Q="SQL Server",G="Gateway",H="Infrastructure.Aero",N="HID driver";
+const flows={
+d1:{lanes:[B,W,A,D,I,Q],steps:[
+["c",B,W,"POST /PendingScps/Connect","IP address and port"],
+["c",W,A,"PendingScpService|.ConnectIpServerAsync()","from PendingScpsController .Connect()"],
+["c",A,D,"PendingScp|.CreateIpServer()","empty port = 3001. Invalid address or port: 422"],
+["c",A,I,"PendingScpRepository.FindIpServerScpAsync()|.IsAddressListedAsync()","same address and port already used: 409"],
+["s",A,A,"DriverLimitCheck|.FindExceededLimitAsync()","needs one controller and one channel. No place left: 422"],
+["c",A,I,"PendingScpRepository.Add()|.SaveAsync()",""],
+["c",I,Q,"INSERT PendingScps","IsConnecting = 1, no serial number yet"],
+["r",A,W,"Result.Success",""],
+["r",W,B,"JSON { redirectUrl }","opens the Gateway driver page"]]},
+d2:{lanes:[G,A,I,Q,H,N],steps:[
+["s",G,G,"IpServerConnectionService|.SyncAsync()","every 10 s"],
+["c",G,A,"ScpProvisioningService|.ListIpServerTargetsAsync()|.ListPendingIpServersAsync()",""],
+["c",A,I,"ScpProvisioningRepository","same two functions"],
+["c",I,Q,"SELECT Scps, PendingScps","IP Server records, and rows with IsConnecting = 1"],
+["s",G,G,"AddPending()","for each row without a connection"],
+["c",G,H,"IpServerConnections.NextFreeIdentityNumber()","temporary SCP number above the command 19 range"],
+["c",G,H,"IpServerConnections.Connect(target)","takes the lowest free channel number"],
+["c",H,N,"12, 1013, 207","channel, SCP with the address, attach. The driver calls the controller"],
+["x",G,G,"ReportProblem()","only if no temporary number or channel is left, or the driver refuses: logged, tried again in 10 s"],
+["e",H,G,"CommStatusReply: not online","OnNoAnswer() saves LastConnectionError on the row. The driver keeps trying"],
+["r",N,H,"ID report","read by AeroMessagePump"],
+["r",H,G,"IdReportReply","taken by ReplyProcessingService.Handle()"],
+["s",G,G,"ControllerProvisioningService|.OnIdReport()","HandleAvailableIpServerAsync()"],
+["c",G,A,"ScpProvisioningService|.RecordPendingAnsweredAsync()",""],
+["s",A,A,"PendingScp|.RecordAnswered()","serial, model, firmware; IsConnecting = false"],
+["c",A,I,"ScpProvisioningRepository|.SaveAsync()",""],
+["c",I,Q,"UPDATE PendingScps","if the serial already has a row, that row is updated and the new one removed"],
+["c",G,H,"IpServerConnections.Disconnect()","then MarkOffline(): the temporary number is free again"],
+["c",H,N,"208, 15, 14","detach, delete SCP, delete channel"]]},
+d3:{lanes:[B,W,A,D,I,Q],steps:[
+["c",B,W,"POST /Scps/Create","site, name, SCP number, time zone, PIN digits"],
+["c",W,A,"ScpService.CreateAsync()","from ScpsController.Create()"],
+["c",A,I,"ScpRepository.GetAvailablePendingAsync()","serial, mode and address come from PendingScps, not from the form"],
+["x",A,A,"PendingNotAvailable","only if it has no serial yet, is being read again, was rejected, or has a record: 409"],
+["c",A,D,"Scp.Create()","invalid value: 422"],
+["s",A,A,"CheckDatabaseRulesAsync()","SCP number, serial or name already used: 409. Site missing: 422"],
+["s",A,A,"DriverLimitCheck|.FindExceededLimitAsync()","no place left in the driver: 422"],
+["c",A,I,"ScpRepository.AddAsync()",""],
+["c",I,Q,"INSERT Scps","the PendingScps row stays and is listed under Linked"],
+["r",A,W,"Result.Success",""],
+["r",W,B,"JSON { redirectUrl }","opens the controller page"]]},
+d4:{lanes:[G,A,I,Q,H,N],steps:[
+["s",G,G,"IpServerConnectionService|.SyncAsync(), Add()","next check: a record without a connection, read as in part 2"],
+["c",G,H,"IpServerConnections.Connect(target)",""],
+["x",G,G,"ReportProblem()","only if an IP Client controller is online under this SCP number, no channel is left, or the driver refuses: logged, tried again in 10 s"],
+["c",H,N,"12, 1013,|1116, 1107, 1105, 207","under the record's own SCP number"],
+["r",N,H,"ID report",""],
+["r",H,G,"IdReportReply","taken by ReplyProcessingService.Handle()"],
+["s",G,G,"ControllerProvisioningService|.OnIdReport()","HandleIpServerIdReportAsync()"],
+["c",G,A,"ScpProvisioningService|.IdentifyIpServerAsync()","reads the record and compares the serial number"],
+["x",G,G,"LogSerialMismatch()","only if another controller answers at this address: not accepted"],
+["c",G,H,"ControllerAcceptance.Accept()",""],
+["c",H,N,"1107, 1105, 1116, 302","memory, cards, time rules, clock"],
+["c",G,A,"ScpProvisioningService|.RecordConnectedAsync()",""],
+["c",A,I,"ScpProvisioningRepository|.RecordConnectedAsync()",""],
+["c",I,Q,"INSERT or UPDATE ScpConnectionStates","IsOnline = 1"],
+["s",G,G,"ConfigurationApplyService|.OnAccepted()","sends the published configuration, if there is one, then 303"]]},
+d5:{lanes:[G,A,I,Q,H,N],steps:[
+["s",G,G,"IpServerConnectionService|.SyncAsync()","every 10 s: compares the database with the open connections"],
+["s",G,G,"Remove(connection, reason)","no longer in the database, or its address or number changed"],
+["c",G,H,"IpServerConnections.Disconnect()",""],
+["c",H,N,"208, 15, 14","detach, delete SCP, delete channel"],
+["c",G,H,"ControllerSessionTracker.MarkOffline()","the SCP number is free again"],
+["c",G,A,"ScpProvisioningService|.RecordOfflineAsync()","from OnConnectionLost()"],
+["c",A,I,"ScpProvisioningRepository|.RecordOfflineAsync()",""],
+["c",I,Q,"UPDATE ScpConnectionStates","IsOnline = 0, only if a record was online"],
+["s",G,G,"Add() or AddPending()","connects what is new or changed, as in part 4 or part 2"]]}
+};
+const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const wrap=(t,n)=>{if(!t)return[];const out=[];let l="";for(const w of t.split(" ")){const j=l&&!w.startsWith(".")||!l?" ":"";
+  const next=l?(w.startsWith(".")||/[_]$/.test(l)?l+w:l+" "+w):w;if(l&&next.length>n){out.push(l);l=w}else l=next}out.push(l);return out};
+const GAP=228,PAD=122,BOX=212,LH=15;
+for(const[id,{lanes,steps}]of Object.entries(flows)){
+  const x=l=>PAD+lanes.indexOf(l)*GAP,width=PAD*2+(lanes.length-1)*GAP;let y=64,body="";
+  steps.forEach(([k,f,t,code,note],i)=>{
+    const self=f===t,span=self?BOX-14:Math.abs(x(f)-x(t))-30,bad=k==="e"||k==="x";
+    const cl=code.split("|").flatMap(p=>wrap(p,Math.floor(span/7))),nl=wrap(note,Math.floor(span/6)),h=(cl.length+nl.length)*LH;
+    const ink=bad?"var(--bad)":"var(--ink)",cx=self?x(f):(x(f)+x(t))/2;
+    const text=top=>cl.map((s,n)=>`<text x="${cx}" y="${top+n*LH}" text-anchor="middle" fill="${ink}" font-family="Consolas,monospace" font-size="12.5" font-weight="600">${esc(s)}</text>`).join("")
+      +nl.map((s,n)=>`<text x="${cx}" y="${top+(cl.length+n)*LH}" text-anchor="middle" fill="${bad?"var(--bad)":"var(--soft)"}" font-size="12">${esc(s)}</text>`).join("");
+    const num=(nx,ny)=>`<circle cx="${nx}" cy="${ny}" r="10" fill="${bad?"var(--bad)":"var(--accent)"}"/><text x="${nx}" y="${ny+4}" text-anchor="middle" fill="var(--panel)" font-size="11" font-weight="700">${i+1}</text>`;
+    if(self){const bh=h+14;body+=`<rect x="${cx-BOX/2}" y="${y}" width="${BOX}" height="${bh}" rx="5" fill="${bad?"var(--bad-bg)":"var(--box)"}" stroke="${bad?"var(--bad)":"var(--line)"}"/>`+text(y+18)+num(cx-BOX/2,y);y+=bh+20}
+    else{const ly=y+h+6,dir=x(t)>x(f)?1:-1,w=Math.max(...cl.map(s=>s.length*7),...nl.map(s=>s.length*6.1))+8;
+      body+=`<rect x="${cx-w/2}" y="${y-2}" width="${w}" height="${h+4}" fill="var(--panel)"/>`+text(y+11)
+      +`<line x1="${x(f)}" y1="${ly}" x2="${x(t)-dir*8}" y2="${ly}" stroke="${bad?"var(--bad)":k==="r"?"var(--soft)":"var(--accent)"}" stroke-width="1.8" ${k==="c"?"":'stroke-dasharray="6 4"'}/>`
+      +`<path d="M${x(t)} ${ly}l${-dir*10} -5v10z" fill="${bad?"var(--bad)":k==="r"?"var(--soft)":"var(--accent)"}"/>`+num(x(f),ly);y=ly+24}
+  });
+  const heads=lanes.map(l=>`<line x1="${x(l)}" y1="44" x2="${x(l)}" y2="${y}" stroke="var(--line)"/><rect x="${x(l)-80}" y="12" width="160" height="32" rx="6" fill="var(--accent-bg)"/><text x="${x(l)}" y="33" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="600">${l}</text>`).join("");
+  document.getElementById(id).innerHTML=`<svg width="${width}" height="${y+12}" viewBox="0 0 ${width} ${y+12}" role="img" aria-label="${esc(document.getElementById(id.replace("d","p")).textContent)}" font-family="Segoe UI,system-ui,sans-serif">${heads}${body}</svg>`;
+}
+</script>
+</body></html>

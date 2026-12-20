@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gateway driver settings: from the form to the HID driver</title>
+<style>
+:root{--bg:#f7f8fa;--panel:#fff;--ink:#1b2330;--soft:#566173;--line:#cfd6e0;--accent:#1f5fbf;--accent-bg:#e9f0fb;--bad:#b3261e;--bad-bg:#fdeceb;--box:#f1f4f8;--wait:#8a5a00;--wait-bg:#fff5dc}
+@media (prefers-color-scheme:dark){:root{--bg:#12161d;--panel:#1a2029;--ink:#e6eaf0;--soft:#a2adbd;--line:#3a4453;--accent:#86b4ff;--accent-bg:#1d2c45;--bad:#ff9d96;--bad-bg:#3b2020;--box:#242c38;--wait:#f1c565;--wait-bg:#362c16}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:1460px;margin:0 auto;padding:32px 24px 64px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:20px;margin:44px 0 4px}
+p{max-width:82ch;margin:4px 0 12px}.soft{color:var(--soft)}
+code{font:12.5px Consolas,monospace}
+.over{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+.over a{display:block;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;color:inherit;text-decoration:none}
+.over a:hover,.over a:focus-visible{border-color:var(--accent)}
+.over b{display:block;margin-bottom:4px}
+@media(max-width:900px){.over{grid-template-columns:1fr}}
+.key{background:var(--wait-bg);color:var(--wait);border-radius:8px;padding:12px 16px;margin:16px 0}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+svg{display:block;margin:0 auto}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600}
+tr:last-child td{border-bottom:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 24px;color:var(--soft);font-size:13.5px;margin:8px 0}
+.legend i{display:inline-block;width:26px;border-top:2px solid var(--accent);vertical-align:middle;margin-right:7px}
+.legend .r{border-top:2px dashed var(--soft)}.legend .e{border-top:2px dashed var(--bad)}
+.legend .b{height:12px;border:1px solid var(--line);background:var(--box)}
+</style>
+</head>
+<body><main>
+<h1>Gateway driver settings: from the form to the HID driver</h1>
+<p class="soft">How commands 11, 19 and 12 are saved on the Web, read by the Gateway and sent to the HID Aero driver. Names are those in the code on 2026-12-20.</p>
+
+<nav class="over" aria-label="Parts">
+<a href="#p1"><b>1. Open the form</b>The Web shows the saved values, or the suggested ones.</a>
+<a href="#p2"><b>2. Save</b>The values are checked and written to <code>GatewayDriverSettings</code>.</a>
+<a href="#p3"><b>3. Start the Gateway</b>The row is read once, then 11, 19 and 12 are sent.</a>
+<a href="#p4"><b>4. Report back</b>The Gateway writes <code>GatewayDriverStates</code>, the page shows it.</a>
+</nav>
+<div class="key"><strong>The Gateway does not watch the table.</strong> It reads <code>GatewayDriverSettings</code> only while it starts. A change saved later waits until someone restarts the Gateway.</div>
+<div class="legend"><span><i></i>call</span><span><i class="r"></i>answer</span><span><i class="e"></i>failure, the flow ends there unless the text says otherwise</span><span><i class="b"></i>work inside one part</span></div>
+
+<h2 id="p1">1. Open the form</h2>
+<p>Shown for command 11. Command 19 uses <code>EditIdAssignment</code> and <code>IdAssignmentFormViewModel</code>; command 12 uses <code>EditChannel</code> and <code>ChannelFormViewModel</code>.</p>
+<div class="scroll" id="d1"></div>
+
+<h2 id="p2">2. Save</h2>
+<p>Each form saves one command, but the whole set is checked every time, because 19 depends on 11. Command 19 calls <code>SaveIdAssignmentAsync</code> and command 12 calls <code>SaveChannelAsync</code>; both skip steps 5 and 6.</p>
+<div class="scroll" id="d2"></div>
+<div class="key"><strong>Between part 2 and part 3: a manual restart.</strong> Stop the Gateway and start it again (console or Windows service). Commands 11 and 19 take effect only once per process.</div>
+
+<h2 id="p3">3. Start the Gateway and configure the driver</h2>
+<p>The order is 11, 19, the IP Server controllers, then the IP Client listener (12). This reserves the IP Server numbers before any controller can call in.</p>
+<div class="scroll" id="d3"></div>
+
+<h2 id="p4">4. Report back, and stop</h2>
+<p>For these settings, the Web and the Gateway never call each other. They use two tables: the Web writes <code>GatewayDriverSettings</code>, the Gateway writes <code>GatewayDriverStates</code>.</p>
+<div class="scroll" id="d4"></div>
+
+<h2>Which field ends up where</h2>
+<div class="scroll"><table>
+<thead><tr><th>Command</th><th>Form field</th><th>Column and <code>DriverCommandValues</code></th><th>Sent in</th></tr></thead><tbody>
+<tr><td>11</td><td><code>nPorts</code><br><code>nScps</code></td><td><code>MaxChannels</code><br><code>MaxControllers</code></td><td><code>CC_SYS</code>, by <code>AeroDriver.Start</code></td></tr>
+<tr><td>19</td><td>Decrement, No re-use<br><code>lowScpID</code><br><code>highScpID</code></td><td><code>AssignmentFlags</code><br><code>IpClientIdRangeLow</code><br><code>IpClientIdRangeHigh</code></td><td><code>CC_IP_CLIENT_ID_ASSIGN</code>, by <code>AeroDriver.Start</code></td></tr>
+<tr><td>12, listener</td><td><code>nChannelId</code><br><code>cType</code><br><code>cPort</code></td><td><code>ChannelId</code><br><code>ChannelType</code><br><code>Port</code></td><td><code>CC_CHANNEL</code>, by <code>AeroDriver.OpenIpClientListener</code></td></tr>
+<tr><td>12, listener and IP Server</td><td><code>timer1</code><br><code>timer2</code></td><td><code>ReplyTimeoutMilliseconds</code><br><code>RetryIntervalMilliseconds</code></td><td>Both <code>CC_CHANNEL</code> uses</td></tr>
+<tr><td>12, IP Server</td><td><code>cType</code> (IP Server)</td><td><code>IpServerChannelType</code></td><td><code>CC_CHANNEL</code>, by <code>IpServerConnections.Connect</code>, one per controller</td></tr>
+<tr><td>All</td><td>Locked fields</td><td>Not stored</td><td>Constants in <code>DriverCommandFixedValues</code>; <code>cModemId</code> is null</td></tr>
+</tbody></table></div>
+
+<h2>Where the code is</h2>
+<p class="soft">Paths are below <code>AccessControll_App_poc/src/</code>.</p>
+<div class="scroll"><table>
+<thead><tr><th>Part</th><th>Classes</th><th>Folder</th></tr></thead><tbody>
+<tr><td>Web</td><td><code>DriverSettingsController</code>, the three form models, <code>DriverSettingsViewModel</code><br><code>ModalFormController</code><br><code>modal-forms.js</code></td><td><code>AccessControl.Web/Features/DriverSettings</code><br><code>AccessControl.Web/Controllers</code><br><code>AccessControl.Web/wwwroot/js</code></td></tr>
+<tr><td>Application</td><td><code>DriverSettingsService</code>, <code>DriverSettingsErrors</code>, the DTOs</td><td><code>AccessControl.Application/Features/DriverSettings</code></td></tr>
+<tr><td>Domain</td><td><code>DriverSettings</code><br><code>DriverCommandValues</code>, <code>DriverCommandFixedValues</code>, <code>DriverUsage</code></td><td><code>AccessControl.Domain/Entities</code><br><code>AccessControl.Domain/Catalog</code></td></tr>
+<tr><td>Infrastructure</td><td><code>DriverSettingsRepository</code>, <code>DriverSettingsConfiguration</code>, <code>GatewayDriverStateRecord</code><br><code>AuditableEntityInterceptor</code></td><td><code>AccessControl.Infrastructure/Persistence/Features/DriverSettings</code><br><code>AccessControl.Infrastructure/Auditing</code></td></tr>
+<tr><td>Gateway</td><td><code>Program.cs</code><br><code>DriverLifetimeService</code>, <code>IpServerConnectionService</code>, <code>DriverStateReportingService</code>, <code>DriverNotConfiguredException</code></td><td><code>AccessControl.Gateway</code><br><code>AccessControl.Gateway/Services</code></td></tr>
+<tr><td>Infrastructure.Aero</td><td><code>AeroDriver</code>, <code>DriverStartSettings</code>, <code>NativeDriverGuard</code>, <code>IpServerConnections</code><br><code>AeroMessagePump</code></td><td><code>AccessControl.Infrastructure.Aero/Driver</code><br><code>AccessControl.Infrastructure.Aero/Messages</code></td></tr>
+</tbody></table></div>
+</main>
+<script>
+// Each step: [kind, from, to, code, note]. kind: c call, r answer, e failure, s work inside one part, x failure inside one part.
+const B="Browser",W="Web",A="Application",D="Domain",I="Infrastructure",Q="SQL Server",G="Gateway",H="Infrastructure.Aero",N="HID driver";
+const flows={
+d1:{lanes:[B,W,A,I,Q],steps:[
+["c",B,W,"GET /DriverSettings/EditSystem","modal-forms.js, Edit button on card 11"],
+["c",W,A,"DriverSettingsService .GetSettingsAsync()","from DriverSettingsController .EditSystem()"],
+["c",A,I,"DriverSettingsRepository .GetUsageAsync()","places in use"],
+["c",I,Q,"SELECT Scps, PendingScps","counts only"],
+["c",A,I,"DriverSettingsRepository .GetSettingsAsync()",""],
+["c",I,Q,"SELECT GatewayDriverSettings","not deleted, 0 or 1 row"],
+["r",A,W,"DriverSettingsDto","the row, or DriverCommandValues.Suggested when there is none"],
+["s",W,W,"SystemFormViewModel.From()|OpenForm()|FormView()","puts the RowVersion in a hidden field"],
+["r",W,B,"_EditSystemForm.cshtml","shown in the modal"]]},
+d2:{lanes:[B,W,A,D,I,Q],steps:[
+["c",B,W,"POST /DriverSettings/EditSystem","values, RowVersion, anti-forgery token"],
+["s",W,W,"EditSystem(form)|SaveAsync()","checks ModelState ([Range]) and TryDecodeRowVersion()"],
+["e",W,B,"422 or 409","422: value out of range. 409: RowVersion unreadable"],
+["c",W,A,"DriverSettingsService .SaveSystemAsync()","form.ToDto(), rowVersion"],
+["c",A,I,"DriverSettingsRepository.GetUsageAsync()","command 11 only: records and pending controllers, from SQL"],
+["c",A,D,"DriverUsage .FindExceededLimit()","command 11 only. Limit too low: 422"],
+["s",A,A,"SaveAsync(command, change, rowVersion)","shared by all three commands"],
+["c",A,I,"DriverSettingsRepository.GetSettingsForUpdateAsync()",""],
+["c",I,Q,"SELECT GatewayDriverSettings","tracked by EF Core"],
+["x",A,A,"ConcurrencyConflict","only if a row exists but the form had no RowVersion, or the reverse: 409"],
+["c",A,D,"DriverSettings.Create() or .Save()","Create: first save, on top of Suggested. Save: on top of the saved values"],
+["s",D,D,"DriverCommandValues .Validate()","checks all 11 values. Broken rule: 422"],
+["s",D,D,"SystemSaved = true|Version++","nothing changed: the version stays"],
+["c",A,I,"DriverSettingsRepository.AddSettingsAsync() or .UpdateSettingsAsync()","Update compares the form's RowVersion"],
+["s",I,I,"SaveSettingsAsync()|SaveChangesAsync()","AuditableEntityInterceptor stamps who and when"],
+["c",I,Q,"INSERT or UPDATE GatewayDriverSettings","IX_GatewayDriverSettings_SingleRow allows one row"],
+["e",I,A,"Conflict()","only if someone else saved first: 409"],
+["r",A,W,"Result.Success()",""],
+["c",W,A,"DriverSettingsService .GetSettingsAsync()","reads Saved.Missing for the message"],
+["s",W,W,"Saved(message, url)","\"restart the Gateway\", or which commands are still missing"],
+["r",W,B,"JSON { redirectUrl }","modal-forms.js opens the Index page"]]},
+d3:{lanes:[G,A,I,Q,H,N],steps:[
+["s",G,G,"Program.cs: host.Run()|DriverLifetimeService|.StartAsync()","the first hosted service"],
+["c",G,A,"DriverSettingsService .GetStartValuesAsync()","from ReadStartSettingsAsync()"],
+["c",A,I,"DriverSettingsRepository .GetSettingsAsync()",""],
+["c",I,Q,"SELECT GatewayDriverSettings","read once per start"],
+["s",A,A,"row exists?|Saved.IsComplete?|Values.Validate()","in this order"],
+["e",A,G,"Result.Failure","no row, a command not saved, or an invalid value"],
+["x",G,G,"LogNotStarted()|DriverNotConfiguredException","also when SQL cannot be read. Program.cs ends with exit code 1; nothing was sent"],
+["r",A,G,"DriverStartValuesDto","becomes DriverStartSettings (Values, Version)"],
+["c",G,H,"AeroDriver.Start(start)",""],
+["s",H,H,"NativeDriverGuard|.EnsureLoadable()","loads HIDAeroNet64.dll"],
+["c",H,N,"Post(11, CC_SYS)","scpCfgCmndEx: nPorts, nScps"],
+["c",H,N,"Post(19,|CC_IP_CLIENT_ID_ASSIGN)","scpCfgCmndEx: flags, lowScpID, highScpID"],
+["x",H,H,"InvalidOperationException","only if 11, 19 or the listener's 12 is rejected: the Gateway stops"],
+["s",H,H,"Current = start","these values stay fixed for the whole run"],
+["c",G,H,"AeroMessagePump.Start()","thread that reads the driver's messages"],
+["s",G,G,"IpServerConnectionService|.SyncAsync()","lists the IP Server records and pending addresses from SQL; if that fails, the start goes on"],
+["c",G,H,"IpServerConnections.Connect(target)","once per IP Server controller"],
+["c",H,N,"12, 1013, 207","12 with IpServerChannelType. With a record also 1116, 1107, 1105 before 207. Refused: only logged, the start goes on"],
+["c",G,H,"AeroDriver.OpenIpClientListener()",""],
+["c",H,N,"Post(12, CC_CHANNEL)","channel, type, port, timers. Accepted even if another program uses the port"],
+["s",G,G,"LogStarted()","\"started with saved settings v{Version}\""]]},
+d4:{lanes:[G,A,I,Q,W,B],steps:[
+["s",G,G,"DriverStateReportingService|.ExecuteAsync()","takes AeroDriver.Current, repeats every 30 s"],
+["c",G,A,"DriverSettingsService .ReportRunningAsync()","DriverStartedDto"],
+["c",A,I,"DriverSettingsRepository .SaveRunningAsync()",""],
+["c",I,Q,"INSERT or UPDATE GatewayDriverStates","values, heartbeat, AppliedSettingsVersion"],
+["c",B,W,"GET /DriverSettings","usually reloads every 30 s"],
+["c",W,A,"DriverSettingsService.GetStateAsync()|.GetSettingsAsync()","from DriverSettingsController.Index()"],
+["c",A,I,"DriverSettingsRepository|.GetStateAsync()|.GetSettingsAsync()",""],
+["c",I,Q,"SELECT GatewayDriverStates, GatewayDriverSettings","plus usage and available controllers, not drawn here"],
+["r",A,W,"DriverStateDto, DriverSettingsDto","what runs now, and what is saved"],
+["s",W,W,"DriverSettingsViewModel","RunState: running if the heartbeat is at most 90 s old. IsWaiting(): saved and running values differ"],
+["r",W,B,"Index.cshtml","status, values, restart notice"],
+["s",G,G,"DriverStateReportingService|.StopAsync()","on Ctrl+C or a service stop"],
+["c",G,A,"DriverSettingsService .ReportStoppedAsync()",""],
+["c",A,I,"DriverSettingsRepository .SaveStoppedAsync()",""],
+["c",I,Q,"UPDATE GatewayDriverStates","StoppedAtUtc"],
+["s",G,G,"DriverLifetimeService .StopAsync()","last: AeroMessagePump.Stop(), then AeroDriver.Stop() sends 203"]]}};
+const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const wrap=(t,n)=>{if(!t)return[];const out=[];let l="";for(const w of t.split(" ")){const j=l&&!w.startsWith(".")||!l?" ":"";
+  const next=l?(w.startsWith(".")||/[_]$/.test(l)?l+w:l+" "+w):w;if(l&&next.length>n){out.push(l);l=w}else l=next}out.push(l);return out};
+const GAP=228,PAD=122,BOX=212,LH=15;
+for(const[id,{lanes,steps}]of Object.entries(flows)){
+  const x=l=>PAD+lanes.indexOf(l)*GAP,width=PAD*2+(lanes.length-1)*GAP;let y=64,body="";
+  steps.forEach(([k,f,t,code,note],i)=>{
+    const self=f===t,span=self?BOX-14:Math.abs(x(f)-x(t))-30,bad=k==="e"||k==="x";
+    const cl=code.split("|").flatMap(p=>wrap(p,Math.floor(span/7))),nl=wrap(note,Math.floor(span/6)),h=(cl.length+nl.length)*LH;
+    const ink=bad?"var(--bad)":"var(--ink)",cx=self?x(f):(x(f)+x(t))/2;
+    const text=top=>cl.map((s,n)=>`<text x="${cx}" y="${top+n*LH}" text-anchor="middle" fill="${ink}" font-family="Consolas,monospace" font-size="12.5" font-weight="600">${esc(s)}</text>`).join("")
+      +nl.map((s,n)=>`<text x="${cx}" y="${top+(cl.length+n)*LH}" text-anchor="middle" fill="${bad?"var(--bad)":"var(--soft)"}" font-size="12">${esc(s)}</text>`).join("");
+    const num=(nx,ny)=>`<circle cx="${nx}" cy="${ny}" r="10" fill="${bad?"var(--bad)":"var(--accent)"}"/><text x="${nx}" y="${ny+4}" text-anchor="middle" fill="var(--panel)" font-size="11" font-weight="700">${i+1}</text>`;
+    if(self){const bh=h+14;body+=`<rect x="${cx-BOX/2}" y="${y}" width="${BOX}" height="${bh}" rx="5" fill="${bad?"var(--bad-bg)":"var(--box)"}" stroke="${bad?"var(--bad)":"var(--line)"}"/>`+text(y+18)+num(cx-BOX/2,y);y+=bh+20}
+    else{const ly=y+h+6,dir=x(t)>x(f)?1:-1,w=Math.max(...cl.map(s=>s.length*7),...nl.map(s=>s.length*6.1))+8;
+      body+=`<rect x="${cx-w/2}" y="${y-2}" width="${w}" height="${h+4}" fill="var(--panel)"/>`+text(y+11)
+      +`<line x1="${x(f)}" y1="${ly}" x2="${x(t)-dir*8}" y2="${ly}" stroke="${bad?"var(--bad)":k==="r"?"var(--soft)":"var(--accent)"}" stroke-width="1.8" ${k==="c"?"":'stroke-dasharray="6 4"'}/>`
+      +`<path d="M${x(t)} ${ly}l${-dir*10} -5v10z" fill="${bad?"var(--bad)":k==="r"?"var(--soft)":"var(--accent)"}"/>`+num(x(f),ly);y=ly+24}
+  });
+  const heads=lanes.map(l=>`<line x1="${x(l)}" y1="44" x2="${x(l)}" y2="${y}" stroke="var(--line)"/><rect x="${x(l)-80}" y="12" width="160" height="32" rx="6" fill="var(--accent-bg)"/><text x="${x(l)}" y="33" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="600">${l}</text>`).join("");
+  document.getElementById(id).innerHTML=`<svg width="${width}" height="${y+12}" viewBox="0 0 ${width} ${y+12}" role="img" aria-label="${esc(document.getElementById(id.replace("d","p")).textContent)}" font-family="Segoe UI,system-ui,sans-serif">${heads}${body}</svg>`;
+}
+</script>
+</body></html>
