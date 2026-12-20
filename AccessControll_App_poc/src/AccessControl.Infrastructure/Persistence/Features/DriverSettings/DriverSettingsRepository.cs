@@ -3,6 +3,8 @@ using AccessControl.Application.Features.DriverSettings.DTOs;
 using AccessControl.Application.Features.DriverSettings.Ports;
 using AccessControl.Domain.Catalog;
 using AccessControl.Domain.Common.Results;
+using AccessControl.Domain.Entities;
+using AccessControl.Domain.Enums.Scps;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Settings = AccessControl.Domain.Entities.DriverSettings;
@@ -132,8 +134,33 @@ internal sealed class DriverSettingsRepository(AccessControlDbContext dbContext)
     public Task<Settings?> GetSettingsForUpdateAsync(CancellationToken cancellationToken) =>
         dbContext.Set<Settings>().SingleOrDefaultAsync(cancellationToken);
 
-    public Task<int> CountControllerRecordsAsync(CancellationToken cancellationToken) =>
-        dbContext.Scps.CountAsync(cancellationToken);
+    public async Task<DriverUsage> GetUsageAsync(DateTimeOffset pendingSeenSinceUtc, CancellationToken cancellationToken)
+    {
+        var records = await dbContext.Scps
+            .AsNoTracking()
+            .GroupBy(scp => scp.ConnectionMode)
+            .Select(group => new { Mode = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Mode, group => group.Count, cancellationToken);
+
+        // A pending row stays after its controller got a record (same serial): such a row is counted as the record only.
+        // Rejected ones count too: the Gateway ignores them, but they keep calling in. IP Server rows use the same rule as
+        // the Gateway: it holds a connection only while IsConnecting.
+        var pending = await dbContext.Set<PendingScp>()
+            .AsNoTracking()
+            .Where(pending => !dbContext.Scps.Any(scp => scp.SerialNumber != null && scp.SerialNumber == pending.SerialNumber))
+            .Where(pending => pending.ConnectionMode == ConnectionMode.IpServer
+                ? pending.IsConnecting && pending.IpAddress != null
+                : pending.LastSeenAtUtc >= pendingSeenSinceUtc)
+            .GroupBy(pending => pending.ConnectionMode)
+            .Select(group => new { Mode = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Mode, group => group.Count, cancellationToken);
+
+        return new DriverUsage(
+            IpClientRecords: records.GetValueOrDefault(ConnectionMode.IpClient),
+            IpServerRecords: records.GetValueOrDefault(ConnectionMode.IpServer),
+            IpClientPending: pending.GetValueOrDefault(ConnectionMode.IpClient),
+            IpServerPending: pending.GetValueOrDefault(ConnectionMode.IpServer));
+    }
 
     public Task<Result> AddSettingsAsync(Settings settings, CancellationToken cancellationToken)
     {

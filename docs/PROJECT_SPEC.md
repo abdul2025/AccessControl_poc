@@ -499,6 +499,31 @@ not say; bench). A controller's Host IP must be one of them. **203 at Gateway st
 2026-12-02): SDK §3.5 discards a text command without an argument, so the earlier bare `"203"` likely never closed the
 channels.
 
+**Places in the driver (decided 2026-12-19):** IP Client and IP Server controllers share one driver, so they share both
+limits of command 11. Counted from the database (`DriverUsage`), as the places that must be kept free, not a live count
+from the driver:
+
+| Counts as | Controllers (`nScps`) | Channels (`nPorts`) |
+|---|---|---|
+| The IP Client listener | – | 1 |
+| IP Client record, online or not | 1 | – |
+| IP Server record, online or not | 1 | 1 |
+| IP Client controller without a record, pending or rejected, seen in the last 5 minutes (it holds a place until the driver drops it after ~15 s, then calls again) | 1 | – |
+| IP Server address being contacted, even if nothing answers | 1 | 1 |
+| IP Server controller already read, without a record (disconnected) | – | – |
+
+- **Refused when a limit would be exceeded** (`DriverLimitCheck`): creating a controller record, changing one from IP
+  Client to IP Server, adding an IP Server address, and reconnecting one. Saving command 11 with limits below what is
+  needed is refused too.
+- **Limits used:** those a running Gateway started with; when it is not running, the saved ones. No check before command
+  11 is saved, so controllers may be set up first.
+- **Shown** on the command 11 card, with a warning from 90 % and an alert when full; the command 11 form shows what is
+  needed now.
+- **Not checked:** an IP Client controller that calls in while the driver is full. The driver accepts calls by itself and
+  HID does not say what happens then (bench).
+- **Known corner case, left on purpose:** creating a record from an IP Client controller not seen for 5 minutes, while
+  another pending one is calling, counts one too few.
+
 An **i** button next to "Sent with `scpCfgCmndEx`" opens an explanation (structure-based vs string-based posting, the
 11 / 19 / 12 structures with this start's values, and the wrapper's other driver commands 18 / 17 / 1013 / 207), each
 part citing its HID source (Getting Started ch. 02–03, AeroChat sample, wrapper `enCfgCmnd`; SDK Specification by

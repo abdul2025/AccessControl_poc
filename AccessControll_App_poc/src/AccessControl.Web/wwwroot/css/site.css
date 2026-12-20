@@ -567,6 +567,15 @@ body {
 .stat__value { font-size: 2rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .stat__label { font-size: 0.85rem; color: #6c757d; }
 
+/* Usage against a limit: block + --modifier on the line (normal | nearlimit | full). */
+.usage { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.usage__line { display: grid; gap: 0.15rem; accent-color: #198754; }
+.usage__line--nearlimit { accent-color: #ffc107; }
+.usage__line--full { accent-color: #dc3545; }
+.usage__head { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.usage__bar { width: 100%; height: 0.5rem; }
+.usage__detail { font-size: 0.8rem; color: #6c757d; }
+
 .tile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));

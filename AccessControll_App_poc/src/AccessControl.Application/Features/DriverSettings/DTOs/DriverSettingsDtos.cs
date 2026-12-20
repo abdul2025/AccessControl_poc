@@ -45,7 +45,7 @@ public sealed record DriverCommandsSavedDto(bool System, bool IdAssignment, bool
 /// <summary>The 11 / 19 / 12 values the Web edits: the saved row; suggested values for what is not saved yet.</summary>
 /// <param name="Version">The saved row's version; <c>null</c> while no row exists.</param>
 /// <param name="RowVersion">Concurrency token of the saved row; <c>null</c> while no row exists.</param>
-/// <param name="ControllerRecordCount">Controller records in the database, to compare with command 11 <c>nScps</c>.</param>
+/// <param name="Usage">The places needed out of the limits of command 11, counted from the database.</param>
 public sealed record DriverSettingsDto(
     DriverCommandValues Values,
     DriverCommandsSavedDto Saved,
@@ -53,7 +53,7 @@ public sealed record DriverSettingsDto(
     DateTimeOffset? UpdatedAtUtc,
     string? UpdatedBy,
     byte[]? RowVersion,
-    int ControllerRecordCount);
+    DriverUsage Usage);
 
 /// <summary>Gateway: the saved values to start the driver with, and their version.</summary>
 public sealed record DriverStartValuesDto(DriverCommandValues Values, int Version);

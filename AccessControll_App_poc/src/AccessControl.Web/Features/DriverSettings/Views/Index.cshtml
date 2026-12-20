@@ -131,6 +131,12 @@
                 </p>
             }
 
+            @foreach (var line in Model.UsageLines.Where(line => line.Warning is not null))
+            {
+                var isFull = line.Level == DriverUsageLevel.Full;
+                <p class="notice notice--@(isFull ? "danger" : "warning")" role="@(isFull ? "alert" : "status")">@line.Warning</p>
+            }
+
             <div class="command-grid command-grid--compact">
                 <article class="command-card" aria-labelledby="cmd11-title">
                     <header class="command-card__header">
@@ -142,6 +148,19 @@
                         <a class="button button--secondary button--small command-card__edit" asp-action="EditSystem" data-modal aria-label="Edit command 11">Edit</a>
                     </header>
                     <p class="stat"><span class="stat__value">@shown.MaxChannels / @shown.MaxControllers</span><span class="stat__label">channels (nPorts) / controllers (nScps)</span></p>
+                    @if (Model.UsageLines.Count > 0)
+                    {
+                        <ul class="usage" aria-label="Places needed">
+                            @foreach (var line in Model.UsageLines)
+                            {
+                                <li class="usage__line usage__line--@line.Level.ToString().ToLowerInvariant()">
+                                    <span class="usage__head"><span>@line.Label</span> <strong>@line.Used of @line.Limit</strong></span>
+                                    <progress class="usage__bar" value="@line.Percent" max="100" aria-label="@line.Label, percent of the limit"></progress>
+                                    <span class="usage__detail">@line.Breakdown</span>
+                                </li>
+                            }
+                        </ul>
+                    }
                     @if (Model.IsMissing(DriverStartCommand.System)) { <p class="command-card__note"><span class="status-badge status-badge--danger">Not saved yet</span></p> }
                     @if (Model.IsWaiting(DriverStartCommand.System))
                     {

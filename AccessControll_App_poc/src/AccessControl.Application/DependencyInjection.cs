@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IScpProvisioningService, ScpProvisioningService>();
         services.AddScoped<IPendingScpService, PendingScpService>();
         services.AddScoped<IDriverSettingsService, DriverSettingsService>();
+        services.AddScoped<DriverLimitCheck>();
         services.AddScoped<IScpHardwareStatusService, ScpHardwareStatusService>();
         services.AddScoped<IControllerCommandService, ControllerCommandService>();
         services.AddScoped<IControllerCommandDispatchService, ControllerCommandDispatchService>();

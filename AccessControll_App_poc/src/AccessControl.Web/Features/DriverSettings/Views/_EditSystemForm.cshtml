@@ -1,6 +1,9 @@
 @model SystemFormViewModel
 @* Every field of CC_SYS in the SDK's order (SDK Specification PLT-04238 §3.2, paraphrased: HID confidential). *@
-@{ var saved = Model.Settings.Values; }
+@{
+    var saved = Model.Settings.Values;
+    var usage = Model.Settings.Usage;
+}
 
 <form asp-action="EditSystem" method="post" novalidate data-modal-form>
     <div class="modal-header">
@@ -31,6 +34,7 @@
                         <td>
                             The most channels (command 12) that may be created, @DriverCommandValues.MinLimit–@DriverCommandValues.MaxLimit. One is the IP
                             Client listener; every IP Server controller needs one more. For IP Server, HID's guide asks for the same number as <code>nScps</code>.
+                            <strong>Needed now: @usage.Channels</strong> (@DriverUsage.ListenerChannels listener, @usage.IpServerRecords IP Server, @usage.IpServerPending pending).
                         </td>
                     </tr>
                     <tr>
@@ -43,7 +47,8 @@
                         </td>
                         <td>
                             The most controllers (SCPs) that may exist in the driver, @DriverCommandValues.MinLimit–@DriverCommandValues.MaxLimit. Must be below
-                            the number of IDs in the command 19 range (now @saved.IpClientIdCount). Controller records in this system: @Model.Settings.ControllerRecordCount.
+                            the number of IDs in the command 19 range (now @saved.IpClientIdCount).
+                            <strong>Needed now: @usage.Controllers</strong> (@usage.Records with a record, @usage.Pending pending).
                         </td>
                     </tr>
                     <partial name="_FixedField" model='new DriverFixedField("nTimezones", "4", DriverCommandFixedValues.Timezones.ToString(), "HID: not used, set to 0.")' />

@@ -1,9 +1,11 @@
 using AccessControl.Application.Common.Interfaces;
 using AccessControl.Application.Common.Paging;
+using AccessControl.Application.Features.DriverSettings;
 using AccessControl.Application.Features.Locations.Ports;
 using AccessControl.Application.Features.Scps.DTOs;
 using AccessControl.Application.Features.Scps.Interfaces;
 using AccessControl.Application.Features.Scps.Ports;
+using AccessControl.Domain.Catalog;
 using AccessControl.Domain.Common.Results;
 using AccessControl.Domain.Entities;
 using AccessControl.Domain.Enums.Scps;
@@ -14,6 +16,7 @@ namespace AccessControl.Application.Features.Scps;
 public sealed class ScpService(
     IScpRepository repository,
     ILocationUsageLock locationUsageLock,
+    DriverLimitCheck driverLimits,
     ICurrentUser currentUser,
     TimeProvider timeProvider) : IScpService
 {
@@ -178,6 +181,12 @@ public sealed class ScpService(
             return Result<Guid>.Failure(checkedRules.ErrorCode!, checkedRules.ErrorMessage!);
         }
 
+        var exceeded = await driverLimits.FindExceededLimitAsync(usage => AfterCreate(usage, scp.ConnectionMode), cancellationToken);
+        if (exceeded is not null)
+        {
+            return Result<Guid>.Failure(ScpErrors.DriverLimitReached, ScpErrors.DriverLimitReachedMessage(exceeded));
+        }
+
         var saved = await repository.AddAsync(scp, cancellationToken);
 
         return saved.IsSuccess
@@ -208,6 +217,8 @@ public sealed class ScpService(
                 : Result.Failure(ScpErrors.ConnectionModeLocked, ScpErrors.ConnectionModeLockedMessage);
         }
 
+        var becomesIpServer = scp.ConnectionMode != ConnectionMode.IpServer && dto.ConnectionMode == ConnectionMode.IpServer;
+
         var updated = scp.Update(
             dto.SiteId,
             dto.InstalledInId,
@@ -228,6 +239,18 @@ public sealed class ScpService(
         if (checkedRules.IsFailure)
         {
             return checkedRules;
+        }
+
+        // IP Client to IP Server needs a channel of its own; the other way round frees one. Other edits need no place.
+        if (becomesIpServer)
+        {
+            var exceeded = await driverLimits.FindExceededLimitAsync(
+                usage => usage with { IpClientRecords = usage.IpClientRecords - 1, IpServerRecords = usage.IpServerRecords + 1 },
+                cancellationToken);
+            if (exceeded is not null)
+            {
+                return Result.Failure(ScpErrors.DriverLimitReached, ScpErrors.DriverLimitReachedMessage(exceeded));
+            }
         }
 
         return await repository.UpdateAsync(scp, dto.RowVersion, cancellationToken);
@@ -465,4 +488,13 @@ public sealed class ScpService(
 
         return Result.Success();
     }
+
+    /// <summary>
+    /// A record is always created from an available controller. An IP Client one was counted as pending and only moves to
+    /// the records; an IP Server one was disconnected after its ID report, so it needs a new place.
+    /// </summary>
+    private static DriverUsage AfterCreate(DriverUsage usage, ConnectionMode mode) =>
+        mode == ConnectionMode.IpServer
+            ? usage with { IpServerRecords = usage.IpServerRecords + 1 }
+            : usage with { IpClientRecords = usage.IpClientRecords + 1, IpClientPending = Math.Max(0, usage.IpClientPending - 1) };
 }

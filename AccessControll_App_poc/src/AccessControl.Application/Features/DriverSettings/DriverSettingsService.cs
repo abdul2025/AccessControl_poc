@@ -23,12 +23,12 @@ public sealed class DriverSettingsService(IDriverSettingsRepository repository, 
 
     public async Task<DriverSettingsDto> GetSettingsAsync(CancellationToken cancellationToken)
     {
-        var controllers = await repository.CountControllerRecordsAsync(cancellationToken);
+        var usage = await GetUsageAsync(cancellationToken);
         return await repository.GetSettingsAsync(cancellationToken) is { } saved
             ? new DriverSettingsDto(
                 saved.Values, saved.Saved, saved.Version, saved.UpdatedAtUtc ?? saved.CreatedAtUtc, saved.UpdatedBy ?? saved.CreatedBy,
-                saved.RowVersion, controllers)
-            : new DriverSettingsDto(DriverCommandValues.Suggested, DriverCommandsSavedDto.None, null, null, null, null, controllers);
+                saved.RowVersion, usage)
+            : new DriverSettingsDto(DriverCommandValues.Suggested, DriverCommandsSavedDto.None, null, null, null, null, usage);
     }
 
     public async Task<Result<DriverStartValuesDto>> GetStartValuesAsync(CancellationToken cancellationToken)
@@ -50,12 +50,21 @@ public sealed class DriverSettingsService(IDriverSettingsRepository repository, 
             : Result<DriverStartValuesDto>.Success(new DriverStartValuesDto(saved.Values, saved.Version));
     }
 
-    public Task<Result> SaveSystemAsync(DriverSystemDto system, byte[]? rowVersion, CancellationToken cancellationToken) =>
-        SaveAsync(
+    /// <summary>Refuses limits the existing controllers do not fit in: some could not connect after the next Gateway start.</summary>
+    public async Task<Result> SaveSystemAsync(DriverSystemDto system, byte[]? rowVersion, CancellationToken cancellationToken)
+    {
+        var usage = await GetUsageAsync(cancellationToken);
+        if (usage.FindExceededLimit(system.MaxChannels, system.MaxControllers) is { } exceeded)
+        {
+            return Result.Failure(DriverSettingsErrors.Validation, $"{exceeded} Enter a higher limit.");
+        }
+
+        return await SaveAsync(
             DriverStartCommand.System,
             values => values with { MaxChannels = system.MaxChannels, MaxControllers = system.MaxControllers },
             rowVersion,
             cancellationToken);
+    }
 
     public Task<Result> SaveIdAssignmentAsync(DriverIdAssignmentDto assignment, byte[]? rowVersion, CancellationToken cancellationToken) =>
         SaveAsync(
@@ -83,6 +92,9 @@ public sealed class DriverSettingsService(IDriverSettingsRepository repository, 
             },
             rowVersion,
             cancellationToken);
+
+    private Task<DriverUsage> GetUsageAsync(CancellationToken cancellationToken) =>
+        repository.GetUsageAsync(timeProvider.GetUtcNow() - DriverUsage.PendingSeenWindow, cancellationToken);
 
     /// <summary>Changes one command's values on top of the others (saved, or suggested before the first save).</summary>
     private async Task<Result> SaveAsync(

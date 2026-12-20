@@ -1,3 +1,4 @@
+using AccessControl.Domain.Catalog;
 using ScpEntity = AccessControl.Domain.Entities.Scp;
 
 namespace AccessControl.Application.Features.Scps;
@@ -48,6 +49,9 @@ public static class ScpErrors
     public const string LeadsToNotInSite = "Scp.LeadsToNotInSite";
     public const string FromNotInSite = "Scp.FromNotInSite";
 
+    /// <summary>The HID driver has no place left for this controller (command 11, spec §5.3).</summary>
+    public const string DriverLimitReached = "Scp.DriverLimitReached";
+
     public const string VersionNotFound = "Scp.VersionNotFound";
 
     public const string NotFoundMessage = "The controller was not found.";
@@ -60,4 +64,9 @@ public static class ScpErrors
     public const string LocationNotInSiteMessage = "Choose a location in the controller's own site.";
     public const string ConcurrencyConflictMessage =
         "This controller was changed by someone else after you opened it. Reload and try again.";
+
+    /// <param name="exceeded">Which limit is exceeded and by what (<see cref="DriverUsage.FindExceededLimit"/>).</param>
+    public static string DriverLimitReachedMessage(string exceeded) =>
+        $"The Gateway has no place left for this controller: {exceeded} Raise the limit in command 11 on the Gateway driver page "
+        + "and restart the Gateway, or remove controllers you do not need.";
 }

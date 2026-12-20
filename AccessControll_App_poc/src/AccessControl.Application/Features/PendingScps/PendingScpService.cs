@@ -1,12 +1,17 @@
+using AccessControl.Application.Features.DriverSettings;
 using AccessControl.Application.Features.PendingScps.DTOs;
 using AccessControl.Application.Features.PendingScps.Interfaces;
 using AccessControl.Application.Features.PendingScps.Ports;
+using AccessControl.Domain.Catalog;
 using AccessControl.Domain.Common.Results;
 using AccessControl.Domain.Enums.Scps;
 
 namespace AccessControl.Application.Features.PendingScps;
 
-public sealed class PendingScpService(IPendingScpRepository repository, TimeProvider timeProvider) : IPendingScpService
+public sealed class PendingScpService(
+    IPendingScpRepository repository,
+    DriverLimitCheck driverLimits,
+    TimeProvider timeProvider) : IPendingScpService
 {
     public async Task<Result<IReadOnlyList<PendingScpDto>>> ListAsync(PendingScpView view, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<PendingScpDto>>.Success(await repository.ListAsync(view, cancellationToken));
@@ -78,13 +83,32 @@ public sealed class PendingScpService(IPendingScpRepository repository, TimeProv
             return Result<Guid>.Failure(PendingScpErrors.AddressInUse, PendingScpErrors.AddressInListMessage);
         }
 
+        var place = await CheckPlaceAsync(cancellationToken);
+        if (place.IsFailure)
+        {
+            return Result<Guid>.Failure(place.ErrorCode!, place.ErrorMessage!);
+        }
+
         repository.Add(pending);
         var saved = await repository.SaveAsync(cancellationToken);
         return saved.IsSuccess ? Result<Guid>.Success(pending.Id) : Result<Guid>.Failure(saved.ErrorCode!, saved.ErrorMessage!);
     }
 
     public Task<Result> ReconnectAsync(Guid id, CancellationToken cancellationToken) =>
-        ChangeAsync(id, pending => pending.Reconnect(), cancellationToken);
+        ChangeAsync(id, async pending =>
+        {
+            // Already connecting: it has its place. An IP Client controller is refused by Reconnect itself.
+            if (pending is { ConnectionMode: ConnectionMode.IpServer, IsConnecting: false })
+            {
+                var place = await CheckPlaceAsync(cancellationToken);
+                if (place.IsFailure)
+                {
+                    return place;
+                }
+            }
+
+            return pending.Reconnect();
+        }, cancellationToken);
 
     public Task<Result> RemoveAsync(Guid id, CancellationToken cancellationToken) =>
         ChangeAsync(id, pending =>
@@ -104,7 +128,19 @@ public sealed class PendingScpService(IPendingScpRepository repository, TimeProv
     public Task<Result> RestoreAsync(Guid id, CancellationToken cancellationToken) =>
         ChangeAsync(id, pending => pending.Restore(), cancellationToken);
 
-    private async Task<Result> ChangeAsync(Guid id, Func<Domain.Entities.PendingScp, Result> change, CancellationToken cancellationToken)
+    /// <summary>The Gateway holds a controller place and a channel while it contacts an IP Server address, even if nothing answers.</summary>
+    private async Task<Result> CheckPlaceAsync(CancellationToken cancellationToken)
+    {
+        var exceeded = await driverLimits.FindExceededLimitAsync(usage => usage with { IpServerPending = usage.IpServerPending + 1 }, cancellationToken);
+        return exceeded is null
+            ? Result.Success()
+            : Result.Failure(PendingScpErrors.DriverLimitReached, PendingScpErrors.DriverLimitReachedMessage(exceeded));
+    }
+
+    private Task<Result> ChangeAsync(Guid id, Func<Domain.Entities.PendingScp, Result> change, CancellationToken cancellationToken) =>
+        ChangeAsync(id, pending => Task.FromResult(change(pending)), cancellationToken);
+
+    private async Task<Result> ChangeAsync(Guid id, Func<Domain.Entities.PendingScp, Task<Result>> change, CancellationToken cancellationToken)
     {
         var pending = await repository.GetForUpdateAsync(id, cancellationToken);
         if (pending is null)
@@ -119,7 +155,7 @@ public sealed class PendingScpService(IPendingScpRepository repository, TimeProv
             return Result.Failure(PendingScpErrors.AlreadyLinked, PendingScpErrors.AlreadyLinkedMessage);
         }
 
-        var changed = change(pending);
+        var changed = await change(pending);
         return changed.IsFailure ? changed : await repository.SaveAsync(cancellationToken);
     }
 }

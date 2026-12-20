@@ -1,4 +1,5 @@
 using AccessControl.Application.Features.DriverSettings.DTOs;
+using AccessControl.Domain.Catalog;
 using AccessControl.Domain.Common.Results;
 
 namespace AccessControl.Application.Features.DriverSettings.Ports;
@@ -18,7 +19,14 @@ public interface IDriverSettingsRepository
     /// <summary>The saved row, tracked for an update; <c>null</c> while none is saved.</summary>
     Task<Domain.Entities.DriverSettings?> GetSettingsForUpdateAsync(CancellationToken cancellationToken);
 
-    Task<int> CountControllerRecordsAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// Counts the places needed out of the limits of command 11. A pending controller that has a record is counted once, as
+    /// the record.
+    /// </summary>
+    /// <param name="pendingSeenSinceUtc">
+    /// Pending and rejected IP Client controllers last seen before this are left out (<see cref="DriverUsage.PendingSeenWindow"/>).
+    /// </param>
+    Task<DriverUsage> GetUsageAsync(DateTimeOffset pendingSeenSinceUtc, CancellationToken cancellationToken);
 
     /// <summary>Adds the first row; a concurrent first save is reported as a concurrency conflict.</summary>
     Task<Result> AddSettingsAsync(Domain.Entities.DriverSettings settings, CancellationToken cancellationToken);

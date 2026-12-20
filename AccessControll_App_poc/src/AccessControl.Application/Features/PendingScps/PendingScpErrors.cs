@@ -1,3 +1,5 @@
+using AccessControl.Application.Features.Scps;
+
 namespace AccessControl.Application.Features.PendingScps;
 
 public static class PendingScpErrors
@@ -24,4 +26,10 @@ public static class PendingScpErrors
 
     public const string SerialTaken = "PendingScp.SerialTaken";
     public const string SerialTakenMessage = "Another controller record already has this serial number.";
+
+    /// <summary>The HID driver has no place left to contact an IP Server controller (command 11, spec §5.3).</summary>
+    public const string DriverLimitReached = "PendingScp.DriverLimitReached";
+
+    /// <param name="exceeded">Which limit is exceeded and by what.</param>
+    public static string DriverLimitReachedMessage(string exceeded) => ScpErrors.DriverLimitReachedMessage(exceeded);
 }
