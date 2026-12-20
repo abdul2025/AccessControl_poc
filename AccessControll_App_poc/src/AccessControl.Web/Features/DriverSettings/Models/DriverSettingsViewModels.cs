@@ -118,8 +118,8 @@ public sealed record DriverUsageLine(
 {
     public DriverUsageLevel Level => DriverUsage.LevelOf(Used, Limit);
 
-    /// <summary>0–100, for a bar.</summary>
-    public int Percent => Math.Min(100, Used * 100 / Limit);
+    /// <summary>0–100, for a bar: at least 1 as soon as a place is used, so a few of many still show.</summary>
+    public int Percent => Used == 0 ? 0 : Math.Clamp(Used * 100 / Limit, 1, 100);
 
     /// <summary>What to do from 90 % on; <c>null</c> below that.</summary>
     public string? Warning => Level switch

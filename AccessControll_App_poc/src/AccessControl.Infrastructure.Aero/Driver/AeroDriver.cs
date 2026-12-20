@@ -82,11 +82,6 @@ public sealed partial class AeroDriver(IOptions<AeroOptions> options, TimeProvid
                 return;
             }
 
-            if (start.Values.Validate() is { } invalid)
-            {
-                throw new InvalidOperationException($"The driver settings v{start.Version} are invalid: {invalid}");
-            }
-
             var settings = options.Value;
             var values = start.Values;
             var fileVersion = NativeDriverGuard.EnsureLoadable();
