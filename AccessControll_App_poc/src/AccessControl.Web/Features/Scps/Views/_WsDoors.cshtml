@@ -28,7 +28,16 @@
     <div class="ws-empty">No access points yet. One needs a free reader and a free relay — add a reader first.</div>
 }
 
-@foreach (var item in ws.Doors)
+@* Grouped by the place each access point leads to; groups start open so links to a card still land on it. *@
+@* Sorted by the path ("HQ / PRK" before "HQ / PRK / PSR"), so a place comes before the rooms inside it. *@
+@foreach (var group in ws.Doors.GroupBy(item => item.Door.LeadsToId).OrderBy(group => group.First().Door.LeadsTo.Split(" — ")[0], StringComparer.OrdinalIgnoreCase))
+{
+<details class="ws-group" open>
+    <summary>
+        <span class="ws-group__title">@group.First().Door.LeadsTo</span>
+        <span class="ws-group__count">@group.Count() @(group.Count() == 1 ? "access point" : "access points")</span>
+    </summary>
+@foreach (var item in group.OrderBy(item => item.Door.Number))
 {
     var door = item.Door;
     var heldMinutes = door.HeldOpenSeconds / 60.0;
@@ -91,6 +100,8 @@
             </ul>
         }
     </article>
+}
+</details>
 }
 
 <div class="ws-card">

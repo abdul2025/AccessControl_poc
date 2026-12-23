@@ -1,4 +1,5 @@
 using AccessControl.Application.Features.Scps.DTOs;
+using AccessControl.Domain.Catalog;
 using HID.Aero.ScpdNet.Wrapper;
 
 namespace AccessControl.Infrastructure.Aero.Configuration;
@@ -13,6 +14,11 @@ internal static class CardFormatCommands
     /// A Wiegand format. Field for field HID's examples, e.g. H10301 facility 99:
     /// <c>1102 0 &lt;scp&gt; 0 99 0 1 0 26 13 0 13 13 8 1 16 9 0 0</c>.
     /// </summary>
+    /// <remarks>
+    /// Facility −1 ("not used") alone does not stop the check: bench X1100A 2026-12-23, a 331 with facility 0 on a format
+    /// with facility −1 and flags 0 was rejected 5:3 "invalid facility code". So a format without a facility code also sets
+    /// flags bit 1, "suppress facility code checking" (SDK §8.7).
+    /// </remarks>
     public static CC_SCP_CFMT Define(short scpNumber, SnapshotCardFormat format) => new()
     {
         lastModified = 0,
@@ -25,7 +31,7 @@ internal static class CardFormatCommands
         {
             sensor = new CardFormatWGND
             {
-                flags = format.Flags,
+                flags = FlagsFor(format),
                 bits = format.Bits,
                 pe_ln = format.EvenParityLength,
                 pe_loc = format.EvenParityStart,
@@ -40,6 +46,11 @@ internal static class CardFormatCommands
             },
         },
     };
+
+    /// <summary>The format's own flags, plus "suppress facility code checking" when it has no facility code.</summary>
+    public static short FlagsFor(SnapshotCardFormat format) => format.FacilityCode < 0
+        ? (short)(format.Flags | CardFormatFlags.SuppressFacilityCheck)
+        : format.Flags;
 
     /// <summary>A format number no longer used: function_id CFMT_F_NULL disables it (SDK §8.7.3).</summary>
     public static CC_SCP_CFMT Clear(short scpNumber, short number) => new()

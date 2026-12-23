@@ -101,6 +101,21 @@ public static class BoardLayouts
             DipTopLeft: false,
             DipSwitches: 8),
 
+        // Version B has the same terminals and LEDs as the X100 (install guide PLT-08111).
+        [SioModel.X100B] = new(
+            SioModel.X100B,
+            "AERO X100B",
+            TopPower,
+            [Reader(0), Input(0), Input(1), Relay(0), Relay(1)],
+            [Reader(1), Input(2), Input(3), Relay(2), Relay(3)],
+            ExternalBottom,
+            "IO MODULE",
+            ["ONLINE", "COMM", "BATT FAIL", "AC FAIL", "TAMPER", "IN 1", "IN 2", "IN 3", "IN 4", "READER 1", "READER 2"],
+            [],
+            HasRelayModules: true,
+            DipTopLeft: false,
+            DipSwitches: 8),
+
         [SioModel.X200] = new(
             SioModel.X200,
             "AERO X200",

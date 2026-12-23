@@ -25,8 +25,17 @@
 }
 else
 {
+    @* Grouped by board, the way a technician finds a reader; groups start open so links to a card still land on it. *@
+    foreach (var group in ws.Readers.GroupBy(reader => reader.Reader.SioNumber).OrderBy(group => group.Key))
+    {
+        var board = ws.Sios.FirstOrDefault(sio => sio.Panel.Number == group.Key);
+    <details class="ws-group" open>
+        <summary>
+            <span class="ws-group__title">SIO @group.Key@(board is null ? "" : $" · {board.Panel.Name}")</span>
+            <span class="ws-group__count">@group.Count() @(group.Count() == 1 ? "reader" : "readers")@(board is null ? "" : $" · {WorkspaceLabels.ShortModel(board.Panel.Model)}")</span>
+        </summary>
     <div class="ws-cards">
-        @foreach (var reader in ws.Readers)
+        @foreach (var reader in group.OrderBy(reader => reader.Reader.Number))
         {
             var r = reader.Reader;
             <article class="ws-card" id="reader-@r.Id">
@@ -101,6 +110,8 @@ else
             </article>
         }
     </div>
+    </details>
+    }
 }
 
 @if (Model.Commands.Count > 0)

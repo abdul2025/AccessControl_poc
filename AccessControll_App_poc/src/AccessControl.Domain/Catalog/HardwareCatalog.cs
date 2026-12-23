@@ -6,6 +6,7 @@ namespace AccessControl.Domain.Catalog;
 /// Physical capabilities of one SIO model. Input and output numbers are zero-based (SDK commands 110 / 111);
 /// labels are what is printed on the board.
 /// </summary>
+/// <param name="HidModelCode">The model code command 109 sends (SDK §6.3); 193 for both the X100 and the X100B.</param>
 public sealed record SioModelSpec(
     SioModel Model,
     string DisplayName,
@@ -16,8 +17,10 @@ public sealed record SioModelSpec(
     IReadOnlyDictionary<int, DedicatedInput> DedicatedInputs,
     string Title,
     string Summary,
-    string Source)
+    string Source,
+    short HidModelCode)
 {
+
     /// <summary>General-purpose inputs (IN 1..n), i.e. without TAMPER / AC FAIL / BATT FAIL.</summary>
     public int GeneralInputs => Inputs - DedicatedInputs.Count;
 
@@ -66,6 +69,11 @@ public static class HardwareCatalog
             title: "X100 reader interface",
             summary: "Adds doors: up to 4 readers, 7 inputs, 4 outputs on the RS-485 bus. Address set with DIP switches 1-5.",
             source: "X100 installation guide PLT-04234"),
+        [SioModel.X100B] = Board(SioModel.X100B, "X100B", generalInputs: 4, relays: 4, readerPorts: 2, readerSlots: 4,
+            title: "X100B reader interface",
+            summary: "Version B of the X100, same I/O and wiring: up to 4 readers, 7 inputs, 4 outputs on the RS-485 bus. Address set with DIP switches 1-5.",
+            source: "X100 installation guide PLT-08111 (variant B)",
+            hidModelCode: (short)SioModel.X100),
         [SioModel.X200] = Board(SioModel.X200, "X200", generalInputs: 16, relays: 2, readerPorts: 0, readerSlots: 0,
             title: "X200 input monitor module",
             summary: "Adds alarm inputs: 16 general inputs plus tamper and power inputs, and 2 relays. No reader ports.",
@@ -96,7 +104,8 @@ public static class HardwareCatalog
         int readerSlots,
         string title,
         string summary,
-        string source)
+        string source,
+        short? hidModelCode = null)
     {
         var inputLabels = Enumerable.Range(1, generalInputs).Select(number => $"IN {number}")
             .Concat(["Tamper", "AC fail", "Battery fail"])
@@ -109,6 +118,7 @@ public static class HardwareCatalog
             [generalInputs + 2] = DedicatedInput.BatteryFail,
         };
 
-        return new SioModelSpec(model, displayName, inputLabels, outputLabels, readerPorts, readerSlots, dedicated, title, summary, source);
+        return new SioModelSpec(model, displayName, inputLabels, outputLabels, readerPorts, readerSlots, dedicated, title, summary, source,
+            hidModelCode ?? (short)model);
     }
 }

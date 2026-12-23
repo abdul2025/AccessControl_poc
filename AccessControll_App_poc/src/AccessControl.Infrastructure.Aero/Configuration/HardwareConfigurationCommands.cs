@@ -43,7 +43,7 @@ internal static class HardwareConfigurationCommands
         nInputs = (short)model.Inputs,
         nOutputs = (short)model.Outputs,
         nReaders = (short)model.ReaderSlots,
-        model = (short)model.Model,
+        model = model.HidModelCode,
         revision = 0,
         ser_num_low = 0,
         ser_num_high = -1,  // do not check the board's serial number

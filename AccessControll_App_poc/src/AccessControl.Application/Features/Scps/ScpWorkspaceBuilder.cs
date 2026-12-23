@@ -43,7 +43,7 @@ public static class ScpWorkspaceBuilder
                 reader,
                 ReaderTerminal(reader.Number),
                 doorRefs.GetValueOrDefault(reader.Id),
-                StateOf(HardwareElementKind.Reader, reader.SioNumber, reader.Number, row => HardwareStatusText.ReaderTamper(row.Status, row.ReportedAtUtc))))
+                StateOf(HardwareElementKind.Reader, reader.SioNumber, reader.Number, row => HardwareStatusText.ReaderTamper(row.Status, row.ReportedAtUtc, reader.Interface))))
             .ToLookup(reader => reader.Reader.SioPanelId);
 
         var sios = scp.SioPanels.Select(panel =>

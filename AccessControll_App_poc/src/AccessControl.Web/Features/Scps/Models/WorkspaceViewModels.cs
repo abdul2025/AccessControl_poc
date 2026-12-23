@@ -176,6 +176,7 @@ public static class WorkspaceLabels
     {
         SioModel.X1100Internal => "X1100",
         SioModel.X100 => "X100",
+        SioModel.X100B => "X100B",
         SioModel.X200 => "X200",
         SioModel.X300 => "X300",
         _ => "SIO",

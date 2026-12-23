@@ -2,7 +2,7 @@
 
 | File | For | Questions |
 |---|---|---|
-| [SANS.md](SANS.md) | SANS | S1–S22, S26–S33 |
+| [SANS.md](SANS.md) | SANS | S1–S22, S26–S34 |
 | [HID.md](HID.md) | HID, or the HID partner | H11–H25 |
 
 Each file can be sent on its own. This page is for the project team only.
@@ -43,6 +43,7 @@ Things we can only prove on a real X1100 are not here; they are in `../PROJECT_S
 | S28 | `../plans/aams-requirement-check.md` §2 |
 | S29 | 35 |
 | S30, S31 | 38 |
+| S34 | 40 |
 | H11 | 5 |
 | H12 | 9 |
 | H13 | 19 |

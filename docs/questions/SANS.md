@@ -19,6 +19,7 @@ Please write the answer in the last column, or send a document and note its name
 | S6 | Medium | Please send a list of the doors, gates and turnstiles at the first site, and for each one: entry reader, exit reader, exit button, door contact and lock type | To plan boards, inputs and relays | |
 | S7 | Medium | Which turnstile models are used, and how are they wired? | Turnstiles need their own setting | |
 | S8 | Medium | Main HQ Gate is about 500 m from Building One. Is there a guard building at the gate, with power and network? | It decides whether the gate gets its own controller | |
+| S34 | High | IDCube allows only 8 access groups per card. Is this a limit of the IDCube software, or of how IDCube set up the controllers? Please ask the IDCube supplier for the values configured on the existing HID controllers: commands **1107** (`nAlvl`, `oper_type`, `nOperModes`) and **1105** (`nAlvl`, number of PIN digits, card number size) | We allow 32 levels per card. We can read the 1105 values from a controller ourselves, but not the 1107 ones, and they must match our software or no card can be sent. Changing them erases the cards stored on that controller, which our software then sends again | |
 
 ## 2. Locations and access rules
 

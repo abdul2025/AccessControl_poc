@@ -78,6 +78,7 @@ public static class ScpLabels
     {
         SioModel.X1100Internal => "X1100 internal (196)",
         SioModel.X100 => "X100 (193)",
+        SioModel.X100B => "X100B (193)",
         SioModel.X200 => "X200 (194)",
         SioModel.X300 => "X300 (195)",
         _ => model.ToString(),
@@ -119,7 +120,7 @@ public static class ScpLabels
 
     /// <summary>Models that can be added as external SIOs (the internal one comes with the controller).</summary>
     public static IEnumerable<SelectListItem> ExternalSioModelOptions() =>
-        new[] { SioModel.X100, SioModel.X200, SioModel.X300 }
+        new[] { SioModel.X100, SioModel.X100B, SioModel.X200, SioModel.X300 }
             .Select(model => new SelectListItem($"{ToLabel(model)} — {SioCapacity(model)}", model.ToString()));
 
     public static IEnumerable<SelectListItem> Rs485PortOptions() =>
@@ -180,8 +181,11 @@ public static class ScpLabels
         _ => string.Empty,
     };
 
+    /// <summary>Barrier is listed but cannot be chosen: vehicle barriers are not in this phase (spec §3.8 rule 8).</summary>
     public static IEnumerable<SelectListItem> AccessPointTypeOptions() =>
-        Enum.GetValues<AccessPointType>().Select(value => new SelectListItem(ToLabel(value), value.ToString()));
+        Enum.GetValues<AccessPointType>().Select(value => value == AccessPointType.Barrier
+            ? new SelectListItem($"{ToLabel(value)} (not in this phase)", value.ToString()) { Disabled = true }
+            : new SelectListItem(ToLabel(value), value.ToString()));
 
     public static string ToLabel(AccessPointPurpose purpose) => purpose switch
     {

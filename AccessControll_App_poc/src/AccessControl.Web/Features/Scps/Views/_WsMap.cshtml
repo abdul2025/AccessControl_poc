@@ -87,7 +87,7 @@
                 </div>
                 <div class="ws-meters">
                     <partial name="_WsMeter" model="@(("Readers", sio.Readers.Count, sio.ReaderSlots))" />
-                    <partial name="_WsMeter" model="@(("Inputs", sio.InputsInUse, sio.Inputs.Count))" />
+                    <partial name="_WsMeter" model="@(("Inputs", sio.InputsInUse, sio.GeneralInputs))" />
                     <partial name="_WsMeter" model="@(("Relays", sio.RelaysInUse, sio.Outputs.Count))" />
                 </div>
             </a>

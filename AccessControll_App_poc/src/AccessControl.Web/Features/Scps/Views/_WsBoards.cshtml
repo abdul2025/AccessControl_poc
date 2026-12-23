@@ -48,7 +48,11 @@
                 <p style="margin: 0 0 0.5rem">@sio.Summary</p>
                 <div class="ws-meters">
                     <partial name="_WsMeter" model="@(("Reader slots", sio.Readers.Count, sio.ReaderSlots))" />
-                    <partial name="_WsMeter" model="@(("Inputs in use", sio.InputsInUse, sio.Inputs.Count))" />
+                    <partial name="_WsMeter" model="@(("Inputs in use", sio.InputsInUse, sio.GeneralInputs))" />
+                    @if (sio.MonitoringInputs > 0)
+                    {
+                        <partial name="_WsMeter" model="@(("Monitoring inputs", sio.MonitoringInUse, sio.MonitoringInputs))" />
+                    }
                     <partial name="_WsMeter" model="@(("Relays in use", sio.RelaysInUse, sio.Outputs.Count))" />
                 </div>
                 <p class="ws-source" style="margin-top: 0.5rem">Source: @sio.Source</p>

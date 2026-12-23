@@ -35,9 +35,18 @@
         <span class="ws-stat__k">Boards online</span>
         <span class="ws-stat__v">@ws.Sios.Count(sio => sio.Status?.Tone == StatusTone.Ok)<small> / @ws.Sios.Count</small></span>
     </div>
+    @{
+        // Wiegand readers cannot be supervised (no communication back), so they are not counted as online or offline.
+        var supervisedReaders = ws.Readers.Where(reader => reader.Reader.Interface != ReaderInterface.Wiegand).ToList();
+        var wiegandReaders = ws.Readers.Count - supervisedReaders.Count;
+    }
     <div class="ws-stat">
         <span class="ws-stat__k">Readers online</span>
-        <span class="ws-stat__v">@ws.Readers.Count(reader => reader.Status?.Tone is StatusTone.Ok or StatusTone.Warning)<small> / @ws.Readers.Count</small></span>
+        <span class="ws-stat__v">@supervisedReaders.Count(reader => reader.Status?.Tone is StatusTone.Ok or StatusTone.Warning)<small> / @supervisedReaders.Count</small></span>
+        @if (wiegandReaders > 0)
+        {
+            <span class="ws-card__sub">+ @wiegandReaders Wiegand, not supervised</span>
+        }
     </div>
     <div class="ws-stat">
         <span class="ws-stat__k">Access point alarms</span>

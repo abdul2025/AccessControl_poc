@@ -25,7 +25,8 @@ internal static class AeroReplyMapper
                 receivedAtUtc,
                 message.id.device_id,
                 message.id.device_ver,
-                $"{message.id.sft_rev_major}.{message.id.sft_rev_minor}",
+                // HID AeroChat: minor 313 = 31.3, so firmware "1.31.3" (bench X1100A, 2026-12-23).
+                $"{message.id.sft_rev_major}.{message.id.sft_rev_minor / 10}.{message.id.sft_rev_minor % 10}",
                 message.id.serial_number,
                 FormatMac(message.id.mac_addr),
                 message.id.scp_id,

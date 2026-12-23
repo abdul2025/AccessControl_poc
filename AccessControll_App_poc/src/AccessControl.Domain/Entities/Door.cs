@@ -139,6 +139,11 @@ public sealed class Door : BaseEntity
             return Invalid("Access point type is not valid.");
         }
 
+        if (type == AccessPointType.Barrier)
+        {
+            return Invalid("Vehicle barriers are not supported in this phase (spec §3.8 rule 8). Choose Door, Gate or Turnstile.");
+        }
+
         if (placement.LeadsToId == Guid.Empty || placement.LeadsToOrder < 1)
         {
             return Invalid("Choose the location this access point leads to.");

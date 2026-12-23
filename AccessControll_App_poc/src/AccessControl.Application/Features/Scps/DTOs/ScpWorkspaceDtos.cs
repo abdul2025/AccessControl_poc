@@ -35,7 +35,14 @@ public sealed record WorkspaceSioDto(
     int BoardsOnPort1 = 0,
     int BoardsOnPort2 = 0)
 {
-    public int InputsInUse => Inputs.Count(point => point.Role is not (PointRole.Unused or PointRole.EnclosurePowerNotMonitored));
+    /// <summary>General inputs (doors, alarms) in use, out of <see cref="GeneralInputs"/>.</summary>
+    public int InputsInUse => Inputs.Count(point => point.Dedicated == DedicatedInput.None && point.Role != PointRole.Unused);
+
+    /// <summary>TAMPER / AC FAIL / BATT FAIL inputs: meant for monitoring the cabinet and power supply, not for doors.</summary>
+    public int MonitoringInputs => Inputs.Count(point => point.Dedicated != DedicatedInput.None);
+
+    public int MonitoringInUse => Inputs.Count(point => point.Dedicated != DedicatedInput.None && point.Role != PointRole.EnclosurePowerNotMonitored);
+
 
     public int RelaysInUse => Outputs.Count(point => point.Role == PointRole.DoorLock || point.IsNamed);
 }

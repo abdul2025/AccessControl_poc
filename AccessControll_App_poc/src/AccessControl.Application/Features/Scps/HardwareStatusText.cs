@@ -1,4 +1,5 @@
 using AccessControl.Application.Features.Scps.DTOs;
+using AccessControl.Domain.Enums.Scps;
 
 namespace AccessControl.Application.Features.Scps;
 
@@ -61,6 +62,16 @@ public static class HardwareStatusText
 
         return new(tone, text, at);
     }
+
+    /// <summary>
+    /// Reader tamper status (special codes for serial / OSDP readers, SDK TypeCoS notes). A Wiegand reader never talks back,
+    /// so the controller cannot supervise it: it reports "no communication" for a working Wiegand reader exactly as for an
+    /// empty terminal (bench X1100A, 2026-12-23: code 8 on all four reader slots). That is shown as not supervised, not offline.
+    /// </summary>
+    public static ElementStatusDto ReaderTamper(short status, DateTimeOffset at, ReaderInterface readerInterface) =>
+        readerInterface == ReaderInterface.Wiegand
+            ? new(StatusTone.Unknown, "Not supervised (Wiegand) — the controller only sees this reader when a card is read", at)
+            : ReaderTamper(status, at);
 
     /// <summary>Reader tamper status (special codes for serial / OSDP readers, SDK TypeCoS notes).</summary>
     public static ElementStatusDto ReaderTamper(short status, DateTimeOffset at) => status switch
